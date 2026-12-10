@@ -5,6 +5,7 @@
 //   node battlemap.mjs catalog            (lists materials, walls, doors, props)
 //   node battlemap.mjs tokens map-or-pack.json [--out sheet.png] [--png-dir dir]  (check + render tokens)
 //   node battlemap.mjs token-catalog      (token bodies, presets and look options)
+//   node battlemap.mjs forge map-or-pack.json [token-id]   (Forge! unit JSON for a token)
 import { readFileSync, writeFileSync } from "node:fs";
 import { basename } from "node:path";
 import { normalize } from "../src/spec.js";
@@ -15,6 +16,7 @@ import { buildUvtt } from "../src/uvtt.js";
 import { normalizePack } from "../src/tokens/spec.js";
 import { renderToken } from "../src/tokens/render.js";
 import { PRESETS, BODIES, CHOICES, LOOK_FIELDS, SIZES, ALLEGIANCE } from "../src/tokens/catalog.js";
+import { toForgeTemplate, toForge, fitMetadata } from "../src/tokens/forge.js";
 
 const [cmd, file, ...rest] = process.argv.slice(2);
 const opt = (name, d) => { const i = rest.indexOf(`--${name}`); return i >= 0 ? (rest[i + 1] && !rest[i + 1].startsWith("--") ? rest[i + 1] : true) : d; };
@@ -35,6 +37,15 @@ if (cmd === "token-catalog") {
   for (const [b, fields] of Object.entries(LOOK_FIELDS)) console.log(`LOOK ${b}:`, fields.map((f) => CHOICES[f] ? `${f}=${CHOICES[f].join("/")}` : f === "tusks" ? "tusks=true/false" : `${f}=#hex`).join(" "));
   process.exit(0);
 }
+if (cmd === "forge" && file) {
+  const raw = JSON.parse(readFileSync(file, "utf8"));
+  const { pack } = normalizePack(raw?.format === "battlemap/1" ? raw.tokens || [] : raw);
+  const want = rest.find((r) => !r.startsWith("--"));
+  const t = want ? pack.tokens.find((x) => x.id === want) : pack.tokens[0];
+  if (!t) { console.error(`no token${want ? ` "${want}"` : ""}; ids: ${pack.tokens.map((x) => x.id).join(", ")}`); process.exit(1); }
+  console.log(JSON.stringify(toForgeTemplate(t), null, 2));
+  process.exit(0);
+}
 if (cmd === "tokens" && file) {
   const raw = JSON.parse(readFileSync(file, "utf8"));
   const src = raw?.format === "battlemap/1" ? raw.tokens || [] : raw;
@@ -46,7 +57,11 @@ if (cmd === "tokens" && file) {
     const ids = new Set(pack.tokens.map((t) => t.id));
     for (const m of map.markers) console.log(`marker ${m.id} "${m.label}": ${m.token ? `${m.token} x${m.count}${ids.has(m.token) ? "" : " (NOT IN TOKENS)"}` : "no token"}`);
   }
-  for (const t of pack.tokens) console.log(`${t.id}: ${t.name} | ${t.allegiance} ${t.size} ${t.body} ${t.style}${t.preset ? ` (preset ${t.preset})` : ""} | HP ${t.stats.hp ?? "-"} AC ${t.stats.ac ?? "-"} speed ${t.stats.speed ?? "-"}${t.count > 1 ? ` | x${t.count}` : ""}`);
+  for (const t of pack.tokens) {
+    const lists = Object.entries(t.lists).map(([k, l]) => `${l.length} ${k}`).join(", ");
+    const sheet = fitMetadata(toForge(t));
+    console.log(`${t.id}: ${t.name} | ${t.allegiance} ${t.size} ${t.body} ${t.style}${t.preset ? ` (preset ${t.preset})` : ""} | CR ${t.stats.cr ?? "-"} HP ${t.stats.hp ?? "-"} AC ${t.stats.ac ?? "-"} speed ${t.stats.speed ?? "-"}${["str", "dex", "con", "int", "wis", "cha"].every((a) => t.stats[a] != null) ? "" : " | missing ability scores"} | ${lists || "no actions"}${sheet.trimmed ? " | WARNING: sheet too big for one Owlbear item, descriptions get shortened" : ""}`);
+  }
   let cc;
   try { ({ createCanvas: cc } = await import("@napi-rs/canvas")); } catch { console.error("Rendering needs @napi-rs/canvas."); process.exit(3); }
   const n = pack.tokens.length, cell = 220, cols = Math.min(n, 6) || 1;

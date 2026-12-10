@@ -4,7 +4,8 @@
 
 import OBR, { buildImage, buildImageUpload } from "@owlbear-rodeo/sdk";
 import { renderToken, tokenPixels } from "./render.js";
-import { SIZES, FORGE } from "./catalog.js";
+import { SIZES } from "./catalog.js";
+import { toForge, fitMetadata, FORGE_NS, FORGE_NAME, FORGE_FIELDS } from "./forge.js";
 import { getOwlbearImage, setOwlbearImage, renderHash } from "./library.js";
 import { PLUGIN as MAPS_PLUGIN } from "../obr/constants.js";
 
@@ -70,14 +71,10 @@ export async function pickUploaded(tokens) {
 
 export const needsUpload = (tokens) => tokens.filter((t) => !getOwlbearImage(t));
 
-// Forge! fields (default D&D 5e system codes, same as the DDB→Forge bridge)
-export function forgeMetadata(t) {
-  const m = {};
-  const s = t.stats || {};
-  const put = (k, v) => { if (v != null && Number.isFinite(+v)) m[FORGE.ns + FORGE[k]] = +v; };
-  put("hp", s.hp); put("maxHp", s.maxHp ?? s.hp); put("ac", s.ac); put("speed", s.speed);
-  for (const a of ["str", "dex", "con", "int", "wis", "cha"]) put(a, s[a]);
-  return m;
+// The token's whole Forge! unit sheet (name, stats, senses, actions…), in Forge's own
+// metadata keys, so Forge treats each placed token as a ready-made unit
+export function forgeMetadata(t, name) {
+  return fitMetadata(toForge(t, { name })).meta;
 }
 
 // Grid offsets for a group, nearest first
@@ -107,7 +104,7 @@ export function buildTokenItems(placements, { sceneDpi, hideEnemies = true } = {
           .name(label).plainText(label).textItemType("LABEL")
           .layer("CHARACTER").position(pos).scale({ x: scale, y: scale })
           .visible(!(hideEnemies && t.allegiance === "enemy"))
-          .metadata({ ...forgeMetadata(t), [TOKEN_KEY]: { id: t.id, n } })
+          .metadata({ ...forgeMetadata(t, label), [TOKEN_KEY]: { id: t.id, n } })
           .build()
       );
     });
@@ -160,11 +157,18 @@ export async function placeEncounter(markers, tokensById, { hideEnemies }) {
   return items.length;
 }
 
-// Write a token's current stats onto tokens of it already in the scene
+// Put a token's current sheet onto copies already in the scene. Current HP, temp HP and
+// each copy's own name stay as they are (they change during play).
 export async function syncStats(token) {
   const items = await OBR.scene.items.getItems((it) => it.metadata?.[TOKEN_KEY]?.id === token.id);
   if (!items.length) return 0;
-  const m = forgeMetadata(token);
-  await OBR.scene.items.updateItems(items.map((i) => i.id), (drafts) => { for (const d of drafts) Object.assign(d.metadata, m); });
+  const sheet = forgeMetadata(token);
+  const keep = new Set([FORGE_NAME, `${FORGE_NS}Z005`, `${FORGE_NS}Z042`]);
+  await OBR.scene.items.updateItems(items.map((i) => i.id), (drafts) => {
+    for (const d of drafts) {
+      for (const f of FORGE_FIELDS) { const k = FORGE_NS + f.bid; if (!keep.has(k) && !(k in sheet)) delete d.metadata[k]; } // only sheet fields, never Forge's own state
+      for (const [k, v] of Object.entries(sheet)) if (!keep.has(k) || d.metadata[k] === undefined) d.metadata[k] = v;
+    }
+  });
   return items.length;
 }

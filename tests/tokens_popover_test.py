@@ -3,7 +3,7 @@ from playwright.async_api import async_playwright
 shutil.copy('/home/claude/battle-maps/tests/tokens-host.html', '/home/claude/battle-maps/docs/tokens/host.html')
 MAP = json.load(open('/home/claude/battle-maps/examples/cult-cellar.json'))
 MAP['tokens'] = [
-  {"id": "cultist", "preset": "cultist", "name": "Cultist", "stats": {"hp": 9, "ac": 12, "speed": 30, "str": 11, "dex": 12, "con": 10, "int": 10, "wis": 11, "cha": 10}},
+  {"id": "cultist", "preset": "cultist", "name": "Cultist", "stats": {"hp": 9, "ac": 12, "speed": 30, "cr": "1/8", "str": 11, "dex": 12, "con": 10, "int": 10, "wis": 11, "cha": 10}, "info": {"species": "Humanoid", "senses": "Passive Perception 10", "languages": "Common"}, "lists": {"actions": [{"name": "Ritual Sickle", "description": "Melee Attack: [1d20+3] to hit. Hit: [1d4+1] slashing."}]}},
   {"id": "young-dragon", "preset": "young_dragon", "name": "Young red dragon", "style": "portrait", "stats": {"hp": 178, "ac": 18, "speed": 40}},
 ]
 async def main():
@@ -28,7 +28,7 @@ async def main():
             if await pg.evaluate('window.__added.length'): break
         print('uploads:', await pg.evaluate('window.__uploads.map(u => [u.name, u.description, u.grid, u.file && u.file.size])'))
         print('picks:', await pg.evaluate('window.__picks'))
-        added = await pg.evaluate('''() => window.__added.map(i => ({name: i.name, text: i.text && i.text.plainText, layer: i.layer, pos: i.position, scale: i.scale, vis: i.visible, url: i.image.url, grid: i.grid, hp: i.metadata["com.battle-system.forge/Z005"], ac: i.metadata["com.battle-system.forge/Z007"], str: i.metadata["com.battle-system.forge/Z017"], tok: i.metadata["io.github.runemaster888-hue.battle-tokens/token"]}))''')
+        added = await pg.evaluate('''() => window.__added.map(i => ({name: i.name, text: i.text && i.text.plainText, layer: i.layer, pos: i.position, scale: i.scale, vis: i.visible, url: i.image.url, grid: i.grid, hp: i.metadata["com.battle-system.forge/Z005"], ac: i.metadata["com.battle-system.forge/Z007"], str: i.metadata["com.battle-system.forge/Z017"], fname: i.metadata["com.battle-system.forge/name"], cr: i.metadata["com.battle-system.forge/Z016"], size: i.metadata["com.battle-system.forge/Z002"], acts: i.metadata["com.battle-system.forge/Z035"], nkeys: Object.keys(i.metadata).length, tok: i.metadata["io.github.runemaster888-hue.battle-tokens/token"]}))''')
         for a in added: print(' ', json.dumps(a))
         print('status:', await fr.locator('#status p').inner_text())
         await pg.screenshot(path='/tmp/tpop2.png')

@@ -12,7 +12,7 @@ keys and markers (Owlbear's Dynamic Fog is supported too). Flames, water, lava a
 animate live in Owlbear on their own, so placing those props and terrain is all it takes.
 His editor lets him tweak the same file by hand. The file also carries the encounter's
 **tokens** (built from the guide's stat blocks): his **Battle Tokens** extension places them on
-the map's markers with HP, AC, speed and ability scores filled in for Forge!. Your job: write that
+the map's markers as ready-made Forge! units with the full stat block. Your job: write that
 file so the map matches the guide exactly: same places, same enemies, same stats.
 
 Read `references/format.md` before writing a map. `references/catalog.md` lists every
@@ -44,10 +44,12 @@ lava cavern, arena). Start from the closest one.
    sources the guide mentions) → markers (one per creature group, label like
    `Cultists x3`, `size` 2+ for Large) → hazards (label with the rule, e.g. `Lava: 6d10 fire`).
    Keep labels short and functional (Matt doesn't want dialogue or flavour text in prep).
-   Then **tokens**: one entry per distinct creature in the encounter, stats copied from the
-   guide's stat block (HP, AC, speed, CR, the six scores), closest `preset` plus `look` tweaks
-   so it matches the guide's description, `portrait` style for named NPCs and bosses. Give each
-   creature marker `token` + `count`. Format: the Tokens section of `references/format.md`.
+   Then **tokens**: one entry per distinct creature in the encounter, carrying the guide's
+   whole stat block as a Forge! sheet (stats, saves, type, senses, languages, defences, traits,
+   actions, reactions, spells, with rolls in brackets like `[1d20+5]`), closest `preset` plus
+   `look` tweaks so it matches the guide's description, `portrait` style for named NPCs and
+   bosses. Give each creature marker `token` + `count`. Format: the Tokens section of
+   `references/format.md`.
 5. **Check**: `node battlemap.mjs check map.json`. Fix every warning (most often: a door not
    on a wall, or something outside the map).
 6. **Look at it.** Render the GM version small and read the image:
@@ -56,7 +58,8 @@ lava cavern, arena). Start from the closest one.
    way the guide says; markers are where the guide puts them; no two labels overlap; paths reach the map
    edge; the scale feels right. Fix and re-render until it's right.
    Then `node battlemap.mjs tokens map.json --out tokens.png`: every marker with creatures has
-   a token, counts match the guide, and each token looks like the guide's description.
+   a token, counts match the guide, every sheet has its scores and actions, and each token
+   looks like the guide's description.
 7. **Deliver** the file named `<slug>.battlemap.json` plus the GM preview PNG. If Matt wants to
    skip the extension, also make `node battlemap.mjs uvtt map.json` (a `.dd2vtt` he can load
    with Smoke & Spectre's Import, which brings real torchlights). In the guide,

@@ -306,7 +306,46 @@
         "hp": 52,
         "ac": 18,
         "speed": 30,
-        "cr": "3"
+        "cr": "3",
+        "prof": 2,
+        "conSave": 4,
+        "wisSave": 2,
+        "str": 16,
+        "dex": 11,
+        "con": 14,
+        "int": 11,
+        "wis": 11,
+        "cha": 15
+      },
+      "info": {
+        "species": "Humanoid",
+        "savingThrows": "Con +4, Wis +2",
+        "senses": "Passive Perception 10",
+        "languages": "Common"
+      },
+      "lists": {
+        "traits": [
+          {
+            "name": "Brave",
+            "description": "Advantage on saving throws against being frightened."
+          }
+        ],
+        "actions": [
+          {
+            "name": "Multiattack",
+            "description": "Two Greatsword attacks."
+          },
+          {
+            "name": "Greatsword",
+            "description": "Melee Weapon Attack: [1d20+5] to hit, reach 5 ft. Hit: [2d6+3] slashing damage."
+          }
+        ],
+        "reactions": [
+          {
+            "name": "Parry",
+            "description": "+2 AC against one melee attack that would hit it, if it can see the attacker and is wielding a melee weapon."
+          }
+        ]
       }
     },
     {
@@ -317,7 +356,41 @@
         "hp": 37,
         "ac": 12,
         "speed": 40,
-        "cr": "1"
+        "cr": "1",
+        "prof": 2,
+        "str": 17,
+        "dex": 15,
+        "con": 14,
+        "int": 3,
+        "wis": 12,
+        "cha": 8
+      },
+      "info": {
+        "species": "Beast",
+        "skills": "Perception +3, Stealth +6",
+        "senses": "Darkvision 60 ft., Passive Perception 13"
+      },
+      "lists": {
+        "traits": [
+          {
+            "name": "Keen Smell",
+            "description": "Advantage on Perception checks that rely on smell."
+          },
+          {
+            "name": "Pounce",
+            "description": "If it moves at least 20 ft. straight toward a creature and hits with a claw, the target makes a DC 13 STR save or is knocked prone; if prone, the tiger can Bite it as a bonus action."
+          }
+        ],
+        "actions": [
+          {
+            "name": "Bite",
+            "description": "Melee Weapon Attack: [1d20+5] to hit, reach 5 ft. Hit: [1d10+3] piercing damage."
+          },
+          {
+            "name": "Claw",
+            "description": "Melee Weapon Attack: [1d20+5] to hit, reach 5 ft. Hit: [1d8+3] slashing damage."
+          }
+        ]
       }
     }
   ]

@@ -78,7 +78,7 @@ var PRESETS = {
   giant_spider: { label: "Giant spider", body: "spider", size: "large", allegiance: "enemy", look: { body: "#2a2a2a", pattern: "spots", eyes: "#b03030" }, stats: { hp: 26, ac: 14, speed: 30 } },
   ooze: { label: "Ooze", body: "ooze", size: "large", allegiance: "enemy", look: { body: "#5aa84a" }, stats: { hp: 45, ac: 8, speed: 10 } },
   fire_elemental: { label: "Fire elemental", body: "elemental", size: "large", allegiance: "enemy", look: { element: "fire" }, stats: { hp: 102, ac: 13, speed: 50 } },
-  mephit: { label: "Magma mephit", body: "elemental", size: "small", allegiance: "enemy", look: { element: "fire", eyes: "#ffd060" }, stats: { hp: 18, ac: 11, speed: 30 } },
+  mephit: { label: "Magma mephit", body: "elemental", size: "small", allegiance: "enemy", look: { element: "fire", eyes: "#ffd060" }, stats: { hp: 22, ac: 11, speed: 30 } },
   giant_eagle: { label: "Giant eagle", body: "bird", size: "large", allegiance: "ally", look: { feathers: "#6a4a2a", beak: "#e0a030" }, stats: { hp: 26, ac: 13, speed: 10 } },
   snake: { label: "Giant snake", body: "serpent", size: "large", allegiance: "enemy", look: { scales: "#2f6a3a", pattern: "stripes" }, stats: { hp: 22, ac: 12, speed: 30 } }
 };
@@ -239,13 +239,196 @@ function ramp(stops, t) {
   return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f];
 }
 
+// src/tokens/forge.js
+var FORGE_NS = "com.battle-system.forge/";
+var FORGE_NAME = `${FORGE_NS}name`;
+var FORGE_FIELDS = [
+  { key: "level", bid: "Z001", type: "numb", label: "Level" },
+  { key: "size", bid: "Z002", type: "text", label: "Size" },
+  { key: "alignment", bid: "Z003", type: "text", label: "Alignment" },
+  { key: "species", bid: "Z004", type: "text", label: "Species / type" },
+  { key: "hp", bid: "Z005", type: "numb", label: "HP" },
+  { key: "maxHp", bid: "Z006", type: "numb", label: "Max HP" },
+  { key: "ac", bid: "Z007", type: "numb", label: "AC" },
+  { key: "speed", bid: "Z008", type: "numb", label: "Walk" },
+  { key: "swim", bid: "Z009", type: "numb", label: "Swim" },
+  { key: "burrow", bid: "Z010", type: "numb", label: "Burrow" },
+  { key: "climb", bid: "Z011", type: "numb", label: "Climb" },
+  { key: "fly", bid: "Z012", type: "numb", label: "Fly" },
+  { key: "senses", bid: "Z013", type: "text", label: "Senses" },
+  { key: "skills", bid: "Z014", type: "text", label: "Skills" },
+  { key: "languages", bid: "Z015", type: "text", label: "Languages" },
+  { key: "cr", bid: "Z016", type: "numb", label: "CR" },
+  { key: "str", bid: "Z017", type: "numb", label: "STR" },
+  { key: "dex", bid: "Z018", type: "numb", label: "DEX" },
+  { key: "con", bid: "Z019", type: "numb", label: "CON" },
+  { key: "int", bid: "Z020", type: "numb", label: "INT" },
+  { key: "wis", bid: "Z021", type: "numb", label: "WIS" },
+  { key: "cha", bid: "Z022", type: "numb", label: "CHA" },
+  { key: "strSave", bid: "Z023", type: "numb", label: "STR save" },
+  { key: "dexSave", bid: "Z024", type: "numb", label: "DEX save" },
+  { key: "conSave", bid: "Z025", type: "numb", label: "CON save" },
+  { key: "intSave", bid: "Z026", type: "numb", label: "INT save" },
+  { key: "wisSave", bid: "Z027", type: "numb", label: "WIS save" },
+  { key: "chaSave", bid: "Z028", type: "numb", label: "CHA save" },
+  { key: "prof", bid: "Z029", type: "numb", label: "Proficiency" },
+  { key: "vulnerable", bid: "Z030", type: "text", label: "Vulnerable" },
+  { key: "resistance", bid: "Z031", type: "text", label: "Resistance" },
+  { key: "immunity", bid: "Z032", type: "text", label: "Immunity" },
+  { key: "conditionImmunity", bid: "Z033", type: "text", label: "Condition immunity" },
+  { key: "traits", bid: "Z034", type: "list", label: "Traits" },
+  { key: "actions", bid: "Z035", type: "list", label: "Actions" },
+  { key: "bonusActions", bid: "Z036", type: "list", label: "Bonus actions" },
+  { key: "reactions", bid: "Z037", type: "list", label: "Reactions" },
+  { key: "legendary", bid: "Z038", type: "list", label: "Legendary actions" },
+  { key: "spells", bid: "Z039", type: "list", label: "Spells" },
+  { key: "inventory", bid: "Z040", type: "list", label: "Inventory" },
+  { key: "savingThrows", bid: "Z041", type: "text", label: "Saving throws" },
+  { key: "tempHp", bid: "Z042", type: "numb", label: "Temp HP" }
+];
+var NUM_KEYS = FORGE_FIELDS.filter((f) => f.type === "numb").map((f) => f.key);
+var TEXT_KEYS = FORGE_FIELDS.filter((f) => f.type === "text").map((f) => f.key);
+var LIST_KEYS = FORGE_FIELDS.filter((f) => f.type === "list").map((f) => f.key);
+var BY_BID = Object.fromEntries(FORGE_FIELDS.map((f) => [f.bid, f]));
+var SIZE_WORDS = { tiny: "Tiny", small: "Small", medium: "Medium", large: "Large", huge: "Huge", gargantuan: "Gargantuan" };
+function crNumber(cr) {
+  if (cr == null || cr === "") return null;
+  if (typeof cr === "number") return cr;
+  const m = String(cr).trim().match(/^(\d+)\s*\/\s*(\d+)$/);
+  if (m) return +m[1] / +m[2];
+  const n = parseFloat(cr);
+  return Number.isFinite(n) ? n : null;
+}
+function crText(n) {
+  if (n == null || n === "") return "";
+  const v = +n;
+  return v === 0.125 ? "1/8" : v === 0.25 ? "1/4" : v === 0.5 ? "1/2" : String(n);
+}
+function normalizeList(v) {
+  if (!Array.isArray(v)) return [];
+  return v.map((e) => typeof e === "string" ? { name: e, description: "" } : e && typeof e === "object" ? {
+    name: String(e.name ?? e.title ?? "").trim(),
+    description: String(e.description ?? e.desc ?? e.text ?? "").trim(),
+    ...typeof e.inUse === "boolean" ? { inUse: e.inUse } : {}
+  } : null).filter((e) => e && (e.name || e.description));
+}
+function toForge(t, { name } = {}) {
+  const m = { [FORGE_NAME]: name || t.name };
+  const s = t.stats || {}, info = t.info || {}, lists = t.lists || {};
+  for (const f of FORGE_FIELDS) {
+    const k = FORGE_NS + f.bid;
+    if (f.type === "numb") {
+      const v = f.key === "cr" ? crNumber(s.cr) : f.key === "maxHp" ? s.maxHp ?? s.hp : s[f.key];
+      if (v != null && Number.isFinite(+v)) m[k] = +v;
+    } else if (f.type === "text") {
+      const v = f.key === "size" ? info.size || SIZE_WORDS[t.size] || "" : info[f.key];
+      if (v) m[k] = String(v);
+    } else {
+      const list = lists[f.key] || [];
+      if (list.length) m[k] = list.map((e, i) => ({ id: `${t.id}-${f.bid.toLowerCase()}-${i + 1}`, name: e.name, description: e.description || "", ...typeof e.inUse === "boolean" ? { inUse: e.inUse } : {} }));
+    }
+  }
+  return m;
+}
+function toForgeTemplate(t) {
+  const m = toForge(t);
+  const out2 = { [FORGE_NAME]: m[FORGE_NAME] };
+  for (const f of FORGE_FIELDS) out2[FORGE_NS + f.bid] = m[FORGE_NS + f.bid] ?? (f.type === "numb" ? 0 : f.type === "text" ? "" : []);
+  return out2;
+}
+function isForgeMeta(o) {
+  return !!o && typeof o === "object" && !Array.isArray(o) && Object.keys(o).some((k) => k.startsWith(FORGE_NS));
+}
+function fromForge(meta) {
+  const out2 = { stats: {}, info: {}, lists: {} };
+  for (const [k, v] of Object.entries(meta || {})) {
+    if (!k.startsWith(FORGE_NS)) continue;
+    const bid = k.slice(FORGE_NS.length);
+    if (bid === "name") {
+      out2.name = String(v || "").trim();
+      continue;
+    }
+    const f = BY_BID[bid];
+    if (!f) continue;
+    if (f.type === "numb") {
+      const n = f.key === "cr" ? crNumber(v) : typeof v === "number" ? v : parseFloat(v);
+      if (Number.isFinite(n) && !(n === 0 && !["cr"].includes(f.key) && /Save$|^(swim|burrow|climb|fly|tempHp|level|prof)$/.test(f.key))) out2.stats[f.key] = f.key === "cr" ? crText(n) : n;
+    } else if (f.type === "text") {
+      if (v != null && String(v).trim()) out2.info[f.key] = String(v).trim();
+    } else {
+      const list = normalizeList(v).filter((e) => !/^example/i.test(e.name));
+      if (list.length) out2.lists[f.key] = list;
+    }
+  }
+  const size = (out2.info.size || "").toLowerCase().match(/tiny|small|medium|large|huge|gargantuan/);
+  if (size) {
+    out2.size = size[0];
+    if (out2.info.size.toLowerCase() === size[0]) delete out2.info.size;
+  }
+  out2.body = guessBody(`${out2.info.species || ""} ${out2.name || ""}`);
+  return out2;
+}
+function guessBody(text) {
+  const s = String(text).toLowerCase();
+  if (/dragon|drake|wyrm|wyvern/.test(s)) return "dragon";
+  if (/skeleton|lich|undead|wight|ghoul|zombie|mummy|bone/.test(s)) return /zombie|ghoul/.test(s) ? "humanoid" : "skeleton";
+  if (/spider|insect|scorpion|beetle|ant\b|centipede|swarm/.test(s)) return "spider";
+  if (/ooze|slime|jelly|pudding|cube/.test(s)) return "ooze";
+  if (/elemental|mephit|genie|djinn|efreet/.test(s)) return "elemental";
+  if (/eagle|hawk|owl|bird|raven|crow|vulture|griffon|roc\b|harpy/.test(s)) return "bird";
+  if (/snake|serpent|naga|viper|python|cobra|worm/.test(s)) return "serpent";
+  if (/wolf|bear|cat|tiger|lion|panther|boar|rat|beast|hound|dog|ape|monstrosity/.test(s)) return "beast";
+  return "humanoid";
+}
+function guessBeast(text) {
+  const s = String(text).toLowerCase();
+  if (/bear|owlbear/.test(s)) return "bear";
+  if (/cat|tiger|lion|panther|leopard/.test(s)) return "cat";
+  if (/boar|pig|hog/.test(s)) return "boar";
+  if (/rat|mouse/.test(s)) return "rat";
+  return "wolf";
+}
+function guessElement(text) {
+  const s = String(text).toLowerCase();
+  if (/water|ice|frost|steam/.test(s)) return "water";
+  if (/earth|stone|rock|mud|dust|magma/.test(s)) return /magma/.test(s) ? "fire" : "earth";
+  if (/air|wind|storm|smoke/.test(s)) return "air";
+  return "fire";
+}
+function fitMetadata(meta, limit = 15e3) {
+  const size = () => new TextEncoder().encode(JSON.stringify(meta)).length;
+  if (size() <= limit) return { meta, trimmed: false };
+  const lists = Object.entries(meta).filter(([, v]) => Array.isArray(v));
+  for (let cap = 600; cap >= 60 && size() > limit; cap = Math.floor(cap * 0.7)) {
+    for (const [, list] of lists) for (const e of list) if (e.description.length > cap) e.description = e.description.slice(0, cap - 1).trimEnd() + "\u2026";
+  }
+  return { meta, trimmed: true };
+}
+
 // src/tokens/spec.js
 var TOKEN_FORMAT = "battletoken/1";
 var PACK_FORMAT = "battletokens/1";
 var num = (v, d) => typeof v === "number" && Number.isFinite(v) ? v : typeof v === "string" && v.trim() !== "" && Number.isFinite(+v) ? +v : d;
+function mergeForge(src) {
+  const meta = isForgeMeta(src) ? src : isForgeMeta(src.forge) ? src.forge : null;
+  if (!meta) return src;
+  const f = fromForge(meta);
+  const base = meta === src ? {} : { ...src };
+  delete base.forge;
+  const out2 = { ...base, name: base.name || f.name, stats: { ...f.stats, ...base.stats || {} }, info: { ...f.info, ...base.info || {} }, lists: { ...f.lists, ...base.lists || {} } };
+  if (!base.size && f.size) out2.size = f.size;
+  if (!base.body && !base.preset) {
+    out2.body = f.body;
+    const hint = `${f.info.species || ""} ${f.name || ""}`;
+    if (f.body === "beast") out2.look = { beastType: guessBeast(hint), ...base.look || {} };
+    if (f.body === "elemental") out2.look = { element: guessElement(hint), ...base.look || {} };
+    if (f.body === "dragon") out2.look = { eyes: "#c79a2a", ...base.look || {} };
+  }
+  return out2;
+}
 function normalizeToken(raw, warn = () => {
 }) {
-  const src = typeof raw === "string" ? JSON.parse(raw) : raw || {};
+  const src = mergeForge(typeof raw === "string" ? JSON.parse(raw) : raw || {});
   const preset = PRESETS[src.preset] ? src.preset : null;
   const p = preset ? PRESETS[preset] : {};
   const t = {
@@ -263,6 +446,8 @@ function normalizeToken(raw, warn = () => {
     ringColor: typeof src.ringColor === "string" ? src.ringColor : "",
     image: src.image?.data ? { data: String(src.image.data), x: num(src.image.x, 0), y: num(src.image.y, 0), zoom: Math.max(0.2, num(src.image.zoom, 1)) } : null,
     stats: {},
+    info: {},
+    lists: {},
     count: Math.max(1, Math.min(30, Math.round(num(src.count, 1)))),
     seed: num(src.seed, hashStr(String(src.id || src.name || "t")) % 1e5),
     notes: src.notes ? String(src.notes) : ""
@@ -270,19 +455,28 @@ function normalizeToken(raw, warn = () => {
   if (src.body && !BODIES[src.body]) warn(`${t.name}: unknown body "${src.body}"`);
   if (src.preset && !preset) warn(`${t.name}: unknown preset "${src.preset}"`);
   const stats = { ...p.stats || {}, ...src.stats || {} };
-  for (const k of ["hp", "maxHp", "ac", "speed", "init", "str", "dex", "con", "int", "wis", "cha"]) {
+  if (stats.walk != null && stats.speed == null) stats.speed = stats.walk;
+  for (const k of [...NUM_KEYS, "init"]) {
+    if (k === "cr") continue;
     const v = num(stats[k], null);
     if (v != null) t.stats[k] = v;
   }
-  if (stats.cr != null) t.stats.cr = String(stats.cr);
+  if (stats.cr != null && stats.cr !== "") t.stats.cr = typeof stats.cr === "number" ? crText(stats.cr) : String(stats.cr);
   if (t.stats.hp != null && t.stats.maxHp == null) t.stats.maxHp = t.stats.hp;
+  const info = { ...p.info || {}, ...src.info || {} };
+  for (const k of TEXT_KEYS) if (info[k] != null && String(info[k]).trim()) t.info[k] = String(info[k]).trim();
+  const lists = { ...src.lists || {} };
+  for (const k of LIST_KEYS) {
+    const l = normalizeList(lists[k] ?? src[k]);
+    if (l.length) t.lists[k] = l;
+  }
   return t;
 }
 function normalizePack(raw) {
   const warnings2 = [];
   let src = typeof raw === "string" ? JSON.parse(raw) : raw;
   if (Array.isArray(src)) src = { tokens: src };
-  if (src && src.format === TOKEN_FORMAT) src = { tokens: [src] };
+  if (src && !Array.isArray(src.tokens) && (src.format === TOKEN_FORMAT || isForgeMeta(src) || src.preset || src.body || src.name)) src = { tokens: [src] };
   const tokens = (src?.tokens || []).map((t) => normalizeToken(t, (w) => warnings2.push(w)));
   const seen = /* @__PURE__ */ new Set();
   for (const t of tokens) {
@@ -5697,6 +5891,18 @@ if (cmd === "token-catalog") {
   for (const [b, fields] of Object.entries(LOOK_FIELDS)) console.log(`LOOK ${b}:`, fields.map((f) => CHOICES[f] ? `${f}=${CHOICES[f].join("/")}` : f === "tusks" ? "tusks=true/false" : `${f}=#hex`).join(" "));
   process.exit(0);
 }
+if (cmd === "forge" && file) {
+  const raw = JSON.parse(readFileSync(file, "utf8"));
+  const { pack } = normalizePack(raw?.format === "battlemap/1" ? raw.tokens || [] : raw);
+  const want = rest.find((r) => !r.startsWith("--"));
+  const t = want ? pack.tokens.find((x) => x.id === want) : pack.tokens[0];
+  if (!t) {
+    console.error(`no token${want ? ` "${want}"` : ""}; ids: ${pack.tokens.map((x) => x.id).join(", ")}`);
+    process.exit(1);
+  }
+  console.log(JSON.stringify(toForgeTemplate(t), null, 2));
+  process.exit(0);
+}
 if (cmd === "tokens" && file) {
   const raw = JSON.parse(readFileSync(file, "utf8"));
   const src = raw?.format === "battlemap/1" ? raw.tokens || [] : raw;
@@ -5708,7 +5914,11 @@ if (cmd === "tokens" && file) {
     const ids = new Set(pack.tokens.map((t) => t.id));
     for (const m of map2.markers) console.log(`marker ${m.id} "${m.label}": ${m.token ? `${m.token} x${m.count}${ids.has(m.token) ? "" : " (NOT IN TOKENS)"}` : "no token"}`);
   }
-  for (const t of pack.tokens) console.log(`${t.id}: ${t.name} | ${t.allegiance} ${t.size} ${t.body} ${t.style}${t.preset ? ` (preset ${t.preset})` : ""} | HP ${t.stats.hp ?? "-"} AC ${t.stats.ac ?? "-"} speed ${t.stats.speed ?? "-"}${t.count > 1 ? ` | x${t.count}` : ""}`);
+  for (const t of pack.tokens) {
+    const lists = Object.entries(t.lists).map(([k, l]) => `${l.length} ${k}`).join(", ");
+    const sheet2 = fitMetadata(toForge(t));
+    console.log(`${t.id}: ${t.name} | ${t.allegiance} ${t.size} ${t.body} ${t.style}${t.preset ? ` (preset ${t.preset})` : ""} | CR ${t.stats.cr ?? "-"} HP ${t.stats.hp ?? "-"} AC ${t.stats.ac ?? "-"} speed ${t.stats.speed ?? "-"}${["str", "dex", "con", "int", "wis", "cha"].every((a) => t.stats[a] != null) ? "" : " | missing ability scores"} | ${lists || "no actions"}${sheet2.trimmed ? " | WARNING: sheet too big for one Owlbear item, descriptions get shortened" : ""}`);
+  }
   let cc;
   try {
     ({ createCanvas: cc } = await import("@napi-rs/canvas"));

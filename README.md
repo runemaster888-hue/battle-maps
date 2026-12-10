@@ -12,8 +12,8 @@ Owlbear Rodeo extension that imports a map as a ready-to-play scene:
 - GM-only area keys, enemy markers and hazards (hidden from players)
 - the same file can be written by Claude from a session guide, tweaked in the editor, and re-imported
 - **Battle Tokens**, a companion extension: enemy and NPC tokens (generated top-down or
-  portrait art, or your own pictures) with HP, AC, speed and ability scores for Forge!, placed
-  on the map's markers in one click
+  portrait art, or your own pictures) that arrive as complete Forge! units (stats, senses,
+  traits, actions, spells), placed on the map's markers in one click
 
 ## Install in Owlbear Rodeo
 
@@ -65,15 +65,16 @@ downloads the JSON, **Export image** saves a player or GM PNG.
 **Battle Tokens** makes a token for every kind of creature: pick a starting point (guard,
 cultist, mage, orc, wolf, young dragon, ooze, fire elemental… 27 of them), then change the side
 (enemy / NPC / ally / neutral sets the ring colour), size, style (**top-down** or **portrait**),
-colours, gear and stats. **🎲 Randomise** varies it so a group doesn't look identical. **My
+colours, gear and the Forge! sheet. **🎲 Randomise** varies it so a group doesn't look identical. **My
 picture** frames your own art instead (drag to move, scroll to zoom).
 
 - **From Claude:** maps Claude writes include their tokens, with stats from the guide's stat
   blocks, and each enemy marker names its token and how many. Importing the map adds them to
   your library (a token you already have with the same id is kept as yours).
 - **In Owlbear:** open Battle Tokens with the map's scene open. **Encounter on this map** lists
-  the creatures; **Place at N markers** drops them all, numbered (Cultist 1, 2, 3), with Forge!
-  stats in the same fields the D&D Beyond bridge uses. Enemies arrive hidden if
+  the creatures; **Place at N markers** drops them all, numbered (Cultist 1, 2, 3), each one a
+  Forge! unit with the whole stat block in Forge's own fields (the same ones the D&D Beyond
+  bridge uses for HP and AC). Enemies arrive hidden if
   **Place enemies hidden** is on. **Add** on any token puts copies in the middle of your view.
 - **First time for each token:** Owlbear asks for an upload folder, then shows its image
   picker; select the new picture(s). That links them, so later placements are instant. If you
@@ -82,6 +83,10 @@ picture** frames your own art instead (drag to move, scroll to zoom).
   `https://runemaster888-hue.github.io/battle-maps/tokens/editor.html`, and **Download PNG**
   saves the token (a group downloads numbered copies) for any VTT.
 - In the map editor, a marker's **Token** and **Count** fields link it to a token.
+- **Forge JSON both ways:** paste Forge unit JSON (for example from Forge's AI stat-block
+  template) into **Import** to make a token from it, or into the sheet's **Paste** to fill an
+  existing token. **Copy** (editor) and **⋯ → Copy Forge JSON** (popover) give you Forge's
+  import format. **⋯ → Update sheets in scene** refreshes copies already placed, keeping their HP.
 
 **Map already in a scene?** Select the map image in Owlbear, then **Walls → selected map**
 rebuilds walls, doors, lights, animations and GM notes aligned to it (this is also how to add

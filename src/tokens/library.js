@@ -84,14 +84,14 @@ export function parseTokenText(text) {
   const end = Math.max(t.lastIndexOf("}"), t.lastIndexOf("]"));
   if (start < 0 || end < start) throw new Error("That doesn't look like a token or token pack (no JSON found).");
   const raw = JSON.parse(t.slice(start, end + 1));
-  // a whole battle map with a tokens list also works
+  // a whole battle map with a tokens list also works, and so does Forge unit JSON (one or many)
   return normalizePack(raw && !Array.isArray(raw) && raw.format === "battlemap/1" ? { tokens: raw.tokens || [] } : raw);
 }
 
 // ---- Owlbear image cache: once a render is uploaded and picked, reuse its URL
 
 export function renderHash(token) {
-  const { name, id, count, notes, stats, preset, ...look } = token; // things that change the picture
+  const { name, id, count, notes, stats, info, lists, preset, ...look } = token; // things that change the picture
   const s = JSON.stringify(look);
   let h = 2166136261;
   for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }

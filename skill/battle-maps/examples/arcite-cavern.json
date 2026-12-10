@@ -375,10 +375,56 @@
       "preset": "mephit",
       "name": "Magma mephit",
       "stats": {
-        "hp": 18,
+        "hp": 22,
         "ac": 11,
         "speed": 30,
-        "cr": "1/2"
+        "fly": 30,
+        "cr": "1/2",
+        "prof": 2,
+        "str": 8,
+        "dex": 12,
+        "con": 12,
+        "int": 7,
+        "wis": 10,
+        "cha": 10
+      },
+      "info": {
+        "species": "Elemental",
+        "alignment": "Neutral evil",
+        "skills": "Stealth +3",
+        "vulnerable": "Cold",
+        "immunity": "Fire, poison",
+        "conditionImmunity": "Poisoned",
+        "senses": "Darkvision 60 ft., Passive Perception 10",
+        "languages": "Ignan, Terran"
+      },
+      "lists": {
+        "traits": [
+          {
+            "name": "Death Burst",
+            "description": "When it dies it explodes: each creature within 5 ft. makes a DC 11 DEX save, taking [2d6] fire damage, half on a success."
+          },
+          {
+            "name": "False Appearance",
+            "description": "While motionless, indistinguishable from an ordinary mound of magma."
+          }
+        ],
+        "actions": [
+          {
+            "name": "Claws",
+            "description": "Melee Weapon Attack: [1d20+3] to hit, reach 5 ft. Hit: [1d4+1] slashing plus [2d6] fire damage."
+          },
+          {
+            "name": "Fire Breath (Recharge 6)",
+            "description": "15-ft. cone, DC 11 DEX save, [2d6] fire damage, half on a success."
+          }
+        ],
+        "spells": [
+          {
+            "name": "Heat Metal (1/day)",
+            "description": "Innate, spell save DC 10. [2d8] fire to a creature touching the metal object."
+          }
+        ]
       }
     },
     {
@@ -394,7 +440,46 @@
         "hp": 93,
         "ac": 17,
         "speed": 30,
-        "cr": "5"
+        "burrow": 20,
+        "cr": "5",
+        "prof": 3,
+        "str": 20,
+        "dex": 8,
+        "con": 18,
+        "int": 5,
+        "wis": 10,
+        "cha": 5
+      },
+      "info": {
+        "species": "Construct",
+        "alignment": "Unaligned",
+        "resistance": "Bludgeoning, piercing and slashing from nonmagical attacks",
+        "immunity": "Poison, psychic",
+        "conditionImmunity": "Charmed, exhaustion, frightened, paralyzed, petrified, poisoned",
+        "senses": "Darkvision 60 ft., tremorsense 30 ft., Passive Perception 10",
+        "languages": "Understands the language of its maker"
+      },
+      "lists": {
+        "traits": [
+          {
+            "name": "Arcite Resonance",
+            "description": "Crystals within 30 ft. glow when it is within 10 ft. of them; it regains [1d10] HP at the start of its turn while touching arcite."
+          }
+        ],
+        "actions": [
+          {
+            "name": "Multiattack",
+            "description": "Two Slam attacks."
+          },
+          {
+            "name": "Slam",
+            "description": "Melee Weapon Attack: [1d20+8] to hit, reach 10 ft. Hit: [2d8+5] bludgeoning damage."
+          },
+          {
+            "name": "Crystal Pulse (Recharge 5-6)",
+            "description": "Each creature within 15 ft. makes a DC 15 CON save, taking [3d8] force damage and pushed 10 ft. on a failure, half on a success."
+          }
+        ]
       }
     }
   ]

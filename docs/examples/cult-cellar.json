@@ -377,6 +377,7 @@
         "ac": 12,
         "speed": 30,
         "cr": "1/8",
+        "prof": 2,
         "str": 11,
         "dex": 12,
         "con": 10,
@@ -384,13 +385,32 @@
         "wis": 11,
         "cha": 10
       },
-      "notes": "Scimitar +3, 1d6+1 slashing."
+      "info": {
+        "species": "Humanoid",
+        "alignment": "Any non-good",
+        "skills": "Deception +2, Religion +2",
+        "senses": "Passive Perception 10",
+        "languages": "Common"
+      },
+      "lists": {
+        "traits": [
+          {
+            "name": "Dark Devotion",
+            "description": "Advantage on saving throws against being charmed or frightened."
+          }
+        ],
+        "actions": [
+          {
+            "name": "Scimitar",
+            "description": "Melee Weapon Attack: [1d20+3] to hit, reach 5 ft., one target. Hit: [1d6+1] slashing damage."
+          }
+        ]
+      }
     },
     {
       "id": "cult-priest",
       "preset": "cultist",
       "name": "Cult priest",
-      "allegiance": "enemy",
       "style": "portrait",
       "look": {
         "outfit": "#2a2a2a",
@@ -406,14 +426,53 @@
         "ac": 13,
         "speed": 30,
         "cr": "2",
-        "str": 10,
-        "dex": 12,
+        "prof": 2,
+        "str": 11,
+        "dex": 14,
         "con": 12,
-        "int": 13,
-        "wis": 16,
-        "cha": 13
+        "int": 10,
+        "wis": 13,
+        "cha": 14
       },
-      "notes": "Casts spiritual weapon and hold person."
+      "info": {
+        "species": "Humanoid",
+        "alignment": "Any non-good",
+        "skills": "Deception +4, Persuasion +4, Religion +2",
+        "senses": "Passive Perception 11",
+        "languages": "Common"
+      },
+      "lists": {
+        "traits": [
+          {
+            "name": "Dark Devotion",
+            "description": "Advantage on saving throws against being charmed or frightened."
+          }
+        ],
+        "actions": [
+          {
+            "name": "Multiattack",
+            "description": "Two melee attacks."
+          },
+          {
+            "name": "Dagger",
+            "description": "Melee or Ranged Weapon Attack: [1d20+4] to hit, reach 5 ft. or range 20/60 ft. Hit: [1d4+2] piercing damage."
+          }
+        ],
+        "spells": [
+          {
+            "name": "Cantrips (at will)",
+            "description": "Light, sacred flame ([1d8] radiant, DC 11 DEX), thaumaturgy. Spell save DC 11, [1d20+3] to hit with spell attacks."
+          },
+          {
+            "name": "1st level (4 slots)",
+            "description": "Command, inflict wounds ([3d10] necrotic, [1d20+3] to hit), shield of faith."
+          },
+          {
+            "name": "2nd level (3 slots)",
+            "description": "Hold person (DC 11 WIS), spiritual weapon ([1d8+1] force, bonus action)."
+          }
+        ]
+      }
     }
   ]
 }

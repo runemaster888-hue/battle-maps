@@ -6,6 +6,7 @@ import { ALLEGIANCE, SIZES, BODIES, CHOICES, LOOK_FIELDS, PALETTES, PRESETS } fr
 import { normalizeToken, normalizePack, newToken, randomize, PACK_FORMAT } from "./spec.js";
 import * as tlib from "./library.js";
 import { drawToken, loadImage, placeAtView, uploadTokens, pickUploaded, needsUpload } from "./obr.js";
+import { toForgeTemplate } from "./forge.js";
 import { slugify } from "../spec.js";
 
 const $ = (s, el = document) => el.querySelector(s);
@@ -230,8 +231,76 @@ function lookFields(t) {
   return out;
 }
 
-function statInput(key, label, attrs = {}) {
-  return field(label, h("input", { type: "number", value: S.token.stats[key] ?? "", ...attrs, onchange: (e) => edit((t) => { const v = e.target.value.trim(); if (v === "") delete t.stats[key]; else t.stats[key] = +v; if (key === "hp" && t.stats.maxHp == null) t.stats.maxHp = +v; }) }));
+
+function numIn(key, label, attrs = {}) {
+  return field(label, h("input", { type: "number", value: S.token.stats[key] ?? "", ...attrs, onchange: (e) => edit((t) => { const v = e.target.value.trim(); if (v === "") delete t.stats[key]; else t.stats[key] = +v; }) }));
+}
+function textIn(key, label, placeholder = "") {
+  return field(label, h("input", { value: S.token.info[key] ?? "", placeholder, onchange: (e) => edit((t) => { const v = e.target.value.trim(); if (v) t.info[key] = v; else delete t.info[key]; }) }));
+}
+const LIST_LABELS = { traits: "Traits", actions: "Actions", bonusActions: "Bonus actions", reactions: "Reactions", legendary: "Legendary actions", spells: "Spells", inventory: "Inventory" };
+function listEditor(key) {
+  const list = S.token.lists[key] || [];
+  const set = (fn) => edit((t) => { const l = t.lists[key] ? [...t.lists[key]] : []; fn(l); if (l.length) t.lists[key] = l; else delete t.lists[key]; }, { panels: true });
+  return h("div", { class: "list-ed" },
+    h("div", { class: "list-head" }, h("b", {}, LIST_LABELS[key]), h("small", {}, list.length ? `${list.length}` : ""), h("span", { class: "spacer" }),
+      h("button", { class: "mini", onclick: () => set((l) => l.push({ name: "New entry", description: "" })) }, "+ Add")),
+    list.map((e, i) => h("div", { class: "entry" },
+      h("div", { class: "entry-top" },
+        h("input", { value: e.name, placeholder: "Name", onchange: (ev) => set((l) => { l[i] = { ...l[i], name: ev.target.value }; }) }),
+        key === "inventory" ? h("label", { class: "check mini", title: "In use" }, h("input", { type: "checkbox", checked: !!e.inUse, onchange: (ev) => set((l) => { l[i] = { ...l[i], inUse: ev.target.checked }; }) }), "in use") : null,
+        h("button", { class: "mini danger", title: "Remove", onclick: () => set((l) => l.splice(i, 1)) }, "✕")),
+      h("textarea", { rows: 2, placeholder: "e.g. Melee Attack: [1d20+5] to hit, reach 5 ft. Hit: [2d6+3] slashing.", onchange: (ev) => set((l) => { l[i] = { ...l[i], description: ev.target.value }; }) }, e.description || ""))));
+}
+function sheetFields(t) {
+  const filled = (keys, src) => keys.filter((k) => src[k] != null && src[k] !== "").length;
+  const nLists = Object.values(t.lists).reduce((n, l) => n + l.length, 0);
+  return h("div", { class: "sheet" },
+    h("div", { class: "row4" }, numIn("hp", "HP", { min: 0 }), numIn("maxHp", "Max HP", { min: 0 }), numIn("ac", "AC", { min: 0 }),
+      field("CR", h("input", { value: t.stats.cr ?? "", placeholder: "1/2", onchange: (e) => edit((x) => { const v = e.target.value.trim(); if (v) x.stats.cr = v; else delete x.stats.cr; }) }))),
+    h("div", { class: "row6" }, ...["str", "dex", "con", "int", "wis", "cha"].map((a) => numIn(a, a.toUpperCase(), { min: 1, max: 30 }))),
+    h("div", { class: "row5" }, numIn("speed", "Walk", { min: 0, step: 5 }), numIn("fly", "Fly", { min: 0, step: 5 }), numIn("swim", "Swim", { min: 0, step: 5 }), numIn("climb", "Climb", { min: 0, step: 5 }), numIn("burrow", "Burrow", { min: 0, step: 5 })),
+    h("details", {}, h("summary", {}, `Saves, level, proficiency, temp HP${filled(["strSave", "dexSave", "conSave", "intSave", "wisSave", "chaSave", "level", "prof", "tempHp"], t.stats) ? " ●" : ""}`),
+      h("div", { class: "row6" }, ...["str", "dex", "con", "int", "wis", "cha"].map((a) => numIn(`${a}Save`, `${a.toUpperCase()} sv`))),
+      h("div", { class: "row3" }, numIn("level", "Level", { min: 0 }), numIn("prof", "Prof.", { min: 0 }), numIn("tempHp", "Temp HP", { min: 0 })),
+      textIn("savingThrows", "Saving throws (text)", "Dex +4, Wis +2")),
+    h("details", {}, h("summary", {}, `Type, senses, languages, defences${filled(Object.keys(t.info), t.info) ? " ●" : ""}`),
+      h("div", { class: "row2" }, textIn("species", "Type", "Humanoid (cultist)"), textIn("alignment", "Alignment", "Neutral Evil")),
+      textIn("size", "Size (if not the token size)", SIZES[t.size].label),
+      textIn("senses", "Senses", "Darkvision 60 ft., Passive Perception 12"),
+      textIn("languages", "Languages", "Common, Abyssal"),
+      textIn("skills", "Skills", "Deception +4, Religion +2"),
+      textIn("resistance", "Resistant to"), textIn("immunity", "Immune to"), textIn("vulnerable", "Vulnerable to"), textIn("conditionImmunity", "Condition immunities")),
+    h("details", { open: nLists > 0 }, h("summary", {}, `Traits, actions, reactions, spells${nLists ? ` (${nLists})` : ""}`),
+      ...Object.keys(LIST_LABELS).map(listEditor)));
+}
+
+function pasteForgeDialog() {
+  const ta = h("textarea", { rows: 12, class: "paste", placeholder: "Paste Forge unit JSON (the object with com.battle-system.forge/… keys)" });
+  dialog("Fill sheet from Forge JSON", h("div", {}, h("p", { class: "help" }, "Replaces this token's stats, details and actions. The look stays as it is."), ta), [
+    ["Cancel"],
+    ["Fill sheet", () => {
+      try {
+        const { pack } = tlib.parseTokenText(ta.value);
+        const f = pack.tokens[0];
+        if (!f) throw new Error("No Forge unit found in that text.");
+        edit((t) => { t.stats = f.stats; t.info = f.info; t.lists = f.lists; if (f.size) t.size = f.size; }, { panels: true });
+        if (f.name && f.name !== "Creature" && f.name !== S.token.name) { rename(f.name); renderInspector(); }
+        toast("Sheet filled from Forge JSON.");
+      } catch (e) { toast(e.message, "error"); return false; }
+    }, "primary"],
+  ]);
+  setTimeout(() => ta.focus(), 30);
+}
+
+async function copyForge() {
+  const text = JSON.stringify(toForgeTemplate(S.token), null, 2);
+  try { await navigator.clipboard.writeText(text); toast("Forge JSON copied."); }
+  catch {
+    const ta = h("textarea", { rows: 14, class: "paste", readonly: true }, text);
+    dialog("Forge unit JSON", ta, [["Done"]]);
+    setTimeout(() => ta.select(), 30);
+  }
 }
 
 function renderInspector() {
@@ -274,11 +343,12 @@ function renderInspector() {
       field("Body", selectEl(Object.entries(BODIES), t.body, (v) => edit((x) => { x.body = v; }, { panels: true }))),
       ...lookFields(t)) : null,
 
-    h("h3", {}, "Stats for Forge!"),
-    h("p", { class: "help" }, "Written onto each token when it's placed in Owlbear, in the same Forge fields the D&D Beyond bridge uses."),
-    h("div", { class: "row3" }, statInput("hp", "HP", { min: 0 }), statInput("maxHp", "Max HP", { min: 0 }), statInput("ac", "AC", { min: 0 })),
-    h("div", { class: "row3" }, statInput("speed", "Speed", { min: 0, step: 5 }), field("CR", h("input", { value: t.stats.cr ?? "", onchange: (e) => edit((x) => { const v = e.target.value.trim(); if (v) x.stats.cr = v; else delete x.stats.cr; }) })), statInput("init", "Init bonus")),
-    h("div", { class: "row6" }, ...["str", "dex", "con", "int", "wis", "cha"].map((a) => statInput(a, a.toUpperCase(), { min: 1, max: 30 }))),
+    h("div", { class: "insp-head" }, h("h3", {}, "Forge! sheet"),
+      h("div", { class: "btns" },
+        h("button", { title: "Fill this token's sheet from Forge unit JSON (e.g. from Forge's AI template)", onclick: pasteForgeDialog }, "Paste"),
+        h("button", { title: "Forge unit JSON for this token (Forge's import format)", onclick: copyForge }, "Copy"))),
+    h("p", { class: "help" }, "Goes onto every copy placed in Owlbear, in Forge's own fields, so each token arrives as a ready unit. Dice like [1d20+5] or [2d6+3] in descriptions become rolls in Forge."),
+    sheetFields(t),
     field("Notes", h("textarea", { rows: 3, placeholder: "Attacks, tactics, where it comes from in the guide…", onchange: (e) => edit((x) => { x.notes = e.target.value; }) }, t.notes || "")),
 
     h("div", { class: "btns danger-zone" },
@@ -314,7 +384,7 @@ function newDialog() {
 }
 
 function importDialog() {
-  const ta = h("textarea", { rows: 10, class: "paste", placeholder: "Paste a token or token pack (battletokens/1) from Claude, or a whole battle map that has tokens…" });
+  const ta = h("textarea", { rows: 10, class: "paste", placeholder: "Paste a token or token pack (battletokens/1) from Claude, a whole battle map that has tokens, or Forge unit JSON (one unit or a list)…" });
   const file = h("input", { type: "file", accept: ".json,application/json,text/plain", style: "display:none", onchange: async (e) => { const f = e.target.files[0]; if (f) { ta.value = await f.text(); } } });
   dialog("Import tokens", h("div", {}, ta, file, h("label", { class: "check" }, h("input", { type: "checkbox", id: "replace" }), "Replace tokens that already exist with the same id")), [
     ["Choose file…", () => { file.click(); return false; }],

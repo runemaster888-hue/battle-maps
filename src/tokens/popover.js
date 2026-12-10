@@ -4,6 +4,7 @@
 import OBR from "@owlbear-rodeo/sdk";
 import * as tlib from "./library.js";
 import { ALLEGIANCE, SIZES } from "./catalog.js";
+import { toForgeTemplate } from "./forge.js";
 import { drawToken, uploadTokens, pickUploaded, needsUpload, placeAtView, encounterMarkers, placeEncounter, syncStats, TOKEN_KEY } from "./obr.js";
 
 const MODAL_ID = "io.github.runemaster888-hue.battle-tokens/editor";
@@ -158,7 +159,8 @@ function renderList() {
     const more = h("div", { class: "more", hidden: true },
       h("button", { onclick: async () => { const c = await drawToken(t, { px: 512 }); const a = h("a", { href: c.toDataURL("image/png"), download: `${t.id}.png` }); document.body.append(a); a.click(); a.remove(); } }, "Download PNG"),
       h("button", { title: "Upload the picture to Owlbear again (after editing it outside the editor, or if it was deleted)", onclick: () => { tlib.forgetOwlbearImage(t); status(`${t.name} will be uploaded again next time you add it.`, "ok"); } }, "Re-upload picture"),
-      h("button", { title: "Write this token's HP, AC, speed and scores onto copies already in the scene (resets their HP)", onclick: () => run("Updating…", async () => { const n = await syncStats(t); status(n ? `Updated ${n} ${t.name} token(s) in this scene.` : `No ${t.name} tokens in this scene.`, "ok"); }) }, "Write stats to scene"),
+      h("button", { title: "Put this token's current Forge sheet onto copies already in the scene (their current HP stays)", onclick: () => run("Updating…", async () => { const n = await syncStats(t); status(n ? `Updated the sheet on ${n} ${t.name} token(s) in this scene; current HP kept.` : `No ${t.name} tokens in this scene.`, "ok"); }) }, "Update sheets in scene"),
+      h("button", { title: "Forge unit JSON (Forge's import format)", onclick: async () => { const text = JSON.stringify(toForgeTemplate(t), null, 2); try { await navigator.clipboard.writeText(text); status(`Forge JSON for ${t.name} copied.`, "ok"); } catch { const a = h("a", { href: URL.createObjectURL(new Blob([text], { type: "application/json" })), download: `${t.id}.forge.json` }); document.body.append(a); a.click(); a.remove(); status(`Saved ${t.id}.forge.json (the clipboard was blocked).`, "ok"); } } }, "Copy Forge JSON"),
       h("button", { class: "danger", onclick: () => { if (confirm(`Delete “${t.name}” from your token library?`)) { tlib.deleteToken(t.id); renderList(); } } }, "Delete"));
     const s = t.stats;
     box.append(h("div", { class: "card" },
@@ -166,7 +168,7 @@ function renderList() {
         e.thumb ? h("img", { src: e.thumb, alt: "" }) : (queueThumb(t), h("div", { class: "nothumb" })),
         h("div", { class: "meta" },
           h("b", { title: t.name }, t.name),
-          h("small", {}, h("span", { style: `color:${ALLEGIANCE[t.allegiance].ring}` }, ALLEGIANCE[t.allegiance].label), ` · ${SIZES[t.size].label}${s.hp != null ? ` · HP ${s.hp}` : ""}${s.ac != null ? ` · AC ${s.ac}` : ""}`))),
+          h("small", {}, h("span", { style: `color:${ALLEGIANCE[t.allegiance].ring}` }, ALLEGIANCE[t.allegiance].label), ` · ${SIZES[t.size].label}${s.cr != null ? ` · CR ${s.cr}` : ""}${s.hp != null ? ` · HP ${s.hp}` : ""}${s.ac != null ? ` · AC ${s.ac}` : ""}${Object.values(t.lists).reduce((n, l) => n + l.length, 0) ? ` · ${Object.values(t.lists).reduce((n, l) => n + l.length, 0)} actions/traits` : ""}`))),
       h("div", { class: "actions" },
         h("button", { class: "primary", title: "Place in the middle of your view", onclick: () => run("Adding…", () => addOne(t.id, Math.max(1, Math.min(30, +countIn.value || 1)))) }, "Add"),
         countIn,
@@ -182,7 +184,7 @@ function buildUi() {
     ev.target.value = "";
     if (f) try { importText(await f.text()); } catch (err) { status(err.message, "err"); }
   } });
-  const ta = h("textarea", { rows: 5, placeholder: "Paste tokens from Claude (or a battle map with tokens)…" });
+  const ta = h("textarea", { rows: 5, placeholder: "Paste tokens from Claude, a battle map with tokens, or Forge unit JSON…" });
   const paste = h("div", { class: "paste", hidden: true }, ta,
     h("div", { class: "actions" },
       h("button", { class: "primary", onclick: () => { try { importText(ta.value); ta.value = ""; paste.hidden = true; } catch (err) { status(err.message, "err"); } } }, "Import"),
@@ -200,7 +202,7 @@ function buildUi() {
       h("input", { type: "checkbox", checked: hideEnemies(), onchange: (e) => { try { localStorage.setItem(HIDE_KEY, e.target.checked ? "1" : "0"); } catch {} } }), "Place enemies hidden"),
     h("input", { id: "search", placeholder: "Search tokens", oninput: renderList }),
     h("div", { id: "list" }),
-    h("footer", {}, "Each token's picture is uploaded to your Owlbear images the first time you add it; Owlbear asks for a folder, then you pick it once. After that it's instant. HP, AC, speed and ability scores go onto every token for Forge!."));
+    h("footer", {}, "Each token's picture is uploaded to your Owlbear images the first time you add it; Owlbear asks for a folder, then you pick it once. After that it's instant. Every token arrives as a Forge! unit with its full sheet: stats, senses, traits and actions."));
 }
 
 OBR.onReady(async () => {

@@ -103,7 +103,7 @@ export const PRESETS = {
   giant_spider: { label: "Giant spider", body: "spider", size: "large", allegiance: "enemy", look: { body: "#2a2a2a", pattern: "spots", eyes: "#b03030" }, stats: { hp: 26, ac: 14, speed: 30 } },
   ooze: { label: "Ooze", body: "ooze", size: "large", allegiance: "enemy", look: { body: "#5aa84a" }, stats: { hp: 45, ac: 8, speed: 10 } },
   fire_elemental: { label: "Fire elemental", body: "elemental", size: "large", allegiance: "enemy", look: { element: "fire" }, stats: { hp: 102, ac: 13, speed: 50 } },
-  mephit: { label: "Magma mephit", body: "elemental", size: "small", allegiance: "enemy", look: { element: "fire", eyes: "#ffd060" }, stats: { hp: 18, ac: 11, speed: 30 } },
+  mephit: { label: "Magma mephit", body: "elemental", size: "small", allegiance: "enemy", look: { element: "fire", eyes: "#ffd060" }, stats: { hp: 22, ac: 11, speed: 30 } },
   giant_eagle: { label: "Giant eagle", body: "bird", size: "large", allegiance: "ally", look: { feathers: "#6a4a2a", beak: "#e0a030" }, stats: { hp: 26, ac: 13, speed: 10 } },
   snake: { label: "Giant snake", body: "serpent", size: "large", allegiance: "enemy", look: { scales: "#2f6a3a", pattern: "stripes" }, stats: { hp: 22, ac: 12, speed: 30 } },
 };
@@ -113,11 +113,4 @@ export const DEFAULT_LOOK = {
   headgear: "none", armor: "cloth", outfit: "#5a4a3a", trim: "#c9a24a", cloak: "", weapon: "sword", offhand: "none", expression: "neutral",
   bone: "#e3dccb", beastType: "wolf", fur: "#6b6158", pattern: "plain", scales: "#a1302a", wings: "#6a1f1f", belly: "#d9b46a",
   hornColor: "#e8e0d0", body: "#5aa84a", element: "fire", feathers: "#6a4a2a", beak: "#e0a030", bg: "#3b4a5c",
-};
-
-// Forge! field codes (default D&D 5e system), same ones the DDB→Forge bridge writes
-export const FORGE = {
-  ns: "com.battle-system.forge/",
-  hp: "Z005", maxHp: "Z006", ac: "Z007", speed: "Z008",
-  str: "Z017", dex: "Z018", con: "Z019", int: "Z020", wis: "Z021", cha: "Z022",
 };

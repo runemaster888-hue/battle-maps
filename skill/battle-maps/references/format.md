@@ -156,19 +156,26 @@ Never drawn on the player image; in Owlbear they are hidden items only the GM se
 
 A map can carry its creatures as `tokens` (battletoken/1 objects). Importing the map into
 Battle Maps or Battle Tokens adds them to Matt's token library (tokens he already has with the
-same id are kept as his version). Markers point at them by `id`.
+same id are kept as his version). Markers point at them by `id`. Each placed token becomes a
+**Forge! unit**: its whole stat block goes onto the token in Forge's own fields, so write the
+full stat block from the guide, not just HP and AC.
 
 ```json
 "markers": [{ "label": "Cultists x3", "x": 15.5, "y": 12.5, "color": "red", "token": "cultist", "count": 3 }],
 "tokens": [
   { "id": "cultist", "name": "Cultist", "preset": "cultist",
-    "stats": { "hp": 9, "ac": 12, "speed": 30, "cr": "1/8", "str": 11, "dex": 12, "con": 10, "int": 10, "wis": 11, "cha": 10 },
-    "notes": "Scimitar +3, 1d6+1" },
-  { "id": "cult-priest", "name": "Cult priest", "preset": "cultist", "style": "portrait",
-    "look": { "outfit": "#2a2a2a", "trim": "#a1302a", "weapon": "staff", "offhand": "orb", "beard": "short", "hair": "#8a8a8a" },
-    "stats": { "hp": 33, "ac": 13, "speed": 30, "cr": "2" } }
+    "stats": { "hp": 9, "ac": 12, "speed": 30, "cr": "1/8", "prof": 2,
+               "str": 11, "dex": 12, "con": 10, "int": 10, "wis": 11, "cha": 10 },
+    "info": { "species": "Humanoid", "alignment": "Any non-good", "skills": "Deception +2, Religion +2",
+              "senses": "Passive Perception 10", "languages": "Common" },
+    "lists": {
+      "traits":  [{ "name": "Dark Devotion", "description": "Advantage on saves against being charmed or frightened." }],
+      "actions": [{ "name": "Scimitar", "description": "Melee Weapon Attack: [1d20+3] to hit, reach 5 ft. Hit: [1d6+1] slashing damage." }]
+    } }
 ]
 ```
+
+Look and placement:
 
 - `id`: lowercase slug, unique, and specific enough not to collide across sessions when the
   creature is a named or campaign-specific one (`khoravolir-ash-cultist`, not `cultist`).
@@ -181,17 +188,33 @@ same id are kept as his version). Markers point at them by `id`.
   switch either way in the editor. Use portrait for named NPCs and bosses, top-down for mooks.
 - `body`: humanoid, skeleton, beast, dragon, spider, ooze, elemental, bird, serpent. `look`
   fields depend on the body (colours are `#hex`).
-- `stats` (all optional numbers, `cr` is text): hp, maxHp (defaults to hp), ac, speed, init,
-  str, dex, con, int, wis, cha. Placed tokens carry hp, maxHp, ac, speed and the six scores in
-  Forge!'s fields (`com.battle-system.forge/Z005` HP, `Z006` max HP, `Z007` AC, `Z008` speed,
-  `Z017`–`Z022` STR–CHA), the same ones Matt's D&D Beyond bridge writes.
 - `count` on a token is only the editor's default group size; the marker's `count` decides
-  how many get placed.
-- Own pictures (`"art": "image"`) are added by Matt in the editor; don't write those.
+  how many get placed. Own pictures (`"art": "image"`) are added by Matt; don't write those.
+
+The Forge! sheet (key → Forge field, default D&D 5e system):
+
+| Where | Keys |
+|---|---|
+| `stats` (numbers) | `hp` Z005, `maxHp` Z006 (defaults to hp), `tempHp` Z042, `ac` Z007, `cr` Z016 (write `"1/8"`, `"2"`), `level` Z001, `prof` Z029, `speed` Z008 (walk), `swim` Z009, `burrow` Z010, `climb` Z011, `fly` Z012, `str` `dex` `con` `int` `wis` `cha` Z017–Z022, `strSave`…`chaSave` Z023–Z028 (save bonuses, only proficient ones) |
+| `info` (text) | `species` Z004 (creature type), `alignment` Z003, `size` Z002 (filled from the token size if left out), `senses` Z013, `skills` Z014, `languages` Z015, `savingThrows` Z041, `vulnerable` Z030, `resistance` Z031, `immunity` Z032, `conditionImmunity` Z033 |
+| `lists` (entries `{ name, description }`) | `traits` Z034, `actions` Z035, `bonusActions` Z036, `reactions` Z037, `legendary` Z038, `spells` Z039, `inventory` Z040 (entries may add `"inUse": true`) |
+
+- The unit name (`com.battle-system.forge/name`) is set per placed copy: "Cultist 1", "Cultist 2"…
+- In descriptions, put rolls in square brackets with literal numbers, e.g. `[1d20+5]` to hit
+  and `[2d6+3]` damage, `[4d6]` for a breath. Forge turns them into clickable rolls. Keep the
+  guide's save DCs and ranges in the text.
+- Spells: one entry per level band (`Cantrips (at will)`, `1st level (4 slots)`) or per innate
+  spell, with damage rolls in brackets.
+- Keep it to the guide's stat block; no flavour text. A sheet above ~15 KB gets its longest
+  descriptions shortened to fit an Owlbear item (the `tokens` check warns).
+- Forge's own unit JSON (an object of `com.battle-system.forge/…` keys, e.g. from Forge's AI
+  template) also works: as a token's `forge` field, or pasted on its own into Battle Tokens,
+  which makes a token from it and guesses the body and size.
 
 A tokens file on its own is `{ "format": "battletokens/1", "tokens": [ ... ] }` (Battle
 Tokens → Paste JSON). Check and preview: `node battlemap.mjs tokens map.json --out tokens.png`
-prints each marker's token and renders a sheet.
+prints each marker's token and each sheet's contents and renders a sheet image;
+`node battlemap.mjs forge map.json cultist` prints a token as Forge unit JSON.
 
 ## Animation
 

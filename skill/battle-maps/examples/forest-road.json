@@ -388,12 +388,31 @@
         "ac": 12,
         "speed": 30,
         "cr": "1/8",
+        "prof": 2,
         "str": 11,
         "dex": 12,
         "con": 12,
         "int": 10,
         "wis": 10,
         "cha": 10
+      },
+      "info": {
+        "species": "Humanoid",
+        "alignment": "Any non-lawful",
+        "senses": "Passive Perception 10",
+        "languages": "Common"
+      },
+      "lists": {
+        "actions": [
+          {
+            "name": "Scimitar",
+            "description": "Melee Weapon Attack: [1d20+3] to hit, reach 5 ft. Hit: [1d6+1] slashing damage."
+          },
+          {
+            "name": "Light Crossbow",
+            "description": "Ranged Weapon Attack: [1d20+3] to hit, range 80/320 ft. Hit: [1d8+1] piercing damage."
+          }
+        ]
       }
     },
     {
@@ -411,7 +430,30 @@
         "ac": 12,
         "speed": 30,
         "cr": "1/8",
-        "dex": 14
+        "prof": 2,
+        "str": 11,
+        "dex": 14,
+        "con": 12,
+        "int": 10,
+        "wis": 10,
+        "cha": 10
+      },
+      "info": {
+        "species": "Humanoid",
+        "senses": "Passive Perception 10",
+        "languages": "Common"
+      },
+      "lists": {
+        "actions": [
+          {
+            "name": "Shortbow",
+            "description": "Ranged Weapon Attack: [1d20+4] to hit, range 80/320 ft. Hit: [1d6+2] piercing damage."
+          },
+          {
+            "name": "Shortsword",
+            "description": "Melee Weapon Attack: [1d20+4] to hit, reach 5 ft. Hit: [1d6+2] piercing damage."
+          }
+        ]
       }
     }
   ]

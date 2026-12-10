@@ -4,14 +4,34 @@
 import { ALLEGIANCE, SIZES, BODIES, PRESETS, DEFAULT_LOOK, PALETTES, CHOICES } from "./catalog.js";
 import { slugify } from "../spec.js";
 import { mulberry32, hashStr, pick } from "../noise.js";
+import { NUM_KEYS, TEXT_KEYS, LIST_KEYS, normalizeList, isForgeMeta, fromForge, guessBeast, guessElement, crText } from "./forge.js";
 
 export const TOKEN_FORMAT = "battletoken/1";
 export const PACK_FORMAT = "battletokens/1";
 
 const num = (v, d) => (typeof v === "number" && Number.isFinite(v) ? v : typeof v === "string" && v.trim() !== "" && Number.isFinite(+v) ? +v : d);
 
+// A Forge unit (its metadata keys), alone or as `forge` on a token, becomes token fields
+function mergeForge(src) {
+  const meta = isForgeMeta(src) ? src : isForgeMeta(src.forge) ? src.forge : null;
+  if (!meta) return src;
+  const f = fromForge(meta);
+  const base = meta === src ? {} : { ...src };
+  delete base.forge;
+  const out = { ...base, name: base.name || f.name, stats: { ...f.stats, ...(base.stats || {}) }, info: { ...f.info, ...(base.info || {}) }, lists: { ...f.lists, ...(base.lists || {}) } };
+  if (!base.size && f.size) out.size = f.size;
+  if (!base.body && !base.preset) {
+    out.body = f.body;
+    const hint = `${f.info.species || ""} ${f.name || ""}`;
+    if (f.body === "beast") out.look = { beastType: guessBeast(hint), ...(base.look || {}) };
+    if (f.body === "elemental") out.look = { element: guessElement(hint), ...(base.look || {}) };
+    if (f.body === "dragon") out.look = { eyes: "#c79a2a", ...(base.look || {}) };
+  }
+  return out;
+}
+
 export function normalizeToken(raw, warn = () => {}) {
-  const src = typeof raw === "string" ? JSON.parse(raw) : raw || {};
+  const src = mergeForge(typeof raw === "string" ? JSON.parse(raw) : raw || {});
   const preset = PRESETS[src.preset] ? src.preset : null;
   const p = preset ? PRESETS[preset] : {};
   const t = {
@@ -29,6 +49,8 @@ export function normalizeToken(raw, warn = () => {}) {
     ringColor: typeof src.ringColor === "string" ? src.ringColor : "",
     image: src.image?.data ? { data: String(src.image.data), x: num(src.image.x, 0), y: num(src.image.y, 0), zoom: Math.max(0.2, num(src.image.zoom, 1)) } : null,
     stats: {},
+    info: {},
+    lists: {},
     count: Math.max(1, Math.min(30, Math.round(num(src.count, 1)))),
     seed: num(src.seed, hashStr(String(src.id || src.name || "t")) % 100000),
     notes: src.notes ? String(src.notes) : "",
@@ -36,12 +58,18 @@ export function normalizeToken(raw, warn = () => {}) {
   if (src.body && !BODIES[src.body]) warn(`${t.name}: unknown body "${src.body}"`);
   if (src.preset && !preset) warn(`${t.name}: unknown preset "${src.preset}"`);
   const stats = { ...(p.stats || {}), ...(src.stats || {}) };
-  for (const k of ["hp", "maxHp", "ac", "speed", "init", "str", "dex", "con", "int", "wis", "cha"]) {
+  if (stats.walk != null && stats.speed == null) stats.speed = stats.walk;
+  for (const k of [...NUM_KEYS, "init"]) {
+    if (k === "cr") continue;
     const v = num(stats[k], null);
     if (v != null) t.stats[k] = v;
   }
-  if (stats.cr != null) t.stats.cr = String(stats.cr);
+  if (stats.cr != null && stats.cr !== "") t.stats.cr = typeof stats.cr === "number" ? crText(stats.cr) : String(stats.cr);
   if (t.stats.hp != null && t.stats.maxHp == null) t.stats.maxHp = t.stats.hp;
+  const info = { ...(p.info || {}), ...(src.info || {}) };
+  for (const k of TEXT_KEYS) if (info[k] != null && String(info[k]).trim()) t.info[k] = String(info[k]).trim();
+  const lists = { ...(src.lists || {}) };
+  for (const k of LIST_KEYS) { const l = normalizeList(lists[k] ?? src[k]); if (l.length) t.lists[k] = l; }
   return t;
 }
 
@@ -49,7 +77,7 @@ export function normalizePack(raw) {
   const warnings = [];
   let src = typeof raw === "string" ? JSON.parse(raw) : raw;
   if (Array.isArray(src)) src = { tokens: src };
-  if (src && src.format === TOKEN_FORMAT) src = { tokens: [src] };
+  if (src && !Array.isArray(src.tokens) && (src.format === TOKEN_FORMAT || isForgeMeta(src) || src.preset || src.body || src.name)) src = { tokens: [src] };
   const tokens = (src?.tokens || []).map((t) => normalizeToken(t, (w) => warnings.push(w)));
   const seen = new Set();
   for (const t of tokens) {
