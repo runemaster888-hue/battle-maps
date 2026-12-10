@@ -1,0 +1,40 @@
+<!doctype html><html><body style="margin:0;background:#1e2130;display:flex;gap:10px">
+<iframe id="f" style="width:380px;height:860px;border:0;background:#262a3c"></iframe>
+<pre id="log" style="color:#ddd;font-size:11px;flex:1;white-space:pre-wrap"></pre>
+<script>
+// Fake Owlbear host for the Battle Tokens popover
+const origin = location.origin;
+const f = document.getElementById("f");
+window.__log = []; window.__uploads = []; window.__added = []; window.__modal = null; window.__picks = 0;
+const log = (s) => { window.__log.push(s); document.getElementById("log").textContent = window.__log.slice(-40).join("\n"); };
+const P = "io.github.runemaster888-hue.battle-maps";
+const marker = (id, x, y, token, count) => ({ id, type: "SHAPE", shapeType: "CIRCLE", name: "Battle map marker", position: { x, y }, rotation: 0, scale: { x: 1, y: 1 },
+  width: 112, height: 112, layer: "DRAWING", visible: false, locked: true,
+  metadata: { [`${P}/map`]: "cult-cellar", [`${P}/kind`]: "marker", [`${P}/marker`]: { token, count, label: token, unit: 150, size: 1 } } });
+window.__scene = [marker("m1", 525, 675, "cultist", 3), marker("m2", 1425, 375, "young-dragon", 1), marker("m3", 900, 900, "ghost-thing", 1)];
+f.src = "popover.html?obrref=" + btoa(origin + " room1");
+f.onload = () => setTimeout(() => f.contentWindow.postMessage({ id: "OBR_READY", data: { ref: "r1", userId: "u1" } }, origin), 200);
+window.addEventListener("message", (e) => {
+  const m = e.data; if (!m || !m.id) return;
+  let data = {};
+  switch (m.id) {
+    case "OBR_PLAYER_GET_ROLE": data = { role: "GM" }; break;
+    case "OBR_SCENE_IS_READY": data = { ready: true }; break;
+    case "OBR_SCENE_ITEMS_GET_ALL_ITEMS": data = { items: [...window.__scene, ...window.__added] }; break;
+    case "OBR_SCENE_GRID_GET_DPI": data = { dpi: 150 }; break;
+    case "OBR_VIEWPORT_GET_WIDTH": data = { width: 1200 }; break;
+    case "OBR_VIEWPORT_GET_HEIGHT": data = { height: 800 }; break;
+    case "OBR_VIEWPORT_INVERSE_TRANSFORM_POINT": data = { point: { x: 1000, y: 700 } }; break;
+    case "OBR_SCENE_GRID_SNAP_POSITION": data = { position: { x: 975, y: 675 } }; break;
+    case "OBR_SCENE_ITEMS_ADD_ITEMS": window.__added.push(...m.data.items); break;
+    case "OBR_ASSETS_UPLOAD_IMAGES": window.__uploads.push(...m.data.images); break;
+    case "OBR_ASSETS_DOWNLOAD_IMAGES":
+      window.__picks++;
+      data = { images: window.__uploads.map((u, i) => ({ name: u.name, description: u.description, image: { url: `https://files.owlbear.rodeo/fake/${i}.png`, mime: "image/png", width: 512, height: 512 }, grid: u.grid, text: u.text, textItemType: "LABEL", visible: true, locked: false, rotation: 0, scale: { x: 1, y: 1 }, type: "CHARACTER" })) };
+      break;
+    case "OBR_MODAL_OPEN": window.__modal = m.data; break;
+  }
+  log(m.id);
+  if (m.nonce) f.contentWindow.postMessage({ id: `${m.id}_RESPONSE${m.nonce}`, data }, origin);
+});
+</script></body></html>

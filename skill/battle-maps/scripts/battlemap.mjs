@@ -2,128 +2,116 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { basename } from "node:path";
 
-// src/catalog.js
-var MATERIALS = {
-  grass: { label: "Grass", edge: "rough", tile: 6, group: "Outdoor" },
-  dirt: { label: "Dirt", edge: "rough", tile: 6, group: "Outdoor" },
-  mud: { label: "Mud", edge: "rough", tile: 6, group: "Outdoor" },
-  sand: { label: "Sand", edge: "rough", tile: 6, group: "Outdoor" },
-  snow: { label: "Snow", edge: "rough", tile: 6, group: "Outdoor" },
-  gravel: { label: "Gravel", edge: "rough", tile: 3, group: "Outdoor" },
-  ash: { label: "Ash", edge: "rough", tile: 6, group: "Outdoor" },
-  marsh: { label: "Marsh", edge: "rough", tile: 6, group: "Water" },
-  water: { label: "Shallow water", edge: "rough", tile: 6, group: "Water" },
-  deepwater: { label: "Deep water", edge: "rough", tile: 6, group: "Water" },
-  ice: { label: "Ice", edge: "rough", tile: 4, group: "Water" },
-  lava: { label: "Lava", edge: "rough", tile: 4, group: "Water" },
-  cave: { label: "Cave floor", edge: "rough", tile: 6, group: "Underground" },
-  rock: { label: "Solid rock", edge: "rough", tile: 6, group: "Underground" },
-  cobble: { label: "Cobblestone", edge: "hard", tile: 3, group: "Built" },
-  flagstone: { label: "Flagstone", edge: "hard", tile: 4, group: "Built" },
-  stone: { label: "Stone slabs", edge: "hard", tile: 4, group: "Built" },
-  tile: { label: "Tile", edge: "hard", tile: 2, group: "Built" },
-  marble: { label: "Marble", edge: "hard", tile: 4, group: "Built" },
-  wood: { label: "Wood planks", edge: "hard", tile: 4, group: "Built" }
+// src/tokens/catalog.js
+var ALLEGIANCE = {
+  enemy: { label: "Enemy", ring: "#c0392b" },
+  npc: { label: "NPC", ring: "#c9a227" },
+  ally: { label: "Ally", ring: "#2e7dd1" },
+  neutral: { label: "Neutral", ring: "#7f8c8d" }
 };
-var WALLS = {
-  stone: { label: "Stone", thickness: 0.32, sight: true },
-  brick: { label: "Brick", thickness: 0.26, sight: true },
-  wood: { label: "Wood", thickness: 0.2, sight: true },
-  rock: { label: "Cave rock", thickness: 0.42, sight: true },
-  palisade: { label: "Palisade", thickness: 0.36, sight: true },
-  hedge: { label: "Hedge", thickness: 0.55, sight: true },
-  ruin: { label: "Ruined stone", thickness: 0.32, sight: true },
-  fence: { label: "Wood fence", thickness: 0.16, sight: false },
-  iron: { label: "Iron fence", thickness: 0.08, sight: false },
-  cliff: { label: "Cliff edge", thickness: 0.4, sight: false },
-  none: { label: "No walls", thickness: 0, sight: false }
+var SIZES = {
+  tiny: { label: "Tiny", squares: 0.5 },
+  small: { label: "Small", squares: 1 },
+  medium: { label: "Medium", squares: 1 },
+  large: { label: "Large", squares: 2 },
+  huge: { label: "Huge", squares: 3 },
+  gargantuan: { label: "Gargantuan", squares: 4 }
 };
-var DOORS = {
-  door: { label: "Door", fog: "door" },
-  double: { label: "Double door", fog: "door" },
-  secret: { label: "Secret door", fog: "door" },
-  gate: { label: "Gate", fog: "door" },
-  archway: { label: "Archway", fog: "gap" },
-  window: { label: "Window", fog: "gap" },
-  portcullis: { label: "Portcullis", fog: "gap" },
-  bars: { label: "Bars", fog: "gap" }
+var BODIES = {
+  humanoid: "Humanoid",
+  skeleton: "Skeleton / undead",
+  beast: "Beast",
+  dragon: "Dragon",
+  spider: "Spider / insect",
+  ooze: "Ooze",
+  elemental: "Elemental",
+  bird: "Bird",
+  serpent: "Serpent"
 };
-var PROPS = {
-  // nature
-  tree: { label: "Tree", w: 2, h: 2, layer: "canopy", group: "Nature" },
-  pine: { label: "Pine tree", w: 2, h: 2, layer: "canopy", group: "Nature" },
-  dead_tree: { label: "Dead tree", w: 2, h: 2, layer: "canopy", group: "Nature" },
-  bush: { label: "Bush", w: 1, h: 1, layer: "object", group: "Nature" },
-  boulder: { label: "Boulder", w: 1, h: 1, layer: "object", group: "Nature", sightAt: 2 },
-  rocks: { label: "Small rocks", w: 1, h: 1, layer: "object", group: "Nature" },
-  stump: { label: "Stump", w: 1, h: 1, layer: "object", group: "Nature" },
-  log: { label: "Fallen log", w: 3, h: 1, layer: "object", group: "Nature" },
-  mushrooms: { label: "Mushrooms", w: 1, h: 1, layer: "object", group: "Nature" },
-  reeds: { label: "Reeds", w: 1, h: 1, layer: "object", group: "Nature" },
-  crystals: { label: "Crystals", w: 1, h: 1, layer: "object", group: "Nature", light: 10, lightColor: "#6fe3ff" },
-  web: { label: "Spider web", w: 2, h: 2, layer: "canopy", group: "Nature" },
-  bones: { label: "Bones", w: 1, h: 1, layer: "floor", group: "Nature" },
-  rubble: { label: "Rubble", w: 1, h: 1, layer: "object", group: "Nature" },
-  pit: { label: "Pit", w: 1, h: 1, layer: "floor", group: "Nature" },
-  // furniture
-  table: { label: "Table", w: 2, h: 1, layer: "object", group: "Furniture" },
-  round_table: { label: "Round table", w: 2, h: 2, layer: "object", group: "Furniture" },
-  chair: { label: "Chair", w: 1, h: 1, layer: "object", group: "Furniture" },
-  bench: { label: "Bench", w: 2, h: 1, layer: "object", group: "Furniture" },
-  bed: { label: "Bed", w: 1, h: 2, layer: "object", group: "Furniture" },
-  bookshelf: { label: "Bookshelf", w: 2, h: 1, layer: "object", group: "Furniture" },
-  chest: { label: "Chest", w: 1, h: 1, layer: "object", group: "Furniture" },
-  rug: { label: "Rug", w: 2, h: 3, layer: "floor", group: "Furniture" },
-  stands: { label: "Arena stands", w: 6, h: 2, layer: "object", group: "Furniture" },
-  // storage & work
-  crate: { label: "Crate", w: 1, h: 1, layer: "object", group: "Storage" },
-  barrel: { label: "Barrel", w: 1, h: 1, layer: "object", group: "Storage" },
-  sack: { label: "Sacks", w: 1, h: 1, layer: "object", group: "Storage" },
-  hay: { label: "Hay bale", w: 1, h: 1, layer: "object", group: "Storage" },
-  cart: { label: "Cart", w: 2, h: 3, layer: "object", group: "Storage" },
-  anvil: { label: "Anvil", w: 1, h: 1, layer: "object", group: "Storage" },
-  forge: { label: "Forge", w: 2, h: 2, layer: "object", group: "Storage", light: 20, lightColor: "#ff8a3a" },
-  weapon_rack: { label: "Weapon rack", w: 2, h: 1, layer: "object", group: "Storage" },
-  cage: { label: "Cage", w: 2, h: 2, layer: "object", group: "Storage" },
-  tent: { label: "Tent", w: 3, h: 3, layer: "canopy", group: "Storage" },
-  // structures
-  pillar: { label: "Pillar", w: 1, h: 1, layer: "object", group: "Structure", sight: true },
-  statue: { label: "Statue", w: 1, h: 1, layer: "object", group: "Structure", sight: true },
-  altar: { label: "Altar", w: 2, h: 1, layer: "object", group: "Structure" },
-  coffin: { label: "Sarcophagus", w: 1, h: 2, layer: "object", group: "Structure" },
-  well: { label: "Well", w: 2, h: 2, layer: "object", group: "Structure" },
-  fountain: { label: "Fountain", w: 3, h: 3, layer: "object", group: "Structure" },
-  stairs: { label: "Stairs", w: 2, h: 3, layer: "floor", group: "Structure" },
-  trapdoor: { label: "Trapdoor", w: 1, h: 1, layer: "floor", group: "Structure" },
-  grate: { label: "Grate / hatch", w: 1, h: 1, layer: "floor", group: "Structure" },
-  banner: { label: "Banner", w: 1, h: 1, layer: "object", group: "Structure" },
-  // lights
-  torch: { label: "Wall torch", w: 1, h: 1, layer: "object", group: "Light", light: 40, lightColor: "#ffb347" },
-  brazier: { label: "Brazier", w: 1, h: 1, layer: "object", group: "Light", light: 30, lightColor: "#ff9a3c" },
-  campfire: { label: "Campfire", w: 1, h: 1, layer: "object", group: "Light", light: 30, lightColor: "#ffa040" },
-  lantern: { label: "Lantern post", w: 1, h: 1, layer: "object", group: "Light", light: 30, lightColor: "#ffd27a" },
-  candles: { label: "Candles", w: 1, h: 1, layer: "object", group: "Light", light: 10, lightColor: "#ffd27a" },
-  // ships & docks
-  mast: { label: "Mast", w: 1, h: 1, layer: "object", group: "Ship", sight: true },
-  ship_wheel: { label: "Ship's wheel", w: 1, h: 1, layer: "object", group: "Ship" },
-  rope: { label: "Rope coil", w: 1, h: 1, layer: "object", group: "Ship" },
-  rowboat: { label: "Rowboat", w: 1, h: 3, layer: "object", group: "Ship" }
+var CHOICES = {
+  hairStyle: ["none", "short", "long", "ponytail", "braids", "mohawk", "topknot"],
+  beard: ["none", "stubble", "short", "long", "braided"],
+  ears: ["round", "pointed", "long"],
+  horns: ["none", "small", "curled", "ram", "antlers"],
+  headgear: ["none", "hood", "helmet", "crown", "hat", "circlet", "bandana"],
+  armor: ["cloth", "leather", "chain", "plate", "robe"],
+  weapon: ["none", "sword", "axe", "spear", "bow", "staff", "dagger", "mace", "crossbow", "greatsword"],
+  offhand: ["none", "shield", "torch", "book", "dagger", "orb"],
+  beastType: ["wolf", "bear", "cat", "boar", "rat"],
+  pattern: ["plain", "stripes", "spots"],
+  element: ["fire", "water", "earth", "air"],
+  expression: ["neutral", "angry", "smile", "grim"]
 };
-var LIGHTING = {
-  day: { label: "Daylight" },
-  dusk: { label: "Dusk" },
-  night: { label: "Night" },
-  dark: { label: "Underground / dark" }
+var LOOK_FIELDS = {
+  humanoid: ["skin", "hair", "hairStyle", "beard", "eyes", "ears", "horns", "tusks", "headgear", "armor", "outfit", "trim", "cloak", "weapon", "offhand", "expression", "bg"],
+  skeleton: ["bone", "eyes", "headgear", "armor", "outfit", "trim", "cloak", "weapon", "offhand", "bg"],
+  beast: ["beastType", "fur", "pattern", "eyes", "bg"],
+  dragon: ["scales", "wings", "belly", "hornColor", "eyes", "bg"],
+  spider: ["body", "pattern", "eyes", "bg"],
+  ooze: ["body", "eyes", "bg"],
+  elemental: ["element", "eyes", "bg"],
+  bird: ["feathers", "beak", "eyes", "bg"],
+  serpent: ["scales", "pattern", "eyes", "bg"]
 };
-var MARKER_COLORS = {
-  red: "#e5484d",
-  orange: "#f76b15",
-  yellow: "#ffc53d",
-  green: "#46a758",
-  blue: "#3e8ef7",
-  purple: "#8e4ec6",
-  white: "#f0f0f0",
-  black: "#222222"
+var PRESETS = {
+  guard: { label: "Guard", body: "humanoid", allegiance: "npc", look: { armor: "chain", headgear: "helmet", weapon: "spear", offhand: "shield", outfit: "#2f4f7a", trim: "#c0c0c8" }, stats: { hp: 11, ac: 16, speed: 30 } },
+  bandit: { label: "Bandit", body: "humanoid", allegiance: "enemy", look: { armor: "leather", headgear: "bandana", weapon: "sword", offhand: "dagger", outfit: "#5a4a3a", cloak: "#3a2a2a" }, stats: { hp: 11, ac: 12, speed: 30 } },
+  cultist: { label: "Cultist", body: "humanoid", allegiance: "enemy", look: { armor: "robe", headgear: "hood", weapon: "dagger", offhand: "book", outfit: "#6a1f1f", trim: "#c9a24a", expression: "grim" }, stats: { hp: 9, ac: 12, speed: 30 } },
+  mage: { label: "Mage", body: "humanoid", allegiance: "enemy", look: { armor: "robe", headgear: "hat", weapon: "staff", offhand: "orb", outfit: "#2f2f6a", trim: "#c9a24a", beard: "long", hair: "#e8e0d0" }, stats: { hp: 40, ac: 15, speed: 30 } },
+  priest: { label: "Priest", body: "humanoid", allegiance: "npc", look: { armor: "robe", headgear: "circlet", weapon: "mace", offhand: "book", outfit: "#e8e0d0", trim: "#c9a24a" }, stats: { hp: 27, ac: 13, speed: 30 } },
+  knight: { label: "Knight", body: "humanoid", allegiance: "ally", look: { armor: "plate", headgear: "helmet", weapon: "greatsword", offhand: "none", outfit: "#7a2a2a", trim: "#c9a24a", cloak: "#6a1f1f" }, stats: { hp: 52, ac: 18, speed: 30 } },
+  elf_archer: { label: "Elf archer", body: "humanoid", allegiance: "neutral", look: { ears: "long", armor: "leather", weapon: "bow", offhand: "none", outfit: "#3f5f2f", hairStyle: "long", hair: "#d9b46a", cloak: "#3a4a2a" }, stats: { hp: 16, ac: 14, speed: 35 } },
+  dwarf: { label: "Dwarf warrior", body: "humanoid", allegiance: "neutral", look: { armor: "chain", headgear: "helmet", weapon: "axe", offhand: "shield", beard: "braided", hair: "#a1302a", skin: "#e0ac8a" }, stats: { hp: 30, ac: 16, speed: 25 } },
+  orc: { label: "Orc", body: "humanoid", allegiance: "enemy", look: { skin: "#6f8f4e", tusks: true, armor: "leather", weapon: "axe", offhand: "none", hairStyle: "mohawk", hair: "#1f1a17", expression: "angry" }, stats: { hp: 15, ac: 13, speed: 30 } },
+  goblin: { label: "Goblin", body: "humanoid", size: "small", allegiance: "enemy", look: { skin: "#8fae6a", ears: "long", armor: "leather", weapon: "dagger", offhand: "none", hairStyle: "none", expression: "angry" }, stats: { hp: 7, ac: 15, speed: 30 } },
+  tiefling: { label: "Tiefling", body: "humanoid", allegiance: "npc", look: { skin: "#b5544a", horns: "curled", eyes: "#c79a2a", armor: "cloth", weapon: "none", outfit: "#4a2a4a", hairStyle: "long", hair: "#1f1a17" }, stats: { hp: 22, ac: 12, speed: 30 } },
+  noble: { label: "Noble", body: "humanoid", allegiance: "npc", look: { armor: "cloth", headgear: "circlet", weapon: "none", outfit: "#6a4a7a", trim: "#c9a24a", cloak: "#4a2a4a", expression: "smile" }, stats: { hp: 9, ac: 15, speed: 30 } },
+  merchant: { label: "Merchant", body: "humanoid", allegiance: "npc", look: { armor: "cloth", headgear: "hat", weapon: "none", offhand: "book", outfit: "#8a6a2a", beard: "short", expression: "smile" }, stats: { hp: 4, ac: 10, speed: 30 } },
+  skeleton: { label: "Skeleton", body: "skeleton", allegiance: "enemy", look: { armor: "chain", weapon: "sword", offhand: "shield", outfit: "#3a3a3a" }, stats: { hp: 13, ac: 13, speed: 30 } },
+  zombie: { label: "Zombie", body: "humanoid", allegiance: "enemy", look: { skin: "#9aa4b0", eyes: "#b03030", armor: "cloth", outfit: "#5a4a3a", hairStyle: "short", hair: "#4a3222", weapon: "none", expression: "grim" }, stats: { hp: 22, ac: 8, speed: 20 } },
+  wolf: { label: "Wolf", body: "beast", allegiance: "enemy", look: { beastType: "wolf", fur: "#6b6158" }, stats: { hp: 11, ac: 13, speed: 40 } },
+  bear: { label: "Bear", body: "beast", size: "large", allegiance: "enemy", look: { beastType: "bear", fur: "#4a3a2a" }, stats: { hp: 34, ac: 11, speed: 40 } },
+  tiger: { label: "Tiger", body: "beast", size: "large", allegiance: "enemy", look: { beastType: "cat", fur: "#c98a3a", pattern: "stripes" }, stats: { hp: 37, ac: 12, speed: 40 } },
+  giant_rat: { label: "Giant rat", body: "beast", size: "small", allegiance: "enemy", look: { beastType: "rat", fur: "#6b6158" }, stats: { hp: 7, ac: 12, speed: 30 } },
+  young_dragon: { label: "Young dragon", body: "dragon", size: "large", allegiance: "enemy", look: { scales: "#a1302a", wings: "#6a1f1f", belly: "#d9b46a", hornColor: "#e8e0d0", eyes: "#c79a2a" }, stats: { hp: 178, ac: 18, speed: 40 } },
+  bonded_dragon: { label: "Bonded dragon", body: "dragon", size: "medium", allegiance: "ally", look: { scales: "#2f4f8a", wings: "#1f2f5a", belly: "#c9c1a0", hornColor: "#e8e0d0", eyes: "#7fd6ff" }, stats: { hp: 60, ac: 16, speed: 30 } },
+  giant_spider: { label: "Giant spider", body: "spider", size: "large", allegiance: "enemy", look: { body: "#2a2a2a", pattern: "spots", eyes: "#b03030" }, stats: { hp: 26, ac: 14, speed: 30 } },
+  ooze: { label: "Ooze", body: "ooze", size: "large", allegiance: "enemy", look: { body: "#5aa84a" }, stats: { hp: 45, ac: 8, speed: 10 } },
+  fire_elemental: { label: "Fire elemental", body: "elemental", size: "large", allegiance: "enemy", look: { element: "fire" }, stats: { hp: 102, ac: 13, speed: 50 } },
+  mephit: { label: "Magma mephit", body: "elemental", size: "small", allegiance: "enemy", look: { element: "fire", eyes: "#ffd060" }, stats: { hp: 18, ac: 11, speed: 30 } },
+  giant_eagle: { label: "Giant eagle", body: "bird", size: "large", allegiance: "ally", look: { feathers: "#6a4a2a", beak: "#e0a030" }, stats: { hp: 26, ac: 13, speed: 10 } },
+  snake: { label: "Giant snake", body: "serpent", size: "large", allegiance: "enemy", look: { scales: "#2f6a3a", pattern: "stripes" }, stats: { hp: 22, ac: 12, speed: 30 } }
+};
+var DEFAULT_LOOK = {
+  skin: "#e0ac8a",
+  hair: "#4a3222",
+  hairStyle: "short",
+  beard: "none",
+  eyes: "#4a7bb7",
+  ears: "round",
+  horns: "none",
+  tusks: false,
+  headgear: "none",
+  armor: "cloth",
+  outfit: "#5a4a3a",
+  trim: "#c9a24a",
+  cloak: "",
+  weapon: "sword",
+  offhand: "none",
+  expression: "neutral",
+  bone: "#e3dccb",
+  beastType: "wolf",
+  fur: "#6b6158",
+  pattern: "plain",
+  scales: "#a1302a",
+  wings: "#6a1f1f",
+  belly: "#d9b46a",
+  hornColor: "#e8e0d0",
+  body: "#5aa84a",
+  element: "fire",
+  feathers: "#6a4a2a",
+  beak: "#e0a030",
+  bg: "#3b4a5c"
 };
 
 // src/noise.js
@@ -251,12 +239,191 @@ function ramp(stops, t) {
   return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f];
 }
 
+// src/tokens/spec.js
+var TOKEN_FORMAT = "battletoken/1";
+var PACK_FORMAT = "battletokens/1";
+var num = (v, d) => typeof v === "number" && Number.isFinite(v) ? v : typeof v === "string" && v.trim() !== "" && Number.isFinite(+v) ? +v : d;
+function normalizeToken(raw, warn = () => {
+}) {
+  const src = typeof raw === "string" ? JSON.parse(raw) : raw || {};
+  const preset = PRESETS[src.preset] ? src.preset : null;
+  const p = preset ? PRESETS[preset] : {};
+  const t = {
+    format: TOKEN_FORMAT,
+    id: slugify(src.id || src.name || p.label || "token"),
+    name: String(src.name || p.label || "Creature"),
+    preset: preset || "",
+    allegiance: ALLEGIANCE[src.allegiance] ? src.allegiance : p.allegiance || "enemy",
+    size: SIZES[src.size] ? src.size : p.size || "medium",
+    style: src.style === "portrait" ? "portrait" : "topdown",
+    art: src.art === "image" && src.image?.data ? "image" : "generated",
+    body: BODIES[src.body] ? src.body : p.body || "humanoid",
+    look: { ...DEFAULT_LOOK, ...p.look || {}, ...src.look || {} },
+    ring: ["metal", "simple", "none"].includes(src.ring) ? src.ring : "metal",
+    ringColor: typeof src.ringColor === "string" ? src.ringColor : "",
+    image: src.image?.data ? { data: String(src.image.data), x: num(src.image.x, 0), y: num(src.image.y, 0), zoom: Math.max(0.2, num(src.image.zoom, 1)) } : null,
+    stats: {},
+    count: Math.max(1, Math.min(30, Math.round(num(src.count, 1)))),
+    seed: num(src.seed, hashStr(String(src.id || src.name || "t")) % 1e5),
+    notes: src.notes ? String(src.notes) : ""
+  };
+  if (src.body && !BODIES[src.body]) warn(`${t.name}: unknown body "${src.body}"`);
+  if (src.preset && !preset) warn(`${t.name}: unknown preset "${src.preset}"`);
+  const stats = { ...p.stats || {}, ...src.stats || {} };
+  for (const k of ["hp", "maxHp", "ac", "speed", "init", "str", "dex", "con", "int", "wis", "cha"]) {
+    const v = num(stats[k], null);
+    if (v != null) t.stats[k] = v;
+  }
+  if (stats.cr != null) t.stats.cr = String(stats.cr);
+  if (t.stats.hp != null && t.stats.maxHp == null) t.stats.maxHp = t.stats.hp;
+  return t;
+}
+function normalizePack(raw) {
+  const warnings2 = [];
+  let src = typeof raw === "string" ? JSON.parse(raw) : raw;
+  if (Array.isArray(src)) src = { tokens: src };
+  if (src && src.format === TOKEN_FORMAT) src = { tokens: [src] };
+  const tokens = (src?.tokens || []).map((t) => normalizeToken(t, (w) => warnings2.push(w)));
+  const seen = /* @__PURE__ */ new Set();
+  for (const t of tokens) {
+    let id = t.id, n = 2;
+    while (seen.has(id)) id = `${t.id}-${n++}`;
+    t.id = id;
+    seen.add(id);
+  }
+  return { pack: { format: PACK_FORMAT, title: String(src?.title || ""), tokens }, warnings: warnings2 };
+}
+
+// src/catalog.js
+var MATERIALS = {
+  grass: { label: "Grass", edge: "rough", tile: 6, group: "Outdoor" },
+  dirt: { label: "Dirt", edge: "rough", tile: 6, group: "Outdoor" },
+  mud: { label: "Mud", edge: "rough", tile: 6, group: "Outdoor" },
+  sand: { label: "Sand", edge: "rough", tile: 6, group: "Outdoor" },
+  snow: { label: "Snow", edge: "rough", tile: 6, group: "Outdoor" },
+  gravel: { label: "Gravel", edge: "rough", tile: 3, group: "Outdoor" },
+  ash: { label: "Ash", edge: "rough", tile: 6, group: "Outdoor" },
+  marsh: { label: "Marsh", edge: "rough", tile: 6, group: "Water" },
+  water: { label: "Shallow water", edge: "rough", tile: 6, group: "Water" },
+  deepwater: { label: "Deep water", edge: "rough", tile: 6, group: "Water" },
+  ice: { label: "Ice", edge: "rough", tile: 4, group: "Water" },
+  lava: { label: "Lava", edge: "rough", tile: 4, group: "Water" },
+  cave: { label: "Cave floor", edge: "rough", tile: 6, group: "Underground" },
+  rock: { label: "Solid rock", edge: "rough", tile: 6, group: "Underground" },
+  cobble: { label: "Cobblestone", edge: "hard", tile: 3, group: "Built" },
+  flagstone: { label: "Flagstone", edge: "hard", tile: 4, group: "Built" },
+  stone: { label: "Stone slabs", edge: "hard", tile: 4, group: "Built" },
+  tile: { label: "Tile", edge: "hard", tile: 2, group: "Built" },
+  marble: { label: "Marble", edge: "hard", tile: 4, group: "Built" },
+  wood: { label: "Wood planks", edge: "hard", tile: 4, group: "Built" }
+};
+var WALLS = {
+  stone: { label: "Stone", thickness: 0.32, sight: true },
+  brick: { label: "Brick", thickness: 0.26, sight: true },
+  wood: { label: "Wood", thickness: 0.2, sight: true },
+  rock: { label: "Cave rock", thickness: 0.42, sight: true },
+  palisade: { label: "Palisade", thickness: 0.36, sight: true },
+  hedge: { label: "Hedge", thickness: 0.55, sight: true },
+  ruin: { label: "Ruined stone", thickness: 0.32, sight: true },
+  fence: { label: "Wood fence", thickness: 0.16, sight: false },
+  iron: { label: "Iron fence", thickness: 0.08, sight: false },
+  cliff: { label: "Cliff edge", thickness: 0.4, sight: false },
+  none: { label: "No walls", thickness: 0, sight: false }
+};
+var DOORS = {
+  door: { label: "Door", fog: "door" },
+  double: { label: "Double door", fog: "door" },
+  secret: { label: "Secret door", fog: "door" },
+  gate: { label: "Gate", fog: "door" },
+  archway: { label: "Archway", fog: "gap" },
+  window: { label: "Window", fog: "gap" },
+  portcullis: { label: "Portcullis", fog: "gap" },
+  bars: { label: "Bars", fog: "gap" }
+};
+var PROPS = {
+  // nature
+  tree: { label: "Tree", w: 2, h: 2, layer: "canopy", group: "Nature" },
+  pine: { label: "Pine tree", w: 2, h: 2, layer: "canopy", group: "Nature" },
+  dead_tree: { label: "Dead tree", w: 2, h: 2, layer: "canopy", group: "Nature" },
+  bush: { label: "Bush", w: 1, h: 1, layer: "object", group: "Nature" },
+  boulder: { label: "Boulder", w: 1, h: 1, layer: "object", group: "Nature", sightAt: 2 },
+  rocks: { label: "Small rocks", w: 1, h: 1, layer: "object", group: "Nature" },
+  stump: { label: "Stump", w: 1, h: 1, layer: "object", group: "Nature" },
+  log: { label: "Fallen log", w: 3, h: 1, layer: "object", group: "Nature" },
+  mushrooms: { label: "Mushrooms", w: 1, h: 1, layer: "object", group: "Nature" },
+  reeds: { label: "Reeds", w: 1, h: 1, layer: "object", group: "Nature" },
+  crystals: { label: "Crystals", w: 1, h: 1, layer: "object", group: "Nature", light: 10, lightColor: "#6fe3ff" },
+  web: { label: "Spider web", w: 2, h: 2, layer: "canopy", group: "Nature" },
+  bones: { label: "Bones", w: 1, h: 1, layer: "floor", group: "Nature" },
+  rubble: { label: "Rubble", w: 1, h: 1, layer: "object", group: "Nature" },
+  pit: { label: "Pit", w: 1, h: 1, layer: "floor", group: "Nature" },
+  // furniture
+  table: { label: "Table", w: 2, h: 1, layer: "object", group: "Furniture" },
+  round_table: { label: "Round table", w: 2, h: 2, layer: "object", group: "Furniture" },
+  chair: { label: "Chair", w: 1, h: 1, layer: "object", group: "Furniture" },
+  bench: { label: "Bench", w: 2, h: 1, layer: "object", group: "Furniture" },
+  bed: { label: "Bed", w: 1, h: 2, layer: "object", group: "Furniture" },
+  bookshelf: { label: "Bookshelf", w: 2, h: 1, layer: "object", group: "Furniture" },
+  chest: { label: "Chest", w: 1, h: 1, layer: "object", group: "Furniture" },
+  rug: { label: "Rug", w: 2, h: 3, layer: "floor", group: "Furniture" },
+  stands: { label: "Arena stands", w: 6, h: 2, layer: "object", group: "Furniture" },
+  // storage & work
+  crate: { label: "Crate", w: 1, h: 1, layer: "object", group: "Storage" },
+  barrel: { label: "Barrel", w: 1, h: 1, layer: "object", group: "Storage" },
+  sack: { label: "Sacks", w: 1, h: 1, layer: "object", group: "Storage" },
+  hay: { label: "Hay bale", w: 1, h: 1, layer: "object", group: "Storage" },
+  cart: { label: "Cart", w: 2, h: 3, layer: "object", group: "Storage" },
+  anvil: { label: "Anvil", w: 1, h: 1, layer: "object", group: "Storage" },
+  forge: { label: "Forge", w: 2, h: 2, layer: "object", group: "Storage", light: 20, lightColor: "#ff8a3a" },
+  weapon_rack: { label: "Weapon rack", w: 2, h: 1, layer: "object", group: "Storage" },
+  cage: { label: "Cage", w: 2, h: 2, layer: "object", group: "Storage" },
+  tent: { label: "Tent", w: 3, h: 3, layer: "canopy", group: "Storage" },
+  // structures
+  pillar: { label: "Pillar", w: 1, h: 1, layer: "object", group: "Structure", sight: true },
+  statue: { label: "Statue", w: 1, h: 1, layer: "object", group: "Structure", sight: true },
+  altar: { label: "Altar", w: 2, h: 1, layer: "object", group: "Structure" },
+  coffin: { label: "Sarcophagus", w: 1, h: 2, layer: "object", group: "Structure" },
+  well: { label: "Well", w: 2, h: 2, layer: "object", group: "Structure" },
+  fountain: { label: "Fountain", w: 3, h: 3, layer: "object", group: "Structure" },
+  stairs: { label: "Stairs", w: 2, h: 3, layer: "floor", group: "Structure" },
+  trapdoor: { label: "Trapdoor", w: 1, h: 1, layer: "floor", group: "Structure" },
+  grate: { label: "Grate / hatch", w: 1, h: 1, layer: "floor", group: "Structure" },
+  banner: { label: "Banner", w: 1, h: 1, layer: "object", group: "Structure" },
+  // lights
+  torch: { label: "Wall torch", w: 1, h: 1, layer: "object", group: "Light", light: 40, lightColor: "#ffb347" },
+  brazier: { label: "Brazier", w: 1, h: 1, layer: "object", group: "Light", light: 30, lightColor: "#ff9a3c" },
+  campfire: { label: "Campfire", w: 1, h: 1, layer: "object", group: "Light", light: 30, lightColor: "#ffa040" },
+  lantern: { label: "Lantern post", w: 1, h: 1, layer: "object", group: "Light", light: 30, lightColor: "#ffd27a" },
+  candles: { label: "Candles", w: 1, h: 1, layer: "object", group: "Light", light: 10, lightColor: "#ffd27a" },
+  // ships & docks
+  mast: { label: "Mast", w: 1, h: 1, layer: "object", group: "Ship", sight: true },
+  ship_wheel: { label: "Ship's wheel", w: 1, h: 1, layer: "object", group: "Ship" },
+  rope: { label: "Rope coil", w: 1, h: 1, layer: "object", group: "Ship" },
+  rowboat: { label: "Rowboat", w: 1, h: 3, layer: "object", group: "Ship" }
+};
+var LIGHTING = {
+  day: { label: "Daylight" },
+  dusk: { label: "Dusk" },
+  night: { label: "Night" },
+  dark: { label: "Underground / dark" }
+};
+var MARKER_COLORS = {
+  red: "#e5484d",
+  orange: "#f76b15",
+  yellow: "#ffc53d",
+  green: "#46a758",
+  blue: "#3e8ef7",
+  purple: "#8e4ec6",
+  white: "#f0f0f0",
+  black: "#222222"
+};
+
 // src/spec.js
 var FORMAT = "battlemap/1";
 var LISTS = ["terrain", "rooms", "walls", "doors", "objects", "lights", "areas", "markers", "hazards"];
 var PREFIX = { terrain: "t", rooms: "r", walls: "w", doors: "d", objects: "o", lights: "l", areas: "a", markers: "m", hazards: "h" };
-var num = (v, d) => typeof v === "number" && Number.isFinite(v) ? v : typeof v === "string" && v.trim() !== "" && Number.isFinite(+v) ? +v : d;
-var pt = (p) => Array.isArray(p) ? [num(p[0], 0), num(p[1], 0)] : p && typeof p === "object" ? [num(p.x, 0), num(p.y, 0)] : null;
+var num2 = (v, d) => typeof v === "number" && Number.isFinite(v) ? v : typeof v === "string" && v.trim() !== "" && Number.isFinite(+v) ? +v : d;
+var pt = (p) => Array.isArray(p) ? [num2(p[0], 0), num2(p[1], 0)] : p && typeof p === "object" ? [num2(p.x, 0), num2(p.y, 0)] : null;
 var pts = (a) => Array.isArray(a) ? a.map(pt).filter(Boolean) : [];
 function slugify(s) {
   return String(s || "map").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60) || "map";
@@ -275,28 +442,28 @@ function normalizeShape(el) {
   el.shape = shape;
   switch (shape) {
     case "rect":
-      el.x = num(el.x, 0);
-      el.y = num(el.y, 0);
-      el.w = Math.max(0.5, num(el.w ?? el.width, 1));
-      el.h = Math.max(0.5, num(el.h ?? el.height, 1));
+      el.x = num2(el.x, 0);
+      el.y = num2(el.y, 0);
+      el.w = Math.max(0.5, num2(el.w ?? el.width, 1));
+      el.h = Math.max(0.5, num2(el.h ?? el.height, 1));
       delete el.width;
       delete el.height;
       delete el.points;
       delete el.r;
       return null;
     case "circle":
-      el.x = num(el.x ?? el.cx, 0);
-      el.y = num(el.y ?? el.cy, 0);
-      el.r = Math.max(0.25, num(el.r ?? el.radius, 1));
+      el.x = num2(el.x ?? el.cx, 0);
+      el.y = num2(el.y ?? el.cy, 0);
+      el.r = Math.max(0.25, num2(el.r ?? el.radius, 1));
       delete el.cx;
       delete el.cy;
       delete el.radius;
       return null;
     case "ellipse":
-      el.x = num(el.x ?? el.cx, 0);
-      el.y = num(el.y ?? el.cy, 0);
-      el.rx = Math.max(0.25, num(el.rx, 1));
-      el.ry = Math.max(0.25, num(el.ry, 1));
+      el.x = num2(el.x ?? el.cx, 0);
+      el.y = num2(el.y ?? el.cy, 0);
+      el.rx = Math.max(0.25, num2(el.rx, 1));
+      el.ry = Math.max(0.25, num2(el.ry, 1));
       delete el.cx;
       delete el.cy;
       return null;
@@ -305,7 +472,7 @@ function normalizeShape(el) {
       return el.points.length >= 3 ? null : "poly needs at least 3 points";
     case "path":
       el.points = pts(el.points);
-      el.width = Math.max(0.25, num(el.width, 1));
+      el.width = Math.max(0.25, num2(el.width, 1));
       return el.points.length >= 2 ? null : "path needs at least 2 points";
     default:
       return `unknown shape "${shape}"`;
@@ -322,10 +489,10 @@ function normalize(raw) {
     title: String(src.title || "Untitled map"),
     guide: src.guide ? String(src.guide) : "",
     notes: src.notes ? String(src.notes) : "",
-    width: Math.round(Math.min(120, Math.max(4, num(src.width, 24)))),
-    height: Math.round(Math.min(120, Math.max(4, num(src.height, 18)))),
+    width: Math.round(Math.min(120, Math.max(4, num2(src.width, 24)))),
+    height: Math.round(Math.min(120, Math.max(4, num2(src.height, 18)))),
     scale: src.scale || "5ft",
-    seed: num(src.seed, hashStr(String(src.id || src.title || "map")) % 1e9),
+    seed: num2(src.seed, hashStr(String(src.id || src.title || "map")) % 1e9),
     base: MATERIALS[src.base] ? src.base : (src.base && warn(`base: unknown material "${src.base}", using grass`), "grass"),
     lighting: LIGHTING[src.lighting] ? src.lighting : (src.lighting && warn(`lighting: unknown "${src.lighting}", using day`), "day"),
     animate: src.animate !== false
@@ -356,6 +523,13 @@ function normalize(raw) {
       map2[list].push(out2);
     });
   }
+  if (src.tokens) {
+    const { pack, warnings: tw } = normalizePack(src.tokens);
+    map2.tokens = pack.tokens;
+    tw.forEach((w) => warn(`tokens: ${w}`));
+  }
+  const ids = new Set((map2.tokens || []).map((t) => t.id));
+  for (const m of map2.markers) if (m.token && map2.tokens && !ids.has(m.token)) warn(`markers ${m.id}: token "${m.token}" isn't in this map's tokens list (it has to be in Battle Tokens already)`);
   const inB = ([x, y]) => x >= -0.01 && y >= -0.01 && x <= map2.width + 0.01 && y <= map2.height + 0.01;
   for (const o of map2.objects) if (!inB([o.x, o.y])) warn(`objects ${o.id} (${o.type}) at ${o.x},${o.y} is outside the ${map2.width}x${map2.height} map`);
   for (const w of map2.walls) if (!w.points.every(inB)) warn(`walls ${w.id} goes outside the map`);
@@ -403,7 +577,7 @@ function normalizeOne(list, el, warn, where) {
         el.type = "door";
       }
       if (el.at && !el.from) {
-        const a = pt(el.at), w = num(el.width, 1);
+        const a = pt(el.at), w = num2(el.width, 1);
         el.from = a;
         el.to = el.dir === "v" || el.dir === "vertical" ? [a[0], a[1] + w] : [a[0] + w, a[1]];
         delete el.at;
@@ -420,38 +594,45 @@ function normalizeOne(list, el, warn, where) {
     case "objects": {
       if (!PROPS[el.type]) return `unknown object type "${el.type}"`;
       const d = PROPS[el.type];
-      el.x = num(el.x, 0);
-      el.y = num(el.y, 0);
+      el.x = num2(el.x, 0);
+      el.y = num2(el.y, 0);
       if (el.size != null) {
-        el.w = el.h = num(el.size, d.w);
+        el.w = el.h = num2(el.size, d.w);
         delete el.size;
       }
-      el.w = Math.max(0.25, num(el.w, d.w));
-      el.h = Math.max(0.25, num(el.h, d.h));
-      el.rotation = num(el.rotation, 0);
-      if (el.light != null && el.light !== false) el.light = num(el.light, d.light || 30);
+      el.w = Math.max(0.25, num2(el.w, d.w));
+      el.h = Math.max(0.25, num2(el.h, d.h));
+      el.rotation = num2(el.rotation, 0);
+      if (el.light != null && el.light !== false) el.light = num2(el.light, d.light || 30);
       return null;
     }
     case "lights": {
-      el.x = num(el.x, 0);
-      el.y = num(el.y, 0);
-      el.radius = Math.max(5, num(el.radius, 30));
+      el.x = num2(el.x, 0);
+      el.y = num2(el.y, 0);
+      el.radius = Math.max(5, num2(el.radius, 30));
       el.color = typeof el.color === "string" ? el.color : "#ffc070";
       return null;
     }
     case "areas": {
       el.key = String(el.key ?? "").trim() || "?";
       el.label = el.label ? String(el.label) : "";
-      el.x = num(el.x, 0);
-      el.y = num(el.y, 0);
+      el.x = num2(el.x, 0);
+      el.y = num2(el.y, 0);
       return null;
     }
     case "markers": {
       el.label = el.label ? String(el.label) : "";
-      el.x = num(el.x, 0);
-      el.y = num(el.y, 0);
+      el.x = num2(el.x, 0);
+      el.y = num2(el.y, 0);
       if (!MARKER_COLORS[el.color] && !/^#[0-9a-f]{3,8}$/i.test(el.color || "")) el.color = "red";
-      el.size = Math.max(0.5, num(el.size, 1));
+      el.size = Math.max(0.5, num2(el.size, 1));
+      if (el.token) {
+        el.token = slugify(el.token);
+        el.count = Math.max(1, Math.min(30, Math.round(num2(el.count, 1))));
+      } else {
+        delete el.token;
+        delete el.count;
+      }
       return null;
     }
     case "hazards": {
@@ -511,11 +692,11 @@ function shapeBounds(sh) {
     }
   }
 }
-function roughen(poly, seedKey, { amount = 0.35, step = 0.45, weight = null } = {}) {
+function roughen(poly2, seedKey, { amount = 0.35, step = 0.45, weight = null } = {}) {
   const rng = rngFor(seedKey, "rough");
   const dense = [];
-  for (let i = 0; i < poly.length; i++) {
-    const a = poly[i], b = poly[(i + 1) % poly.length];
+  for (let i = 0; i < poly2.length; i++) {
+    const a = poly2[i], b = poly2[(i + 1) % poly2.length];
     const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
     const n = Math.max(1, Math.ceil(len / step));
     for (let k = 0; k < n; k++) dense.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]);
@@ -545,18 +726,18 @@ function roughen(poly, seedKey, { amount = 0.35, step = 0.45, weight = null } = 
   }
   return out2;
 }
-function signedArea(poly) {
+function signedArea(poly2) {
   let a = 0;
-  for (let i = 0; i < poly.length; i++) {
-    const p = poly[i], q = poly[(i + 1) % poly.length];
+  for (let i = 0; i < poly2.length; i++) {
+    const p = poly2[i], q = poly2[(i + 1) % poly2.length];
     a += p[0] * q[1] - q[0] * p[1];
   }
   return a / 2;
 }
 var roughCache = /* @__PURE__ */ new Map();
 function roomPolygon(room, map2) {
-  const poly = shapePolygon(room);
-  if (!room.rough) return poly;
+  const poly2 = shapePolygon(room);
+  if (!room.rough) return poly2;
   const anchors = [];
   for (const r of map2.rooms || []) {
     if (r === room || r.id === room.id || r.rough) continue;
@@ -571,14 +752,14 @@ function roomPolygon(room, map2) {
     for (const [a, b] of anchors) d = Math.min(d, distToSeg(p, a, b));
     return d < 0.02 ? 0 : Math.min(1, Math.max(0, (d - 0.02) / 1.2));
   };
-  const out2 = roughen(poly, `${map2.seed}|${room.id}`, { weight });
+  const out2 = roughen(poly2, `${map2.seed}|${room.id}`, { weight });
   roughCache.set(key, out2);
   if (roughCache.size > 200) roughCache.delete(roughCache.keys().next().value);
   return out2;
 }
-function traceShape(ctx, sh, s, ox = 0, oy = 0, poly = null) {
+function traceShape(ctx, sh, s, ox = 0, oy = 0, poly2 = null) {
   ctx.beginPath();
-  if (poly) return tracePoly(ctx, poly, s, ox, oy, true);
+  if (poly2) return tracePoly(ctx, poly2, s, ox, oy, true);
   switch (sh.shape) {
     case "rect":
       ctx.rect((sh.x - ox) * s, (sh.y - oy) * s, sh.w * s, sh.h * s);
@@ -599,10 +780,10 @@ function tracePoly(ctx, ps, s, ox = 0, oy = 0, close = true) {
   ps.forEach(([x, y], i) => i ? ctx.lineTo((x - ox) * s, (y - oy) * s) : ctx.moveTo((x - ox) * s, (y - oy) * s));
   if (close) ctx.closePath();
 }
-function pointInPoly([x, y], poly) {
+function pointInPoly([x, y], poly2) {
   let inside = false;
-  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-    const [xi, yi] = poly[i], [xj, yj] = poly[j];
+  for (let i = 0, j = poly2.length - 1; i < poly2.length; j = i++) {
+    const [xi, yi] = poly2[i], [xj, yj] = poly2[j];
     if (yi > y !== yj > y && x < (xj - xi) * (y - yi) / (yj - yi) + xi) inside = !inside;
   }
   return inside;
@@ -620,8 +801,8 @@ function rawSegments(map2) {
   const rooms = [...map2.rooms.filter((r) => !r.rough), ...map2.rooms.filter((r) => r.rough)];
   for (const room of rooms) {
     if (!room.wall || room.wall === "none") continue;
-    const poly = roomPolygon(room, map2);
-    for (let i = 0; i < poly.length; i++) segs.push({ a: poly[i], b: poly[(i + 1) % poly.length], material: room.wall, src: room.id });
+    const poly2 = roomPolygon(room, map2);
+    for (let i = 0; i < poly2.length; i++) segs.push({ a: poly2[i], b: poly2[(i + 1) % poly2.length], material: room.wall, src: room.id });
   }
   for (const w of map2.walls) {
     const ps = w.points;
@@ -780,11 +961,11 @@ function fogWalls(map2) {
   const loose = [];
   for (const door of doors) {
     let placed = false;
-    for (const line2 of lines) {
-      const ps = line2.closed ? [...line2.points, line2.points[0]] : line2.points;
+    for (const line3 of lines) {
+      const ps = line3.closed ? [...line3.points, line3.points[0]] : line3.points;
       const da = distanceAlong(ps, door.from), db = distanceAlong(ps, door.to);
       if (da == null || db == null) continue;
-      (line2.doors ??= []).push({ open: door.open, start: Math.min(da, db), end: Math.max(da, db), id: door.id });
+      (line3.doors ??= []).push({ open: door.open, start: Math.min(da, db), end: Math.max(da, db), id: door.id });
       placed = true;
       break;
     }
@@ -1198,10 +1379,10 @@ var BUILDERS = {
       const ridge = Math.max(r1, r2 * 0.92);
       const hot = smoothstep(0.8, 0.97, ridge);
       const base = ramp(["#140906", "#1f0e09", "#2c150d", "#3a1c11"], crust[i]);
-      const glow = ramp(["#6b1804", "#b83506", "#f06a10", "#ffb030", "#ffe08a"], smoothstep(0.8, 1, ridge));
+      const glow2 = ramp(["#6b1804", "#b83506", "#f06a10", "#ffb030", "#ffe08a"], smoothstep(0.8, 1, ridge));
       const halo = smoothstep(0.6, 0.85, ridge) * 0.35;
       const t = Math.max(hot, halo);
-      return [base[0] + (glow[0] - base[0]) * t, base[1] + (glow[1] - base[1]) * t, base[2] + (glow[2] - base[2]) * t];
+      return [base[0] + (glow2[0] - base[0]) * t, base[1] + (glow2[1] - base[1]) * t, base[2] + (glow2[2] - base[2]) * t];
     });
     speckle(ctx, o, cells * cells * 10, ["#ffcf60"], 4e-3, 0.01, 0.8);
   },
@@ -1501,14 +1682,14 @@ function flame(ctx, x, y, r, rng) {
   ctx.fill();
   ctx.restore();
   for (let i = 0; i < 6; i++) {
-    const a = rng() * Math.PI * 2, d = rand(rng, 0, r * 0.45), rr2 = r * rand(rng, 0.35, 0.65);
+    const a = rng() * Math.PI * 2, d = rand(rng, 0, r * 0.45), rr22 = r * rand(rng, 0.35, 0.65);
     const fx = x + Math.cos(a) * d, fy = y + Math.sin(a) * d;
-    const g2 = ctx.createRadialGradient(fx, fy, 0, fx, fy, rr2);
+    const g2 = ctx.createRadialGradient(fx, fy, 0, fx, fy, rr22);
     g2.addColorStop(0, "rgba(255,245,200,0.95)");
     g2.addColorStop(0.4, "rgba(255,180,60,0.85)");
     g2.addColorStop(1, "rgba(220,70,10,0)");
     ctx.fillStyle = g2;
-    circle(ctx, fx, fy, rr2);
+    circle(ctx, fx, fy, rr22);
     ctx.fill();
   }
 }
@@ -1780,12 +1961,12 @@ var PROP_DRAW = {
     ctx.stroke();
   },
   mushrooms(ctx, { w, h, u, rng, color, variant }) {
-    const glow = variant === 1 || color === "glow";
+    const glow2 = variant === 1 || color === "glow";
     const n = randInt(rng, 4, 8);
     for (let i = 0; i < n; i++) {
       const x = rand(rng, -w, w) * 0.32, y = rand(rng, -h, h) * 0.32, r = u * rand(rng, 0.07, 0.16);
-      const base = glow ? pick(rng, ["#5fd4e0", "#7fe0b0", "#9ab8ff"]) : color && color !== "glow" ? color : pick(rng, ["#b5654a", "#c9a27a", "#a8452f", "#d8c4a0"]);
-      if (glow) {
+      const base = glow2 ? pick(rng, ["#5fd4e0", "#7fe0b0", "#9ab8ff"]) : color && color !== "glow" ? color : pick(rng, ["#b5654a", "#c9a27a", "#a8452f", "#d8c4a0"]);
+      if (glow2) {
         ctx.save();
         ctx.globalCompositeOperation = "lighter";
         const g = ctx.createRadialGradient(x, y, 0, x, y, r * 3);
@@ -1801,7 +1982,7 @@ var PROP_DRAW = {
       circle(ctx, x, y, r);
       ctx.fill();
       shadowOff(ctx);
-      if (!glow && rng() < 0.6) for (let k = 0; k < 3; k++) {
+      if (!glow2 && rng() < 0.6) for (let k = 0; k < 3; k++) {
         ctx.fillStyle = "rgba(255,250,235,0.8)";
         circle(ctx, x + rand(rng, -r, r) * 0.5, y + rand(rng, -r, r) * 0.5, r * 0.15);
         ctx.fill();
@@ -1874,8 +2055,8 @@ var PROP_DRAW = {
     for (let r = R * 0.12; r < R; r += R * 0.1) {
       ctx.beginPath();
       angles.forEach((a, i) => {
-        const rr2 = r * rand(rng, 0.92, 1.05);
-        const x = Math.cos(a) * rr2, y = Math.sin(a) * rr2;
+        const rr22 = r * rand(rng, 0.92, 1.05);
+        const x = Math.cos(a) * rr22, y = Math.sin(a) * rr22;
         i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
       });
       ctx.closePath();
@@ -2806,15 +2987,15 @@ async function renderMap(input, env, opts = {}) {
     ctx.fillStyle = pattern(ctx, mat);
     ctx.fillRect(-R, -R, R * 2, R * 2);
   };
-  const paintHard = (shape, mat, poly = null) => {
+  const paintHard = (shape, mat, poly2 = null) => {
     ctx.save();
     if (shape.angle && shape.shape !== "path") {
-      traceShape(ctx, shape, s, 0, 0, poly);
+      traceShape(ctx, shape, s, 0, 0, poly2);
       ctx.save();
       ctx.clip();
       fillRotated(mat, shape.angle, shapeBounds(shape));
       ctx.restore();
-      traceShape(ctx, shape, s, 0, 0, poly);
+      traceShape(ctx, shape, s, 0, 0, poly2);
       ctx.strokeStyle = "rgba(20,16,12,0.35)";
       ctx.lineWidth = Math.max(1, s * 0.025);
       ctx.stroke();
@@ -2827,7 +3008,7 @@ async function renderMap(input, env, opts = {}) {
       ctx.stroke();
       ctx.strokeStyle = "rgba(0,0,0,0.0)";
     } else {
-      traceShape(ctx, shape, s, 0, 0, poly);
+      traceShape(ctx, shape, s, 0, 0, poly2);
       ctx.fillStyle = pattern(ctx, mat);
       ctx.fill();
       ctx.strokeStyle = "rgba(20,16,12,0.35)";
@@ -2836,7 +3017,7 @@ async function renderMap(input, env, opts = {}) {
     }
     ctx.restore();
   };
-  const paintSoft = (shape, mat, edge, key, poly = null) => {
+  const paintSoft = (shape, mat, edge, key, poly2 = null) => {
     const b = shapeBounds(shape);
     const pad = 1.6;
     const x0 = Math.max(0, Math.floor((b.x0 - pad) * mp)), y0 = Math.max(0, Math.floor((b.y0 - pad) * mp));
@@ -2854,7 +3035,7 @@ async function renderMap(input, env, opts = {}) {
       mctx.lineJoin = "round";
       mctx.stroke();
     } else {
-      traceShape(mctx, shape, mp, 0, 0, poly);
+      traceShape(mctx, shape, mp, 0, 0, poly2);
       mctx.fill();
     }
     mctx.restore();
@@ -2922,10 +3103,10 @@ async function renderMap(input, env, opts = {}) {
     if (mat === "lava") field((a, b2) => (a - b2) * 3 * a, [20, 8, 4], 0.55);
     if (mat === "rock") field((a, b2) => (a - b2) * 3 * a, [150, 140, 125], 0.3);
   };
-  const paintRegion = (shape, mat, edge, key, poly) => {
+  const paintRegion = (shape, mat, edge, key, poly2) => {
     edge = edge || MATERIALS[mat]?.edge || "rough";
-    if (edge === "hard") paintHard(shape, mat, poly);
-    else paintSoft(shape, mat, edge, key, poly);
+    if (edge === "hard") paintHard(shape, mat, poly2);
+    else paintSoft(shape, mat, edge, key, poly2);
   };
   const roomPolys = /* @__PURE__ */ new Map();
   for (const r of map2.rooms) roomPolys.set(r.id, roomPolygon(r, map2));
@@ -2934,7 +3115,7 @@ async function renderMap(input, env, opts = {}) {
     if (t.layer === "under") return false;
     const b = shapeBounds(t);
     const c = [(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2];
-    for (const poly of roomPolys.values()) if (pointInPoly(c, poly)) return true;
+    for (const poly2 of roomPolys.values()) if (pointInPoly(c, poly2)) return true;
     return false;
   };
   const under = map2.terrain.filter((t) => !isOver(t)), over = map2.terrain.filter(isOver);
@@ -2947,13 +3128,13 @@ async function renderMap(input, env, opts = {}) {
     }
   }
   for (const r of map2.rooms) {
-    const poly = roomPolys.get(r.id);
+    const poly2 = roomPolys.get(r.id);
     const organicNoWall = (r.wall === "none" || !WALLS[r.wall]?.thickness) && MATERIALS[r.floor].edge === "rough";
-    if (organicNoWall) paintSoft(r, r.floor, "rough", r.id, poly);
+    if (organicNoWall) paintSoft(r, r.floor, "rough", r.id, poly2);
     else {
       ctx.save();
       ctx.beginPath();
-      tracePoly(ctx, poly, s);
+      tracePoly(ctx, poly2, s);
       if (r.angle) {
         ctx.clip();
         fillRotated(r.floor, r.angle, shapeBounds(r));
@@ -3137,8 +3318,8 @@ function drawWall(ctx, w, s, rng) {
         const n = 7;
         for (let k = 0; k < n; k++) {
           const a = k / n * Math.PI * 2;
-          const rr2 = r * rand(rng, 0.72, 1.1);
-          k ? ctx.lineTo(x + Math.cos(a) * rr2, y + Math.sin(a) * rr2) : ctx.moveTo(x + Math.cos(a) * rr2, y + Math.sin(a) * rr2);
+          const rr3 = r * rand(rng, 0.72, 1.1);
+          k ? ctx.lineTo(x + Math.cos(a) * rr3, y + Math.sin(a) * rr3) : ctx.moveTo(x + Math.cos(a) * rr3, y + Math.sin(a) * rr3);
         }
         ctx.closePath();
         ctx.fill();
@@ -3596,6 +3777,1904 @@ async function buildUvtt(map2, env, encodePng, { ppc: ppc2 = uvttPpc(map2), onPr
   };
 }
 
+// src/tokens/render.js
+var TAU = Math.PI * 2;
+function circle2(ctx, x, y, r) {
+  ctx.beginPath();
+  ctx.arc(x, y, Math.max(0.1, r), 0, TAU);
+}
+function ell(ctx, x, y, rx, ry, a = 0) {
+  ctx.beginPath();
+  ctx.ellipse(x, y, Math.max(0.1, rx), Math.max(0.1, ry), a, 0, TAU);
+}
+function poly(ctx, pts2, close = true) {
+  ctx.beginPath();
+  pts2.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+  if (close) ctx.closePath();
+}
+function line2(ctx, x0, y0, x1, y1) {
+  ctx.beginPath();
+  ctx.moveTo(x0, y0);
+  ctx.lineTo(x1, y1);
+  ctx.stroke();
+}
+function rr2(ctx, x, y, w, h, r) {
+  r = Math.max(0, Math.min(r, Math.abs(w) / 2, Math.abs(h) / 2));
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+function lit2(ctx, x, y, r, base, k = 0.3) {
+  const g = ctx.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.05, x, y, r * 1.05);
+  g.addColorStop(0, shade(base, k));
+  g.addColorStop(0.6, base);
+  g.addColorStop(1, shade(base, -0.35));
+  return g;
+}
+function lin(ctx, x0, y0, x1, y1, stops) {
+  const g = ctx.createLinearGradient(x0, y0, x1, y1);
+  stops.forEach(([o, c]) => g.addColorStop(o, c));
+  return g;
+}
+function fillStroke(ctx, fill, stroke = "rgba(0,0,0,0.55)", w = 1) {
+  ctx.fillStyle = fill;
+  ctx.fill();
+  if (stroke) {
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = w;
+    ctx.stroke();
+  }
+}
+function shadowOn2(ctx, k, s = 1) {
+  ctx.shadowColor = `rgba(0,0,0,${0.5 * Math.min(1, s)})`;
+  ctx.shadowBlur = k * 0.08 * s;
+  ctx.shadowOffsetX = k * 0.03 * s;
+  ctx.shadowOffsetY = k * 0.05 * s;
+}
+function shadowOff2(ctx) {
+  ctx.shadowColor = "rgba(0,0,0,0)";
+  ctx.shadowBlur = 0;
+  ctx.shadowOffsetX = 0;
+  ctx.shadowOffsetY = 0;
+}
+function capsule(ctx, x0, y0, x1, y1, r) {
+  const a = Math.atan2(y1 - y0, x1 - x0);
+  ctx.beginPath();
+  ctx.arc(x0, y0, r, a + Math.PI / 2, a - Math.PI / 2);
+  ctx.arc(x1, y1, r, a - Math.PI / 2, a + Math.PI / 2);
+  ctx.closePath();
+}
+function taper(ctx, p0, p1, p2, p3, w0, w1 = 0, n = 18) {
+  const pts2 = [];
+  for (let i = 0; i <= n; i++) {
+    const t = i / n, u = 1 - t;
+    pts2.push([u * u * u * p0[0] + 3 * u * u * t * p1[0] + 3 * u * t * t * p2[0] + t * t * t * p3[0], u * u * u * p0[1] + 3 * u * u * t * p1[1] + 3 * u * t * t * p2[1] + t * t * t * p3[1]]);
+  }
+  const L = [], R = [];
+  pts2.forEach((p, i) => {
+    const a = pts2[Math.max(0, i - 1)], b = pts2[Math.min(n, i + 1)];
+    const dx = b[0] - a[0], dy = b[1] - a[1], d = Math.hypot(dx, dy) || 1;
+    const w = (w0 + (w1 - w0) * (i / n)) / 2;
+    L.push([p[0] - dy / d * w, p[1] + dx / d * w]);
+    R.push([p[0] + dy / d * w, p[1] - dx / d * w]);
+  });
+  poly(ctx, [...L, ...R.reverse()]);
+}
+function horn(ctx, k, kind, col = "#3a332c") {
+  const g = lin(ctx, 0, 0, k * 0.3, -k * 0.3, [[0, shade(col, -0.2)], [1, shade(col, 0.35)]]);
+  if (kind === "small") taper(ctx, [0, 0], [k * 0.02, -k * 0.05], [k * 0.05, -k * 0.09], [k * 0.07, -k * 0.13], k * 0.06);
+  else if (kind === "ram") taper(ctx, [0, 0], [k * 0.32, -k * 0.22], [k * 0.42, k * 0.08], [k * 0.22, k * 0.17], k * 0.1, k * 0.02);
+  else taper(ctx, [0, 0], [k * 0.06, -k * 0.2], [k * 0.26, -k * 0.26], [k * 0.33, -k * 0.08], k * 0.11);
+  fillStroke(ctx, g, "rgba(0,0,0,0.6)", OUT(k));
+  if (kind !== "small") {
+    ctx.strokeStyle = "rgba(0,0,0,0.25)";
+    ctx.lineWidth = Math.max(0.7, k * 6e-3);
+    for (let i = 1; i < 5; i++) {
+      const t = i / 5;
+      line2(ctx, k * 0.05 * t * 4, -k * 0.04 * i, k * 0.05 * t * 4 + k * 0.03, -k * 0.04 * i + k * 0.02);
+    }
+  }
+}
+function rgba(hex, a) {
+  const [r, g, b] = hexToRgb(hex);
+  return `rgba(${r | 0},${g | 0},${b | 0},${a})`;
+}
+function glow(ctx, x, y, r, hex, a = 0.6) {
+  const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+  g.addColorStop(0, rgba(hex, a));
+  g.addColorStop(1, rgba(hex, 0));
+  ctx.fillStyle = g;
+  circle2(ctx, x, y, r);
+  ctx.fill();
+}
+var METAL = "#a9afb8";
+var DARKMETAL = "#5d636c";
+var WOOD = "#6a4529";
+var OUT = (k) => Math.max(1, k * 0.012);
+function weaponTop(ctx, k, L, hands) {
+  const [lh, rh] = hands;
+  const w = L.weapon;
+  ctx.lineCap = "round";
+  const blade = (x0, y0, x1, y1, width, guard = true) => {
+    shadowOn2(ctx, k, 0.6);
+    capsule(ctx, x0, y0, x1, y1, width / 2);
+    fillStroke(ctx, lin(ctx, x0 - width, y0, x0 + width, y0, [[0, "#e8ecf2"], [0.5, METAL], [1, "#6d737c"]]), "rgba(0,0,0,0.6)", OUT(k));
+    shadowOff2(ctx);
+    if (guard) {
+      const a = Math.atan2(y1 - y0, x1 - x0) + Math.PI / 2;
+      ctx.strokeStyle = L.trim || "#c9a24a";
+      ctx.lineWidth = width * 0.9;
+      line2(ctx, x0 + Math.cos(a) * width * 1.6, y0 + Math.sin(a) * width * 1.6, x0 - Math.cos(a) * width * 1.6, y0 - Math.sin(a) * width * 1.6);
+    }
+  };
+  const haft = (x0, y0, x1, y1, width = k * 0.045) => {
+    shadowOn2(ctx, k, 0.5);
+    ctx.strokeStyle = WOOD;
+    ctx.lineWidth = width;
+    line2(ctx, x0, y0, x1, y1);
+    shadowOff2(ctx);
+    ctx.strokeStyle = "rgba(255,255,255,0.18)";
+    ctx.lineWidth = width * 0.3;
+    line2(ctx, x0 - width * 0.2, y0, x1 - width * 0.2, y1);
+  };
+  switch (w) {
+    case "sword":
+      blade(rh[0], rh[1], rh[0] + k * 0.12, rh[1] - k * 0.62, k * 0.07);
+      break;
+    case "dagger":
+      blade(rh[0], rh[1], rh[0] + k * 0.05, rh[1] - k * 0.3, k * 0.06);
+      break;
+    case "greatsword":
+      blade(0, (lh[1] + rh[1]) / 2 - k * 0.03, 0, -k * 0.98, k * 0.1);
+      break;
+    case "axe": {
+      const tx = rh[0] + k * 0.1, ty = rh[1] - k * 0.55;
+      haft(rh[0], rh[1] + k * 0.08, tx, ty);
+      shadowOn2(ctx, k, 0.6);
+      ctx.beginPath();
+      ctx.moveTo(tx, ty - k * 0.02);
+      ctx.quadraticCurveTo(tx + k * 0.24, ty - k * 0.12, tx + k * 0.2, ty + k * 0.12);
+      ctx.quadraticCurveTo(tx + k * 0.1, ty + k * 0.06, tx, ty + k * 0.08);
+      ctx.closePath();
+      fillStroke(ctx, lin(ctx, tx, ty, tx + k * 0.2, ty, [[0, "#8a9098"], [1, "#d8dce2"]]), "rgba(0,0,0,0.6)", OUT(k));
+      shadowOff2(ctx);
+      break;
+    }
+    case "spear": {
+      haft(rh[0], rh[1] + k * 0.45, rh[0], -k * 0.95);
+      shadowOn2(ctx, k, 0.5);
+      poly(ctx, [[rh[0], -k * 1.08], [rh[0] + k * 0.045, -k * 0.92], [rh[0], -k * 0.88], [rh[0] - k * 0.045, -k * 0.92]]);
+      fillStroke(ctx, METAL, "rgba(0,0,0,0.6)", OUT(k));
+      shadowOff2(ctx);
+      break;
+    }
+    case "mace": {
+      const tx = rh[0] + k * 0.06, ty = rh[1] - k * 0.42;
+      haft(rh[0], rh[1] + k * 0.05, tx, ty);
+      shadowOn2(ctx, k, 0.6);
+      circle2(ctx, tx, ty, k * 0.09);
+      fillStroke(ctx, lit2(ctx, tx, ty, k * 0.09, DARKMETAL, 0.5), "rgba(0,0,0,0.6)", OUT(k));
+      shadowOff2(ctx);
+      ctx.fillStyle = METAL;
+      for (let i = 0; i < 6; i++) {
+        const a = i / 6 * TAU;
+        circle2(ctx, tx + Math.cos(a) * k * 0.09, ty + Math.sin(a) * k * 0.09, k * 0.025);
+        ctx.fill();
+      }
+      break;
+    }
+    case "staff": {
+      const x = (lh[0] + rh[0]) / 2 + k * 0.04;
+      haft(x, k * 0.45, x, -k * 0.88, k * 0.05);
+      glow(ctx, x, -k * 0.92, k * 0.22, "#8fd0ff", 0.7);
+      circle2(ctx, x, -k * 0.92, k * 0.07);
+      fillStroke(ctx, lit2(ctx, x, -k * 0.92, k * 0.07, "#7fc8ff", 0.6), "rgba(0,0,0,0.4)", OUT(k));
+      break;
+    }
+    case "bow": {
+      const cx = lh[0], cy = lh[1];
+      ctx.strokeStyle = WOOD;
+      ctx.lineWidth = k * 0.045;
+      shadowOn2(ctx, k, 0.5);
+      ctx.beginPath();
+      ctx.moveTo(cx - k * 0.42, cy + k * 0.12);
+      ctx.quadraticCurveTo(cx, cy - k * 0.28, cx + k * 0.42, cy + k * 0.12);
+      ctx.stroke();
+      shadowOff2(ctx);
+      ctx.strokeStyle = "rgba(230,225,210,0.9)";
+      ctx.lineWidth = Math.max(1, k * 0.01);
+      line2(ctx, cx - k * 0.42, cy + k * 0.12, rh[0], rh[1]);
+      line2(ctx, rh[0], rh[1], cx + k * 0.42, cy + k * 0.12);
+      ctx.strokeStyle = "#8a6a4a";
+      ctx.lineWidth = k * 0.018;
+      line2(ctx, rh[0], rh[1], cx, cy - k * 0.3);
+      ctx.fillStyle = METAL;
+      poly(ctx, [[cx, cy - k * 0.38], [cx + k * 0.03, cy - k * 0.3], [cx - k * 0.03, cy - k * 0.3]]);
+      ctx.fill();
+      break;
+    }
+    case "crossbow": {
+      const x = (lh[0] + rh[0]) / 2, y = Math.min(lh[1], rh[1]);
+      shadowOn2(ctx, k, 0.5);
+      rr2(ctx, x - k * 0.035, y - k * 0.5, k * 0.07, k * 0.62, k * 0.02);
+      fillStroke(ctx, WOOD, "rgba(0,0,0,0.6)", OUT(k));
+      ctx.strokeStyle = DARKMETAL;
+      ctx.lineWidth = k * 0.04;
+      ctx.beginPath();
+      ctx.moveTo(x - k * 0.3, y - k * 0.36);
+      ctx.quadraticCurveTo(x, y - k * 0.52, x + k * 0.3, y - k * 0.36);
+      ctx.stroke();
+      shadowOff2(ctx);
+      break;
+    }
+  }
+}
+function offhandTop(ctx, k, L, hand) {
+  const [x, y] = hand;
+  switch (L.offhand) {
+    case "shield": {
+      const r = k * 0.3, cx = x - k * 0.05, cy = y + k * 0.05;
+      shadowOn2(ctx, k, 0.8);
+      circle2(ctx, cx, cy, r);
+      fillStroke(ctx, lit2(ctx, cx, cy, r, L.outfit || "#7a2a2a", 0.25), "rgba(0,0,0,0.6)", OUT(k) * 1.5);
+      shadowOff2(ctx);
+      ctx.strokeStyle = L.trim || METAL;
+      ctx.lineWidth = k * 0.04;
+      circle2(ctx, cx, cy, r * 0.9);
+      ctx.stroke();
+      circle2(ctx, cx, cy, r * 0.25);
+      fillStroke(ctx, lit2(ctx, cx, cy, r * 0.25, METAL, 0.5), "rgba(0,0,0,0.5)", OUT(k));
+      break;
+    }
+    case "torch": {
+      ctx.strokeStyle = WOOD;
+      ctx.lineWidth = k * 0.05;
+      ctx.lineCap = "round";
+      line2(ctx, x, y + k * 0.05, x - k * 0.05, y - k * 0.3);
+      glow(ctx, x - k * 0.06, y - k * 0.36, k * 0.3, "#ffb347", 0.7);
+      for (let i = 0; i < 5; i++) {
+        circle2(ctx, x - k * 0.06 + Math.cos(i * 1.3) * k * 0.03, y - k * 0.36 + Math.sin(i * 1.3) * k * 0.03, k * (0.07 - i * 8e-3));
+        ctx.fillStyle = ["#ff6a10", "#ff9a30", "#ffc050", "#ffe08a", "#fff6d0"][i];
+        ctx.fill();
+      }
+      break;
+    }
+    case "book": {
+      shadowOn2(ctx, k, 0.6);
+      rr2(ctx, x - k * 0.12, y - k * 0.2, k * 0.24, k * 0.18, k * 0.02);
+      fillStroke(ctx, "#5a2a1a", "rgba(0,0,0,0.6)", OUT(k));
+      shadowOff2(ctx);
+      ctx.fillStyle = "#e8e0c8";
+      ctx.fillRect(x - k * 0.1, y - k * 0.18, k * 0.2, k * 0.14);
+      ctx.strokeStyle = "#5a2a1a";
+      ctx.lineWidth = OUT(k);
+      line2(ctx, x, y - k * 0.18, x, y - k * 0.04);
+      break;
+    }
+    case "dagger": {
+      ctx.lineCap = "round";
+      capsule(ctx, x, y, x - k * 0.06, y - k * 0.28, k * 0.03);
+      fillStroke(ctx, METAL, "rgba(0,0,0,0.6)", OUT(k));
+      break;
+    }
+    case "orb": {
+      glow(ctx, x, y - k * 0.08, k * 0.25, "#c070ff", 0.7);
+      circle2(ctx, x, y - k * 0.08, k * 0.08);
+      fillStroke(ctx, lit2(ctx, x, y - k * 0.08, k * 0.08, "#b070ff", 0.6), "rgba(0,0,0,0.4)", OUT(k));
+      break;
+    }
+  }
+}
+function headTop(ctx, k, L, skin, skeleton) {
+  const hx = 0, hy = -k * 0.06, hr = k * 0.2;
+  if (!skeleton && L.headgear !== "helmet" && L.headgear !== "hood") {
+    if (L.ears === "pointed" || L.ears === "long") {
+      const len = L.ears === "long" ? 0.2 : 0.12;
+      for (const s of [-1, 1]) {
+        poly(ctx, [[s * hr * 0.85, hy - k * 0.02], [s * (hr + k * len), hy + k * 0.02], [s * hr * 0.85, hy + k * 0.07]]);
+        fillStroke(ctx, skin, "rgba(0,0,0,0.5)", OUT(k));
+      }
+    }
+  }
+  shadowOn2(ctx, k, 0.8);
+  circle2(ctx, hx, hy, hr);
+  ctx.fillStyle = skin;
+  ctx.fill();
+  shadowOff2(ctx);
+  circle2(ctx, hx, hy, hr);
+  fillStroke(ctx, lit2(ctx, hx, hy, hr, skin, 0.25), "rgba(0,0,0,0.55)", OUT(k));
+  if (skeleton) {
+    ctx.strokeStyle = "rgba(60,50,40,0.6)";
+    ctx.lineWidth = OUT(k);
+    line2(ctx, hx, hy - hr * 0.9, hx, hy + hr * 0.9);
+    ctx.fillStyle = "rgba(30,25,20,0.8)";
+    for (const s of [-1, 1]) {
+      ell(ctx, hx + s * hr * 0.4, hy - hr * 0.75, hr * 0.18, hr * 0.12);
+      ctx.fill();
+    }
+  }
+  const hairCol = L.hair;
+  const covers = ["hood", "helmet", "hat"].includes(L.headgear);
+  if (!skeleton && !covers && L.hairStyle !== "none") {
+    ctx.save();
+    circle2(ctx, hx, hy, hr * 1.02);
+    ctx.clip();
+    const front = L.hairStyle === "mohawk" ? null : hy - hr * 0.45;
+    if (L.hairStyle === "mohawk") {
+      rr2(ctx, hx - hr * 0.22, hy - hr * 1.1, hr * 0.44, hr * 2.2, hr * 0.2);
+      fillStroke(ctx, lit2(ctx, hx, hy, hr, hairCol, 0.2), "rgba(0,0,0,0.4)", OUT(k));
+    } else {
+      ctx.beginPath();
+      ctx.moveTo(hx - hr * 1.1, front + hr * 0.15);
+      ctx.quadraticCurveTo(hx, front - hr * 0.25, hx + hr * 1.1, front + hr * 0.15);
+      ctx.lineTo(hx + hr * 1.1, hy + hr * 1.2);
+      ctx.lineTo(hx - hr * 1.1, hy + hr * 1.2);
+      ctx.closePath();
+      fillStroke(ctx, lit2(ctx, hx, hy, hr, hairCol, 0.2), null);
+      ctx.strokeStyle = rgba(shade(hairCol, -0.4).startsWith("rgb") ? "#000000" : hairCol, 0.25);
+      ctx.lineWidth = OUT(k);
+      for (let i = -3; i <= 3; i++) {
+        ctx.beginPath();
+        ctx.moveTo(hx + i * hr * 0.22, front + hr * 0.1);
+        ctx.quadraticCurveTo(hx + i * hr * 0.3, hy, hx + i * hr * 0.2, hy + hr);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+    if (L.hairStyle === "long" || L.hairStyle === "braids") {
+      const n = L.hairStyle === "braids" ? 2 : 1;
+      for (let i = 0; i < n; i++) {
+        const ox = n === 2 ? (i ? 1 : -1) * hr * 0.5 : 0;
+        poly(ctx, [[hx + ox - hr * 0.45, hy + hr * 0.6], [hx + ox + hr * 0.45, hy + hr * 0.6], [hx + ox + hr * 0.3, hy + hr * 2.2], [hx + ox - hr * 0.3, hy + hr * 2.2]]);
+        fillStroke(ctx, lit2(ctx, hx + ox, hy + hr * 1.4, hr, hairCol, 0.15), "rgba(0,0,0,0.4)", OUT(k));
+      }
+    }
+    if (L.hairStyle === "ponytail") {
+      capsule(ctx, hx, hy + hr * 0.8, hx, hy + hr * 1.8, hr * 0.22);
+      fillStroke(ctx, hairCol, "rgba(0,0,0,0.4)", OUT(k));
+    }
+    if (L.hairStyle === "topknot") {
+      circle2(ctx, hx, hy + hr * 0.1, hr * 0.38);
+      fillStroke(ctx, lit2(ctx, hx, hy, hr * 0.38, hairCol, 0.3), "rgba(0,0,0,0.5)", OUT(k));
+    }
+  }
+  if (!skeleton && !covers && ["long", "braided"].includes(L.beard)) {
+    ell(ctx, hx, hy - hr * 1, hr * 0.42, hr * 0.22);
+    fillStroke(ctx, L.hair, "rgba(0,0,0,0.4)", OUT(k));
+  }
+  switch (L.headgear) {
+    case "hood": {
+      const c = L.cloak || L.outfit;
+      shadowOn2(ctx, k, 0.6);
+      ctx.beginPath();
+      ctx.moveTo(hx - hr * 1.15, hy - hr * 0.2);
+      ctx.quadraticCurveTo(hx - hr * 1.2, hy - hr * 1.25, hx, hy - hr * 1.2);
+      ctx.quadraticCurveTo(hx + hr * 1.2, hy - hr * 1.25, hx + hr * 1.15, hy - hr * 0.2);
+      ctx.quadraticCurveTo(hx + hr * 0.9, hy + hr * 1.6, hx, hy + hr * 2);
+      ctx.quadraticCurveTo(hx - hr * 0.9, hy + hr * 1.6, hx - hr * 1.15, hy - hr * 0.2);
+      ctx.closePath();
+      fillStroke(ctx, lit2(ctx, hx, hy, hr * 1.3, c, 0.2), "rgba(0,0,0,0.55)", OUT(k));
+      shadowOff2(ctx);
+      ctx.strokeStyle = "rgba(0,0,0,0.25)";
+      ctx.lineWidth = OUT(k);
+      line2(ctx, hx, hy - hr * 0.6, hx, hy + hr * 1.8);
+      ell(ctx, hx, hy - hr * 1, hr * 0.55, hr * 0.18);
+      ctx.fillStyle = "rgba(10,8,6,0.85)";
+      ctx.fill();
+      break;
+    }
+    case "helmet": {
+      shadowOn2(ctx, k, 0.6);
+      circle2(ctx, hx, hy, hr * 1.1);
+      fillStroke(ctx, lit2(ctx, hx, hy, hr * 1.1, METAL, 0.45), "rgba(0,0,0,0.6)", OUT(k));
+      shadowOff2(ctx);
+      ctx.strokeStyle = DARKMETAL;
+      ctx.lineWidth = k * 0.025;
+      line2(ctx, hx, hy - hr * 1.05, hx, hy + hr * 1.05);
+      ctx.fillStyle = DARKMETAL;
+      poly(ctx, [[hx - hr * 0.1, hy - hr * 1.05], [hx + hr * 0.1, hy - hr * 1.05], [hx, hy - hr * 1.3]]);
+      ctx.fill();
+      break;
+    }
+    case "hat": {
+      const robe = L.armor === "robe";
+      shadowOn2(ctx, k, 0.8);
+      circle2(ctx, hx, hy, hr * (robe ? 1.55 : 1.45));
+      fillStroke(ctx, lit2(ctx, hx, hy, hr * 1.5, L.outfit, 0.2), "rgba(0,0,0,0.6)", OUT(k));
+      shadowOff2(ctx);
+      if (robe) {
+        ctx.strokeStyle = "rgba(0,0,0,0.3)";
+        ctx.lineWidth = OUT(k);
+        for (let r = hr * 1.2; r > hr * 0.1; r -= hr * 0.25) {
+          circle2(ctx, hx + (hr * 1.2 - r) * 0.2, hy + (hr * 1.2 - r) * 0.3, r);
+          ctx.stroke();
+        }
+        circle2(ctx, hx + hr * 0.24, hy + hr * 0.36, hr * 0.12);
+        ctx.fillStyle = L.trim;
+        ctx.fill();
+      } else {
+        circle2(ctx, hx, hy, hr * 0.85);
+        fillStroke(ctx, lit2(ctx, hx, hy, hr * 0.85, shade(L.outfit, -0.1), 0.3), "rgba(0,0,0,0.5)", OUT(k));
+        ctx.strokeStyle = L.trim;
+        ctx.lineWidth = k * 0.025;
+        circle2(ctx, hx, hy, hr * 0.88);
+        ctx.stroke();
+      }
+      break;
+    }
+    case "crown":
+    case "circlet": {
+      ctx.strokeStyle = "#d9b44a";
+      ctx.lineWidth = k * (L.headgear === "crown" ? 0.05 : 0.025);
+      circle2(ctx, hx, hy, hr * 0.8);
+      ctx.stroke();
+      if (L.headgear === "crown") {
+        ctx.fillStyle = "#d9b44a";
+        for (let i = 0; i < 6; i++) {
+          const a = i / 6 * TAU;
+          circle2(ctx, hx + Math.cos(a) * hr * 0.8, hy + Math.sin(a) * hr * 0.8, k * 0.03);
+          ctx.fill();
+        }
+      }
+      circle2(ctx, hx, hy - hr * 0.8, k * 0.025);
+      ctx.fillStyle = "#c0303a";
+      ctx.fill();
+      break;
+    }
+    case "bandana": {
+      ctx.save();
+      circle2(ctx, hx, hy, hr * 1.02);
+      ctx.clip();
+      ctx.fillStyle = L.trim === "#c9a24a" ? "#a1302a" : L.trim;
+      ctx.fillRect(hx - hr, hy - hr * 0.55, hr * 2, hr * 1.6);
+      ctx.restore();
+      ctx.fillStyle = L.trim === "#c9a24a" ? "#a1302a" : L.trim;
+      poly(ctx, [[hx, hy + hr * 0.9], [hx - hr * 0.3, hy + hr * 1.6], [hx + hr * 0.05, hy + hr * 1.2], [hx + hr * 0.35, hy + hr * 1.6]]);
+      ctx.fill();
+      break;
+    }
+  }
+  if (!skeleton && L.horns !== "none" && L.headgear !== "hood") {
+    ctx.strokeStyle = "#2a2622";
+    ctx.fillStyle = L.horns === "antlers" ? "#8a6a4a" : "#3a332c";
+    for (const s of [-1, 1]) {
+      ctx.save();
+      ctx.translate(hx + s * hr * 0.55, hy - hr * 0.55);
+      ctx.scale(s, 1);
+      if (L.horns === "small") {
+        poly(ctx, [[-hr * 0.12, 0], [hr * 0.12, 0], [hr * 0.15, -hr * 0.4]]);
+        fillStroke(ctx, "#3a332c", "rgba(0,0,0,0.5)", OUT(k));
+      } else if (L.horns === "antlers") {
+        ctx.lineWidth = k * 0.03;
+        ctx.lineCap = "round";
+        ctx.strokeStyle = "#8a6a4a";
+        line2(ctx, 0, 0, hr * 0.9, -hr * 0.4);
+        line2(ctx, hr * 0.45, -hr * 0.2, hr * 0.6, -hr * 0.65);
+        line2(ctx, hr * 0.75, -hr * 0.33, hr * 1.15, -hr * 0.2);
+      } else {
+        ctx.scale(1, -1);
+        horn(ctx, k * 0.75, L.horns);
+      }
+      ctx.restore();
+    }
+  }
+}
+function topHumanoid(ctx, k, L, rng, skeleton = false) {
+  const skin = skeleton ? L.bone : L.skin;
+  const twoHanded = ["greatsword", "staff", "crossbow"].includes(L.weapon);
+  const bow = L.weapon === "bow";
+  const lh = bow ? [-k * 0.12, -k * 0.55] : twoHanded ? [-k * 0.1, -k * 0.34] : [-k * 0.42, -k * 0.28];
+  const rh = bow ? [k * 0.12, -k * 0.18] : twoHanded ? [k * 0.1, -k * 0.4] : [k * 0.42, -k * 0.3];
+  if (L.cloak) {
+    shadowOn2(ctx, k, 1);
+    ctx.beginPath();
+    ctx.moveTo(-k * 0.48, -k * 0.02);
+    ctx.quadraticCurveTo(-k * 0.66, k * 0.4, -k * 0.55, k * 0.74);
+    for (let i = 0; i <= 6; i++) {
+      const x = -k * 0.55 + i / 6 * k * 1.1;
+      ctx.lineTo(x, k * (0.74 + i % 2 * 0.05));
+    }
+    ctx.quadraticCurveTo(k * 0.66, k * 0.4, k * 0.48, -k * 0.02);
+    ctx.closePath();
+    fillStroke(ctx, lin(ctx, 0, 0, 0, k * 0.78, [[0, shade(L.cloak, 0.1)], [1, shade(L.cloak, -0.35)]]), "rgba(0,0,0,0.55)", OUT(k));
+    shadowOff2(ctx);
+    ctx.strokeStyle = "rgba(0,0,0,0.22)";
+    ctx.lineWidth = OUT(k) * 1.5;
+    for (const x of [-0.28, 0, 0.28]) line2(ctx, k * x, k * 0.18, k * x * 1.25, k * 0.72);
+  }
+  const armCol = L.armor === "plate" ? METAL : L.armor === "chain" ? "#8d939b" : skeleton ? skin : L.outfit;
+  for (const [hand, side] of [[lh, -1], [rh, 1]]) {
+    capsule(ctx, side * k * 0.36, k * 0.02, hand[0], hand[1], k * (skeleton ? 0.045 : 0.075));
+    fillStroke(ctx, lit2(ctx, hand[0], hand[1], k * 0.3, armCol, 0.2), "rgba(0,0,0,0.55)", OUT(k));
+  }
+  const rx = L.armor === "robe" ? k * 0.5 : k * 0.44, ry = k * 0.24;
+  shadowOn2(ctx, k, 1);
+  ell(ctx, 0, k * 0.08, rx, ry);
+  ctx.fillStyle = L.outfit;
+  ctx.fill();
+  shadowOff2(ctx);
+  ell(ctx, 0, k * 0.08, rx, ry);
+  fillStroke(ctx, lit2(ctx, 0, k * 0.08, rx, skeleton && L.armor === "cloth" ? skin : L.outfit, 0.25), "rgba(0,0,0,0.55)", OUT(k));
+  ctx.save();
+  ell(ctx, 0, k * 0.08, rx, ry);
+  ctx.clip();
+  if (L.armor === "chain") {
+    ctx.strokeStyle = "rgba(200,205,212,0.45)";
+    ctx.lineWidth = Math.max(0.7, k * 6e-3);
+    for (let y = -k * 0.2; y < k * 0.35; y += k * 0.035) for (let x = -k * 0.5 + y / (k * 0.035) % 2 * k * 0.02; x < k * 0.5; x += k * 0.04) {
+      ctx.beginPath();
+      ctx.arc(x, y, k * 0.018, 0, Math.PI);
+      ctx.stroke();
+    }
+  }
+  if (L.armor === "leather") {
+    ctx.strokeStyle = "#3a2616";
+    ctx.lineWidth = k * 0.035;
+    line2(ctx, -k * 0.35, -k * 0.1, k * 0.35, k * 0.3);
+  }
+  if (L.armor === "robe" || L.armor === "cloth") {
+    ctx.strokeStyle = L.trim;
+    ctx.lineWidth = k * 0.03;
+    line2(ctx, 0, -k * 0.2, 0, k * 0.35);
+  }
+  ctx.restore();
+  if (L.armor === "plate") {
+    for (const s of [-1, 1]) {
+      circle2(ctx, s * k * 0.34, k * 0.04, k * 0.15);
+      fillStroke(ctx, lit2(ctx, s * k * 0.34, k * 0.04, k * 0.15, METAL, 0.5), "rgba(0,0,0,0.6)", OUT(k));
+      ctx.fillStyle = DARKMETAL;
+      circle2(ctx, s * k * 0.34, k * 0.04, k * 0.02);
+      ctx.fill();
+    }
+  }
+  if (skeleton) {
+    ctx.strokeStyle = rgba(L.bone, 0.8);
+    ctx.lineWidth = k * 0.018;
+    for (let i = 0; i < 3; i++) {
+      ctx.beginPath();
+      ctx.arc(0, k * 0.1, k * (0.12 + i * 0.07), Math.PI * 1.15, Math.PI * 1.85);
+      ctx.stroke();
+    }
+  }
+  offhandTop(ctx, k, L, lh);
+  for (const hand of [lh, rh]) {
+    circle2(ctx, hand[0], hand[1], k * (skeleton ? 0.045 : 0.06));
+    fillStroke(ctx, lit2(ctx, hand[0], hand[1], k * 0.06, skin, 0.3), "rgba(0,0,0,0.55)", OUT(k));
+  }
+  weaponTop(ctx, k, L, [lh, rh]);
+  headTop(ctx, k, L, skin, skeleton);
+}
+function furStrokes(ctx, rng, cx, cy, rx, ry, col, n, k) {
+  ctx.lineWidth = Math.max(0.7, k * 8e-3);
+  ctx.lineCap = "round";
+  for (let i = 0; i < n; i++) {
+    const a = rng() * TAU, d = Math.sqrt(rng());
+    const x = cx + Math.cos(a) * rx * d, y = cy + Math.sin(a) * ry * d;
+    ctx.strokeStyle = rng() < 0.5 ? rgba(shade(col, 0.25).startsWith("rgb") ? "#ffffff" : "#ffffff", 0.12) : "rgba(0,0,0,0.18)";
+    line2(ctx, x, y, x + rand(rng, -0.01, 0.01) * k, y + k * 0.045);
+  }
+}
+function topBeast(ctx, k, L, rng) {
+  const t = L.beastType;
+  const dims = { wolf: [0.25, 0.55, 0.18], bear: [0.36, 0.56, 0.23], cat: [0.26, 0.58, 0.18], boar: [0.32, 0.5, 0.21], rat: [0.2, 0.46, 0.14] }[t] || [0.25, 0.55, 0.18];
+  const [brx, bry, hr] = dims.map((v) => v * k);
+  const fur = L.fur;
+  const by = k * 0.15;
+  ctx.lineCap = "round";
+  if (t === "wolf") {
+    capsule(ctx, 0, by + bry * 0.8, k * 0.18, by + bry * 1.45, k * 0.09);
+    fillStroke(ctx, lit2(ctx, k * 0.1, by + bry * 1.2, k * 0.2, fur, 0.2), "rgba(0,0,0,0.5)", OUT(k));
+  } else if (t === "cat" || t === "rat") {
+    ctx.strokeStyle = t === "rat" ? "#d8a0a0" : fur;
+    ctx.lineWidth = k * (t === "rat" ? 0.03 : 0.05);
+    ctx.beginPath();
+    ctx.moveTo(0, by + bry * 0.8);
+    ctx.bezierCurveTo(k * 0.3, by + bry * 1.1, -k * 0.2, by + bry * 1.4, k * 0.12, by + bry * 1.7);
+    ctx.stroke();
+  }
+  for (const [sx, sy] of [[-1, -0.55], [1, -0.55], [-1, 0.55], [1, 0.55]]) {
+    ell(ctx, sx * brx * 0.95, by + sy * bry * 0.7, brx * 0.3, bry * 0.2);
+    fillStroke(ctx, shade(fur, -0.25), "rgba(0,0,0,0.55)", OUT(k));
+  }
+  shadowOn2(ctx, k, 1);
+  ell(ctx, 0, by, brx, bry);
+  ctx.fillStyle = fur;
+  ctx.fill();
+  shadowOff2(ctx);
+  ell(ctx, 0, by, brx, bry);
+  fillStroke(ctx, lit2(ctx, 0, by, Math.max(brx, bry), fur, 0.25), "rgba(0,0,0,0.55)", OUT(k));
+  ctx.save();
+  ell(ctx, 0, by, brx, bry);
+  ctx.clip();
+  if (L.pattern === "stripes") {
+    ctx.strokeStyle = "rgba(20,15,10,0.6)";
+    ctx.lineWidth = k * 0.03;
+    for (let y = by - bry; y < by + bry; y += k * 0.1) {
+      ctx.beginPath();
+      ctx.moveTo(-brx, y + k * 0.03);
+      ctx.quadraticCurveTo(0, y - k * 0.03, brx, y + k * 0.03);
+      ctx.stroke();
+    }
+  }
+  if (L.pattern === "spots") {
+    ctx.fillStyle = "rgba(20,15,10,0.45)";
+    for (let i = 0; i < 14; i++) {
+      circle2(ctx, rand(rng, -brx, brx), by + rand(rng, -bry, bry), k * rand(rng, 0.025, 0.05));
+      ctx.fill();
+    }
+  }
+  furStrokes(ctx, rng, 0, by, brx, bry, fur, 120, k);
+  ctx.strokeStyle = "rgba(0,0,0,0.2)";
+  ctx.lineWidth = k * 0.02;
+  line2(ctx, 0, by - bry * 0.8, 0, by + bry * 0.8);
+  ctx.restore();
+  const hy = by - bry - hr * 0.35;
+  const ear = (sx) => {
+    ctx.save();
+    ctx.translate(sx * hr * 0.6, hy - hr * 0.35);
+    if (t === "bear" || t === "rat") {
+      circle2(ctx, 0, 0, hr * (t === "rat" ? 0.45 : 0.3));
+      fillStroke(ctx, t === "rat" ? "#d8a0a0" : shade(fur, -0.15), "rgba(0,0,0,0.5)", OUT(k));
+    } else if (t === "boar") {
+      ell(ctx, sx * hr * 0.2, 0, hr * 0.25, hr * 0.15, sx * 0.6);
+      fillStroke(ctx, shade(fur, -0.2), "rgba(0,0,0,0.5)", OUT(k));
+    } else {
+      poly(ctx, [[-hr * 0.25, hr * 0.2], [hr * 0.25, hr * 0.2], [sx * hr * 0.15, -hr * 0.45]]);
+      fillStroke(ctx, shade(fur, -0.15), "rgba(0,0,0,0.5)", OUT(k));
+    }
+    ctx.restore();
+  };
+  ear(-1);
+  ear(1);
+  const snoutLen = { wolf: 0.85, bear: 0.6, cat: 0.35, boar: 0.6, rat: 0.8 }[t] ?? 0.6;
+  shadowOn2(ctx, k, 0.8);
+  circle2(ctx, 0, hy, hr);
+  ctx.fillStyle = fur;
+  ctx.fill();
+  shadowOff2(ctx);
+  circle2(ctx, 0, hy, hr);
+  fillStroke(ctx, lit2(ctx, 0, hy, hr, fur, 0.3), "rgba(0,0,0,0.55)", OUT(k));
+  ell(ctx, 0, hy - hr * (0.55 + snoutLen * 0.35), hr * 0.42, hr * snoutLen * 0.6);
+  fillStroke(ctx, lit2(ctx, 0, hy - hr, hr * 0.5, shade(fur, 0.12), 0.2), "rgba(0,0,0,0.5)", OUT(k));
+  const noseY = hy - hr * (0.55 + snoutLen * 0.95);
+  if (t === "boar") {
+    ell(ctx, 0, noseY + hr * 0.1, hr * 0.28, hr * 0.16);
+    fillStroke(ctx, "#c88a8a", "rgba(0,0,0,0.5)", OUT(k));
+    ctx.strokeStyle = "#f0e8d8";
+    ctx.lineWidth = k * 0.025;
+    for (const s of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(s * hr * 0.25, noseY + hr * 0.25);
+      ctx.quadraticCurveTo(s * hr * 0.55, noseY + hr * 0.1, s * hr * 0.45, noseY - hr * 0.15);
+      ctx.stroke();
+    }
+  } else {
+    circle2(ctx, 0, noseY + hr * 0.08, hr * 0.13);
+    ctx.fillStyle = t === "rat" ? "#d8a0a0" : "#1a1614";
+    ctx.fill();
+  }
+  for (const s of [-1, 1]) {
+    circle2(ctx, s * hr * 0.42, hy - hr * 0.45, hr * 0.12);
+    ctx.fillStyle = L.eyes || "#c79a2a";
+    ctx.fill();
+    circle2(ctx, s * hr * 0.42, hy - hr * 0.45, hr * 0.05);
+    ctx.fillStyle = "#111";
+    ctx.fill();
+  }
+  if (t === "cat" || t === "rat") {
+    ctx.strokeStyle = "rgba(240,235,225,0.7)";
+    ctx.lineWidth = Math.max(0.6, k * 6e-3);
+    for (const s of [-1, 1]) for (let i = -1; i <= 1; i++) line2(ctx, s * hr * 0.2, noseY + hr * 0.2, s * hr * 1, noseY + hr * (0.1 + i * 0.15));
+  }
+}
+function topDragon(ctx, k, L, rng) {
+  const S = L.scales, W = L.wings;
+  for (const s of [-1, 1]) {
+    ctx.save();
+    ctx.scale(s, 1);
+    const sh = [k * 0.12, -k * 0.12], wr = [k * 0.48, -k * 0.42];
+    const tips = [[k * 0.98, -k * 0.5], [k * 0.98, -k * 0.05], [k * 0.86, k * 0.32], [k * 0.58, k * 0.5]];
+    shadowOn2(ctx, k, 1.3);
+    ctx.beginPath();
+    ctx.moveTo(sh[0], sh[1]);
+    ctx.lineTo(wr[0], wr[1]);
+    ctx.lineTo(tips[0][0], tips[0][1]);
+    for (let i = 1; i < tips.length; i++) {
+      const p = tips[i - 1], q = tips[i];
+      ctx.quadraticCurveTo((p[0] + q[0]) / 2 - k * 0.12, (p[1] + q[1]) / 2, q[0], q[1]);
+    }
+    ctx.quadraticCurveTo(k * 0.35, k * 0.38, sh[0], k * 0.2);
+    ctx.closePath();
+    ctx.fillStyle = W;
+    ctx.fill();
+    shadowOff2(ctx);
+    ctx.fillStyle = lin(ctx, sh[0], 0, k, 0, [[0, shade(W, -0.2)], [1, shade(W, 0.15)]]);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(0,0,0,0.55)";
+    ctx.lineWidth = OUT(k);
+    ctx.stroke();
+    ctx.strokeStyle = shade(S, -0.2);
+    ctx.lineWidth = k * 0.035;
+    ctx.lineCap = "round";
+    line2(ctx, sh[0], sh[1], wr[0], wr[1]);
+    ctx.lineWidth = k * 0.018;
+    for (const tp of tips) line2(ctx, wr[0], wr[1], tp[0], tp[1]);
+    circle2(ctx, wr[0], wr[1], k * 0.03);
+    ctx.fillStyle = L.hornColor;
+    ctx.fill();
+    ctx.restore();
+  }
+  ctx.strokeStyle = S;
+  ctx.lineCap = "round";
+  const tail = [[0, k * 0.3], [k * 0.12, k * 0.6], [-k * 0.05, k * 0.82], [k * 0.2, k * 0.95]];
+  for (let i = 0; i < 3; i++) {
+    ctx.lineWidth = k * (0.13 - i * 0.04);
+    line2(ctx, tail[i][0], tail[i][1], tail[i + 1][0], tail[i + 1][1]);
+  }
+  poly(ctx, [[k * 0.2, k * 0.9], [k * 0.3, k * 0.98], [k * 0.16, k * 1.02]]);
+  ctx.fillStyle = shade(S, -0.2);
+  ctx.fill();
+  for (const [sx, sy] of [[-1, -0.05], [1, -0.05], [-1, 0.28], [1, 0.28]]) {
+    ell(ctx, sx * k * 0.2, sy * k, k * 0.08, k * 0.06, sx * 0.4);
+    fillStroke(ctx, shade(S, -0.25), "rgba(0,0,0,0.5)", OUT(k));
+  }
+  shadowOn2(ctx, k, 1);
+  ell(ctx, 0, k * 0.1, k * 0.19, k * 0.32);
+  ctx.fillStyle = S;
+  ctx.fill();
+  shadowOff2(ctx);
+  ell(ctx, 0, k * 0.1, k * 0.19, k * 0.32);
+  fillStroke(ctx, lit2(ctx, 0, k * 0.1, k * 0.3, S, 0.3), "rgba(0,0,0,0.55)", OUT(k));
+  ctx.save();
+  ell(ctx, 0, k * 0.1, k * 0.19, k * 0.32);
+  ctx.clip();
+  ctx.strokeStyle = "rgba(0,0,0,0.22)";
+  ctx.lineWidth = Math.max(0.6, k * 6e-3);
+  for (let y = -k * 0.25; y < k * 0.45; y += k * 0.045) for (let x = -k * 0.2; x < k * 0.2; x += k * 0.05) {
+    ctx.beginPath();
+    ctx.arc(x + y / (k * 0.045) % 2 * k * 0.025, y, k * 0.025, 0, Math.PI);
+    ctx.stroke();
+  }
+  ctx.restore();
+  ctx.fillStyle = L.hornColor;
+  for (let y = -k * 0.15; y < k * 0.4; y += k * 0.08) {
+    poly(ctx, [[-k * 0.025, y + k * 0.03], [k * 0.025, y + k * 0.03], [0, y - k * 0.03]]);
+    ctx.fill();
+  }
+  ctx.strokeStyle = S;
+  ctx.lineWidth = k * 0.12;
+  line2(ctx, 0, -k * 0.15, 0, -k * 0.5);
+  shadowOn2(ctx, k, 0.8);
+  poly(ctx, [[0, -k * 0.9], [k * 0.08, -k * 0.74], [k * 0.13, -k * 0.56], [k * 0.07, -k * 0.46], [-k * 0.07, -k * 0.46], [-k * 0.13, -k * 0.56], [-k * 0.08, -k * 0.74]]);
+  ctx.fillStyle = S;
+  ctx.fill();
+  shadowOff2(ctx);
+  fillStroke(ctx, lit2(ctx, 0, -k * 0.62, k * 0.2, S, 0.3), "rgba(0,0,0,0.6)", OUT(k));
+  ctx.fillStyle = L.hornColor;
+  ctx.strokeStyle = "rgba(0,0,0,0.5)";
+  ctx.lineWidth = OUT(k);
+  for (const s of [-1, 1]) {
+    poly(ctx, [[s * k * 0.07, -k * 0.55], [s * k * 0.11, -k * 0.5], [s * k * 0.2, -k * 0.3]]);
+    ctx.fill();
+    ctx.stroke();
+  }
+  for (const s of [-1, 1]) {
+    glow(ctx, s * k * 0.065, -k * 0.64, k * 0.05, L.eyes, 0.8);
+    circle2(ctx, s * k * 0.065, -k * 0.64, k * 0.018);
+    ctx.fillStyle = L.eyes;
+    ctx.fill();
+  }
+  ctx.fillStyle = "#111";
+  for (const s of [-1, 1]) {
+    circle2(ctx, s * k * 0.02, -k * 0.86, k * 0.01);
+    ctx.fill();
+  }
+}
+function topSpider(ctx, k, L, rng) {
+  const col = L.body;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  for (const s of [-1, 1]) for (let i = 0; i < 4; i++) {
+    const a = -0.9 + i * 0.55;
+    const x0 = s * k * 0.12, y0 = -k * 0.2 + i * k * 0.05;
+    const kx = s * k * (0.45 + 0.05 * Math.cos(a)), ky = y0 + Math.sin(a) * k * 0.45 - k * 0.15;
+    const ex = s * k * (0.85 - Math.abs(i - 1.5) * 0.08), ey = y0 + Math.sin(a) * k * 0.75;
+    ctx.strokeStyle = shade(col, -0.2);
+    ctx.lineWidth = k * 0.04;
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.lineTo(kx, ky);
+    ctx.lineTo(ex, ey);
+    ctx.stroke();
+    ctx.strokeStyle = "rgba(255,255,255,0.12)";
+    ctx.lineWidth = k * 0.012;
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.lineTo(kx, ky);
+    ctx.stroke();
+  }
+  shadowOn2(ctx, k, 1);
+  ell(ctx, 0, k * 0.28, k * 0.3, k * 0.38);
+  ctx.fillStyle = col;
+  ctx.fill();
+  shadowOff2(ctx);
+  ell(ctx, 0, k * 0.28, k * 0.3, k * 0.38);
+  fillStroke(ctx, lit2(ctx, 0, k * 0.28, k * 0.38, col, 0.35), "rgba(0,0,0,0.6)", OUT(k));
+  if (L.pattern === "spots" || L.pattern === "stripes") {
+    ctx.fillStyle = "#b02020";
+    poly(ctx, [[0, k * 0.1], [k * 0.07, k * 0.22], [0, k * 0.3], [k * 0.07, k * 0.42], [0, k * 0.52], [-k * 0.07, k * 0.42], [0, k * 0.3], [-k * 0.07, k * 0.22]]);
+    ctx.fill();
+  }
+  ell(ctx, 0, -k * 0.2, k * 0.17, k * 0.17);
+  fillStroke(ctx, lit2(ctx, 0, -k * 0.2, k * 0.17, shade(col, 0.05), 0.3), "rgba(0,0,0,0.6)", OUT(k));
+  for (const [x, y, r] of [[-0.05, -0.32, 0.03], [0.05, -0.32, 0.03], [-0.1, -0.28, 0.02], [0.1, -0.28, 0.02], [-0.03, -0.27, 0.015], [0.03, -0.27, 0.015]]) {
+    glow(ctx, x * k, y * k, r * k * 2.5, L.eyes, 0.5);
+    circle2(ctx, x * k, y * k, r * k);
+    ctx.fillStyle = L.eyes;
+    ctx.fill();
+  }
+  ctx.fillStyle = "#1a1614";
+  for (const s of [-1, 1]) {
+    poly(ctx, [[s * k * 0.02, -k * 0.36], [s * k * 0.07, -k * 0.37], [s * k * 0.04, -k * 0.46]]);
+    ctx.fill();
+  }
+}
+function topOoze(ctx, k, L, rng, portrait = false) {
+  const col = L.body;
+  const pts2 = [];
+  const n = 14;
+  for (let i = 0; i < n; i++) {
+    const a = i / n * TAU;
+    const r = k * (0.72 + rand(rng, -0.08, 0.08));
+    pts2.push([Math.cos(a) * r, Math.sin(a) * r * (portrait ? 0.85 : 1) + (portrait ? k * 0.12 : 0)]);
+  }
+  const path = () => {
+    ctx.beginPath();
+    for (let i = 0; i < n; i++) {
+      const p = pts2[i], q = pts2[(i + 1) % n];
+      const mx = (p[0] + q[0]) / 2, my = (p[1] + q[1]) / 2;
+      if (!i) {
+        const l = pts2[n - 1];
+        ctx.moveTo((l[0] + p[0]) / 2, (l[1] + p[1]) / 2);
+      }
+      ctx.quadraticCurveTo(p[0], p[1], mx, my);
+    }
+    ctx.closePath();
+  };
+  shadowOn2(ctx, k, 1);
+  path();
+  ctx.fillStyle = rgba(col, 0.85);
+  ctx.fill();
+  shadowOff2(ctx);
+  path();
+  ctx.fillStyle = lit2(ctx, 0, 0, k * 0.75, col, 0.35);
+  ctx.globalAlpha = 0.85;
+  ctx.fill();
+  ctx.globalAlpha = 1;
+  ctx.strokeStyle = rgba(shade(col, -0.4).startsWith("rgb") ? "#000000" : col, 0.35);
+  ctx.lineWidth = OUT(k) * 1.5;
+  path();
+  ctx.stroke();
+  for (let i = 0; i < 9; i++) {
+    const x = rand(rng, -0.45, 0.45) * k, y = rand(rng, -0.45, 0.45) * k, r = rand(rng, 0.03, 0.09) * k;
+    circle2(ctx, x, y, r);
+    ctx.strokeStyle = "rgba(255,255,255,0.35)";
+    ctx.lineWidth = OUT(k);
+    ctx.stroke();
+    circle2(ctx, x - r * 0.3, y - r * 0.3, r * 0.25);
+    ctx.fillStyle = "rgba(255,255,255,0.5)";
+    ctx.fill();
+  }
+  ell(ctx, -k * 0.25, -k * 0.3, k * 0.2, k * 0.08, -0.6);
+  ctx.fillStyle = "rgba(255,255,255,0.28)";
+  ctx.fill();
+  if (portrait) eyesPair(ctx, k, 0, -k * 0.05, k * 0.11, L.eyes || "#f0f0f0", "neutral");
+}
+var ELEM_PAL = {
+  fire: ["#5a1204", "#b8300a", "#ff6a12", "#ffb43a", "#fff2b8"],
+  water: ["#0b2740", "#1a4f7e", "#2f7fb8", "#78bce6", "#e4f6ff"],
+  earth: ["#2a2420", "#4a3f36", "#6a5c4e", "#8a7a68", "#ffb030"],
+  air: ["#4f5966", "#7f8b99", "#aeb9c5", "#d8e0e8", "#ffffff"]
+};
+var polar = (a, r) => [Math.cos(a) * r, Math.sin(a) * r];
+function tongueRing(ctx, rng, n, rv, rt, swirl, col, alpha = 1) {
+  const step = TAU / n, off = rng() * TAU;
+  const tips = Array.from({ length: n }, () => rand(rng, 0.75, 1.15));
+  ctx.beginPath();
+  for (let j = 0; j < n; j++) {
+    const a = off + j * step, rtj = rv + (rt - rv) * tips[j];
+    const v0 = polar(a, rv), c1 = polar(a + step * 0.2 + swirl * 0.4, rv + (rtj - rv) * 0.6), tip = polar(a + step * 0.5 + swirl, rtj);
+    const c2 = polar(a + step * 0.8 + swirl * 0.3, rv + (rtj - rv) * 0.35), v1 = polar(a + step, rv);
+    if (!j) ctx.moveTo(v0[0], v0[1]);
+    ctx.quadraticCurveTo(c1[0], c1[1], tip[0], tip[1]);
+    ctx.quadraticCurveTo(c2[0], c2[1], v1[0], v1[1]);
+  }
+  ctx.closePath();
+  ctx.globalAlpha = alpha;
+  ctx.fillStyle = col;
+  ctx.fill();
+  ctx.globalAlpha = 1;
+}
+function flameSil(ctx, rng, cx, cy, w, h, n, col, round = false) {
+  const tips = Array.from({ length: n }, (_, i) => {
+    const t = i / (n - 1);
+    return h * (0.55 + 0.45 * Math.sin(Math.PI * t)) * rand(rng, 0.8, 1.1);
+  });
+  ctx.beginPath();
+  ctx.moveTo(cx - w, cy);
+  ctx.bezierCurveTo(cx - w * 1.05, cy + h * 0.55, cx + w * 1.05, cy + h * 0.55, cx + w, cy);
+  for (let i = n - 1; i >= 0; i--) {
+    const t = i / (n - 1), x = cx - w + 2 * w * t, tip = cy - tips[i];
+    const lean = round ? w * 0.18 : w * 0.08 * (t - 0.5);
+    const prevX = cx - w + 2 * w * ((i + 0.5) / (n - 1));
+    ctx.quadraticCurveTo(Math.min(cx + w, prevX) + lean, cy - tips[i] * (round ? 0.75 : 0.45), x + lean * 2, tip);
+    const nx = cx - w + 2 * w * Math.max(0, (i - 0.5) / (n - 1));
+    ctx.quadraticCurveTo(x - lean * (round ? 3 : 0.5), cy - tips[i] * (round ? 0.55 : 0.5), nx, cy - h * 0.2 * (i ? 1 : 0));
+  }
+  ctx.closePath();
+  ctx.fillStyle = col;
+  ctx.fill();
+}
+function topElemental(ctx, k, L, rng, portrait = false) {
+  const e = L.element, pal = ELEM_PAL[e] || ELEM_PAL.fire;
+  const eyeCol = L.eyes && L.eyes !== "#4a7bb7" ? L.eyes : e === "fire" ? "#fff6c0" : e === "earth" ? "#ffb030" : e === "water" ? "#e8fbff" : "#ffffff";
+  if (e === "earth") {
+    if (portrait) {
+      glow(ctx, 0, k * 0.1, k * 0.9, pal[4], 0.18);
+      for (let i = 0; i < 9; i++) {
+        const x = rand(rng, -0.85, 0.85) * k, y = k * rand(rng, 0.55, 0.95), r = k * rand(rng, 0.18, 0.3);
+        poly(ctx, Array.from({ length: 7 }, (_, j) => {
+          const b = j / 7 * TAU;
+          return [x + Math.cos(b) * r * rand(rng, 0.75, 1.1), y + Math.sin(b) * r * rand(rng, 0.75, 1.1)];
+        }));
+        fillStroke(ctx, lit2(ctx, x, y, r, pick(rng, pal.slice(1, 4)), 0.25), "rgba(0,0,0,0.55)", OUT(k));
+      }
+      const head = Array.from({ length: 9 }, (_, j) => {
+        const b = j / 9 * TAU;
+        return [Math.cos(b) * k * 0.42 * rand(rng, 0.88, 1.05), -k * 0.1 + Math.sin(b) * k * 0.46 * rand(rng, 0.88, 1.05)];
+      });
+      shadowOn2(ctx, k, 1);
+      poly(ctx, head);
+      ctx.fillStyle = pal[2];
+      ctx.fill();
+      shadowOff2(ctx);
+      poly(ctx, head);
+      fillStroke(ctx, lit2(ctx, 0, -k * 0.15, k * 0.5, pal[3], 0.2), "rgba(0,0,0,0.6)", OUT(k) * 1.3);
+      ctx.strokeStyle = pal[4];
+      ctx.lineWidth = k * 0.014;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(-k * 0.3, -k * 0.4);
+      ctx.lineTo(-k * 0.12, -k * 0.3);
+      ctx.lineTo(-k * 0.16, -k * 0.18);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(k * 0.34, k * 0.05);
+      ctx.lineTo(k * 0.18, k * 0.12);
+      ctx.lineTo(k * 0.2, k * 0.28);
+      ctx.stroke();
+      eyesPair(ctx, k, 0, -k * 0.12, k * 0.15, eyeCol, "angry", true);
+      ctx.strokeStyle = rgba(pal[4], 0.8);
+      ctx.lineWidth = k * 0.02;
+      line2(ctx, -k * 0.12, k * 0.12, k * 0.12, k * 0.12);
+      return;
+    }
+    for (let i = 0; i < 13; i++) {
+      const a = rng() * TAU, d = Math.sqrt(rng()) * k * 0.55, r = k * rand(rng, 0.12, 0.24);
+      const x = Math.cos(a) * d, y = Math.sin(a) * d;
+      shadowOn2(ctx, k, 0.7);
+      poly(ctx, Array.from({ length: 6 }, (_, j) => {
+        const b = j / 6 * TAU + rng() * 0.4;
+        return [x + Math.cos(b) * r * rand(rng, 0.7, 1.1), y + Math.sin(b) * r * rand(rng, 0.7, 1.1)];
+      }));
+      ctx.fillStyle = pick(rng, pal.slice(1, 4));
+      ctx.fill();
+      shadowOff2(ctx);
+      ctx.strokeStyle = "rgba(0,0,0,0.5)";
+      ctx.lineWidth = OUT(k);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = pal[4];
+    ctx.lineWidth = k * 0.015;
+    for (let i = 0; i < 6; i++) {
+      const a = rng() * TAU;
+      line2(ctx, 0, 0, Math.cos(a) * k * 0.5, Math.sin(a) * k * 0.5);
+    }
+    return;
+  }
+  if (e === "air") {
+    glow(ctx, 0, 0, k * 0.9, pal[2], 0.35);
+    ctx.lineCap = "round";
+    for (let arm = 0; arm < 5; arm++) {
+      const a0 = arm / 5 * TAU + rng() * 0.3;
+      for (let i = 0; i < 3; i++) {
+        ctx.strokeStyle = rgba(pal[2 + i], 0.55 + i * 0.12);
+        ctx.lineWidth = k * (0.09 - i * 0.025);
+        ctx.beginPath();
+        for (let t = 0; t <= 1.001; t += 0.04) {
+          const r = k * (0.08 + t * 0.78), a = a0 + t * 2.6 + i * 0.08;
+          const [x, y] = polar(a, r);
+          t ? ctx.lineTo(x, y * (portrait ? 0.9 : 1)) : ctx.moveTo(x, y);
+        }
+        ctx.stroke();
+      }
+    }
+    glow(ctx, 0, 0, k * 0.35, "#ffffff", 0.7);
+    if (portrait) eyesPair(ctx, k, 0, -k * 0.08, k * 0.13, eyeCol, "angry", true);
+    return;
+  }
+  const water = e === "water";
+  if (!portrait) {
+    glow(ctx, 0, 0, k * 0.98, pal[2], 0.45);
+    tongueRing(ctx, rng, water ? 7 : 11, k * 0.5, k * 0.95, water ? 0.9 : 0.35, pal[1], 0.95);
+    tongueRing(ctx, rng, water ? 7 : 10, k * 0.4, k * 0.78, water ? 0.9 : 0.4, pal[2]);
+    tongueRing(ctx, rng, water ? 6 : 9, k * 0.3, k * 0.58, water ? 1 : 0.45, pal[3]);
+    tongueRing(ctx, rng, 7, k * 0.16, k * 0.36, water ? 1 : 0.5, pal[4], 0.95);
+    if (water) {
+      ctx.strokeStyle = "rgba(255,255,255,0.55)";
+      ctx.lineWidth = k * 0.02;
+      for (let i = 0; i < 4; i++) {
+        const a = rng() * TAU;
+        ctx.beginPath();
+        ctx.arc(0, 0, k * rand(rng, 0.35, 0.75), a, a + 0.9);
+        ctx.stroke();
+      }
+    } else {
+      ctx.fillStyle = "#ffe08a";
+      for (let i = 0; i < 14; i++) {
+        const [x, y] = polar(rng() * TAU, k * rand(rng, 0.6, 0.95));
+        circle2(ctx, x, y, k * rand(rng, 8e-3, 0.02));
+        ctx.fill();
+      }
+    }
+    glow(ctx, 0, 0, k * 0.3, pal[4], 0.9);
+    return;
+  }
+  glow(ctx, 0, 0, k, pal[2], 0.45);
+  const layers = [[0.95, 1.05, pal[1]], [0.78, 0.92, pal[2]], [0.58, 0.75, pal[3]], [0.34, 0.5, pal[4]]];
+  layers.forEach(([w, h, c], i) => flameSil(ctx, rng, 0, k * (0.75 - i * 0.04), k * w, k * (1.55 * h), water ? 6 : 5 + i % 2, c, water));
+  if (!water) {
+    ctx.fillStyle = "#ffe08a";
+    for (let i = 0; i < 12; i++) {
+      circle2(ctx, rand(rng, -0.8, 0.8) * k, rand(rng, -0.9, 0.2) * k, k * rand(rng, 8e-3, 0.02));
+      ctx.fill();
+    }
+  } else {
+    ctx.strokeStyle = "rgba(255,255,255,0.5)";
+    ctx.lineWidth = k * 0.018;
+    for (let i = 0; i < 4; i++) {
+      const x = rand(rng, -0.5, 0.5) * k, y = rand(rng, -0.4, 0.5) * k;
+      ctx.beginPath();
+      ctx.arc(x, y, k * 0.1, Math.PI * 1.1, Math.PI * 1.9);
+      ctx.stroke();
+    }
+  }
+  for (const s of [-1, 1]) {
+    ell(ctx, s * k * 0.14, -k * 0.05, k * 0.09, k * 0.05, s * 0.3);
+    ctx.fillStyle = rgba(pal[0], 0.85);
+    ctx.fill();
+  }
+  eyesPair(ctx, k, 0, -k * 0.05, k * 0.14, eyeCol, "angry", true);
+  ctx.beginPath();
+  ctx.moveTo(-k * 0.1, k * 0.16);
+  ctx.quadraticCurveTo(0, k * 0.24, k * 0.1, k * 0.16);
+  ctx.quadraticCurveTo(0, k * 0.2, -k * 0.1, k * 0.16);
+  ctx.fillStyle = rgba(pal[0], 0.85);
+  ctx.fill();
+}
+function topBird(ctx, k, L, rng) {
+  const F = L.feathers;
+  for (const s of [-1, 1]) {
+    ctx.save();
+    ctx.scale(s, 1);
+    shadowOn2(ctx, k, 1.2);
+    ctx.beginPath();
+    ctx.moveTo(k * 0.08, -k * 0.1);
+    ctx.quadraticCurveTo(k * 0.55, -k * 0.38, k * 0.98, -k * 0.2);
+    for (let i = 0; i < 6; i++) ctx.lineTo(k * (0.95 - i * 0.12), -k * 0.12 + i * k * 0.06 + i % 2 * k * 0.05);
+    ctx.quadraticCurveTo(k * 0.3, k * 0.22, k * 0.08, k * 0.12);
+    ctx.closePath();
+    ctx.fillStyle = F;
+    ctx.fill();
+    shadowOff2(ctx);
+    ctx.fillStyle = lin(ctx, 0, 0, k, 0, [[0, shade(F, 0.1)], [1, shade(F, -0.3)]]);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(0,0,0,0.5)";
+    ctx.lineWidth = OUT(k);
+    ctx.stroke();
+    ctx.strokeStyle = "rgba(0,0,0,0.25)";
+    for (let i = 0; i < 7; i++) line2(ctx, k * 0.2 + i * k * 0.1, -k * 0.1, k * 0.3 + i * k * 0.1, k * 0.05);
+    ctx.restore();
+  }
+  poly(ctx, [[-k * 0.12, k * 0.3], [k * 0.12, k * 0.3], [k * 0.2, k * 0.7], [0, k * 0.62], [-k * 0.2, k * 0.7]]);
+  fillStroke(ctx, shade(F, -0.15), "rgba(0,0,0,0.5)", OUT(k));
+  ell(ctx, 0, k * 0.05, k * 0.14, k * 0.3);
+  fillStroke(ctx, lit2(ctx, 0, 0, k * 0.3, F, 0.25), "rgba(0,0,0,0.55)", OUT(k));
+  circle2(ctx, 0, -k * 0.3, k * 0.11);
+  fillStroke(ctx, lit2(ctx, 0, -k * 0.3, k * 0.11, F === "#6a4a2a" ? "#e8e0d0" : shade(F, 0.15), 0.3), "rgba(0,0,0,0.55)", OUT(k));
+  poly(ctx, [[-k * 0.04, -k * 0.38], [k * 0.04, -k * 0.38], [0, -k * 0.5]]);
+  fillStroke(ctx, L.beak, "rgba(0,0,0,0.5)", OUT(k));
+  for (const s of [-1, 1]) {
+    circle2(ctx, s * k * 0.05, -k * 0.33, k * 0.02);
+    ctx.fillStyle = "#111";
+    ctx.fill();
+  }
+}
+function topSerpent(ctx, k, L, rng) {
+  const S = L.scales;
+  ctx.lineCap = "round";
+  const pts2 = [];
+  for (let t = 0; t <= 1; t += 0.02) {
+    const a = t * TAU * 1.6, r = k * (0.68 - t * 0.5);
+    pts2.push([Math.cos(a + 1.6) * r, Math.sin(a + 1.6) * r + k * 0.05]);
+  }
+  for (let pass = 0; pass < 2; pass++) {
+    for (let i = 0; i < pts2.length - 1; i++) {
+      const t = i / pts2.length, w = k * (0.1 + t * 0.12);
+      ctx.strokeStyle = pass ? S : "rgba(0,0,0,0.6)";
+      ctx.lineWidth = pass ? w : w + OUT(k) * 2;
+      line2(ctx, pts2[i][0], pts2[i][1], pts2[i + 1][0], pts2[i + 1][1]);
+    }
+  }
+  if (L.pattern !== "plain") {
+    ctx.fillStyle = "rgba(20,15,10,0.45)";
+    for (let i = 2; i < pts2.length - 1; i += 3) {
+      circle2(ctx, pts2[i][0], pts2[i][1], k * 0.035);
+      ctx.fill();
+    }
+  }
+  const [hx, hy] = pts2[pts2.length - 1];
+  shadowOn2(ctx, k, 0.8);
+  ell(ctx, hx, hy - k * 0.05, k * 0.13, k * 0.17);
+  ctx.fillStyle = S;
+  ctx.fill();
+  shadowOff2(ctx);
+  ell(ctx, hx, hy - k * 0.05, k * 0.13, k * 0.17);
+  fillStroke(ctx, lit2(ctx, hx, hy, k * 0.17, S, 0.3), "rgba(0,0,0,0.55)", OUT(k));
+  for (const s of [-1, 1]) {
+    circle2(ctx, hx + s * k * 0.06, hy - k * 0.12, k * 0.025);
+    ctx.fillStyle = L.eyes;
+    ctx.fill();
+  }
+  ctx.strokeStyle = "#c0303a";
+  ctx.lineWidth = k * 0.012;
+  line2(ctx, hx, hy - k * 0.22, hx, hy - k * 0.3);
+  line2(ctx, hx, hy - k * 0.3, hx - k * 0.02, hy - k * 0.33);
+  line2(ctx, hx, hy - k * 0.3, hx + k * 0.02, hy - k * 0.33);
+}
+function eyesPair(ctx, k, cx, cy, spread, color, expr, glowing = false) {
+  for (const s of [-1, 1]) {
+    const x = cx + s * spread, y = cy;
+    if (glowing) {
+      glow(ctx, x, y, k * 0.08, color, 0.7);
+      ell(ctx, x, y, k * 0.045, k * 0.025);
+      ctx.fillStyle = color;
+      ctx.fill();
+      continue;
+    }
+    ell(ctx, x, y, k * 0.065, k * 0.035);
+    ctx.fillStyle = "#f4f0ea";
+    ctx.fill();
+    ctx.save();
+    ell(ctx, x, y, k * 0.065, k * 0.035);
+    ctx.clip();
+    circle2(ctx, x, y, k * 0.03);
+    ctx.fillStyle = color;
+    ctx.fill();
+    circle2(ctx, x, y, k * 0.014);
+    ctx.fillStyle = "#111";
+    ctx.fill();
+    circle2(ctx, x - k * 0.01, y - k * 0.012, k * 7e-3);
+    ctx.fillStyle = "#fff";
+    ctx.fill();
+    ctx.restore();
+    ctx.strokeStyle = "rgba(30,20,15,0.8)";
+    ctx.lineWidth = Math.max(1, k * 0.012);
+    ctx.beginPath();
+    ctx.ellipse(x, y, k * 0.065, k * 0.035, 0, Math.PI, TAU);
+    ctx.stroke();
+  }
+}
+function brows(ctx, k, y, spread, col, expr) {
+  ctx.strokeStyle = col;
+  ctx.lineWidth = k * 0.025;
+  ctx.lineCap = "round";
+  for (const s of [-1, 1]) {
+    const inner = expr === "angry" ? k * 0.03 : expr === "grim" ? k * 0.01 : expr === "smile" ? -k * 0.015 : 0;
+    ctx.beginPath();
+    ctx.moveTo(s * (spread - k * 0.06), y + inner);
+    ctx.quadraticCurveTo(s * spread, y - k * 0.02, s * (spread + k * 0.07), y - (expr === "angry" ? k * 0.01 : 0));
+    ctx.stroke();
+  }
+}
+function portraitHumanoid(ctx, k, L, rng, skeleton = false) {
+  const skin = skeleton ? L.bone : L.skin;
+  const hairCol = L.hair;
+  const covers = ["hood", "helmet"].includes(L.headgear);
+  const hx = 0, hy = -k * 0.12, hrx = k * 0.3, hry = k * 0.38;
+  if (!skeleton && !covers && ["long", "braids"].includes(L.hairStyle)) {
+    poly(ctx, [[hx - hrx * 1.25, hy - hry * 0.4], [hx + hrx * 1.25, hy - hry * 0.4], [hx + hrx * 1.4, hy + hry * 1.7], [hx - hrx * 1.4, hy + hry * 1.7]]);
+    fillStroke(ctx, lin(ctx, 0, hy, 0, hy + hry * 1.7, [[0, hairCol], [1, shade(hairCol, -0.35)]]), "rgba(0,0,0,0.4)", OUT(k));
+  }
+  if (L.headgear === "hood") {
+    const c = L.cloak || L.outfit;
+    ell(ctx, hx, hy + k * 0.02, hrx * 1.55, hry * 1.35);
+    fillStroke(ctx, lit2(ctx, hx, hy, hrx * 1.6, c, 0.15), "rgba(0,0,0,0.5)", OUT(k));
+  }
+  const ty = k * 0.42;
+  ctx.beginPath();
+  ctx.moveTo(-k * 1.1, k * 1.2);
+  ctx.lineTo(-k * 0.95, ty + k * 0.2);
+  ctx.quadraticCurveTo(-k * 0.6, ty - k * 0.05, -k * 0.2, ty - k * 0.08);
+  ctx.lineTo(k * 0.2, ty - k * 0.08);
+  ctx.quadraticCurveTo(k * 0.6, ty - k * 0.05, k * 0.95, ty + k * 0.2);
+  ctx.lineTo(k * 1.1, k * 1.2);
+  ctx.closePath();
+  const torsoCol = L.armor === "plate" ? METAL : L.armor === "chain" ? "#7d838b" : L.outfit;
+  fillStroke(ctx, lin(ctx, 0, ty, 0, k, [[0, shade(torsoCol, 0.15)], [1, shade(torsoCol, -0.3)]]), "rgba(0,0,0,0.55)", OUT(k));
+  if (L.armor === "chain") {
+    ctx.save();
+    ctx.clip();
+    ctx.strokeStyle = "rgba(220,225,230,0.35)";
+    ctx.lineWidth = Math.max(0.7, k * 6e-3);
+    for (let y = ty - k * 0.1; y < k; y += k * 0.03) for (let x = -k; x < k; x += k * 0.035) {
+      ctx.beginPath();
+      ctx.arc(x + y / (k * 0.03) % 2 * k * 0.017, y, k * 0.016, 0, Math.PI);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+  if (L.cloak) for (const s of [-1, 1]) {
+    ctx.beginPath();
+    ctx.moveTo(s * k * 0.28, ty - k * 0.07);
+    ctx.quadraticCurveTo(s * k * 0.85, ty - k * 0.04, s * k * 1, ty + k * 0.3);
+    ctx.lineTo(s * k * 1.12, k * 1.2);
+    ctx.lineTo(s * k * 0.72, k * 1.2);
+    ctx.quadraticCurveTo(s * k * 0.62, ty + k * 0.2, s * k * 0.3, ty + k * 0.06);
+    ctx.closePath();
+    fillStroke(ctx, lin(ctx, 0, ty, 0, k * 1.2, [[0, shade(L.cloak, 0.12)], [1, shade(L.cloak, -0.3)]]), "rgba(0,0,0,0.5)", OUT(k));
+  }
+  if (L.armor === "plate") for (const s of [-1, 1]) {
+    ell(ctx, s * k * 0.62, ty + k * 0.12, k * 0.32, k * 0.18, s * -0.25);
+    fillStroke(ctx, lit2(ctx, s * k * 0.62, ty + k * 0.05, k * 0.32, METAL, 0.5), "rgba(0,0,0,0.6)", OUT(k));
+  }
+  if (L.armor === "leather") {
+    ctx.strokeStyle = "#3a2616";
+    ctx.lineWidth = k * 0.05;
+    line2(ctx, -k * 0.55, ty, k * 0.3, k * 1);
+  }
+  rr2(ctx, -k * 0.1, hy + hry * 0.6, k * 0.2, ty - (hy + hry * 0.6) + k * 0.02, k * 0.05);
+  fillStroke(ctx, lin(ctx, -k * 0.1, 0, k * 0.1, 0, [[0, shade(skin, -0.25)], [0.5, skin], [1, shade(skin, -0.25)]]), "rgba(0,0,0,0.4)", OUT(k));
+  if (L.armor === "robe" || L.armor === "cloth") {
+    ctx.strokeStyle = L.trim;
+    ctx.lineWidth = k * 0.04;
+    ctx.beginPath();
+    ctx.moveTo(-k * 0.22, ty - k * 0.06);
+    ctx.lineTo(0, ty + k * (L.armor === "robe" ? 0.25 : 0.12));
+    ctx.lineTo(k * 0.22, ty - k * 0.06);
+    ctx.stroke();
+  }
+  if (L.cloak) {
+    circle2(ctx, 0, ty + k * 0.02, k * 0.04);
+    fillStroke(ctx, "#d9b44a", "rgba(0,0,0,0.5)", OUT(k));
+  }
+  if (!skeleton && !covers) {
+    for (const s of [-1, 1]) {
+      ctx.save();
+      ctx.translate(s * hrx * 0.95, hy + k * 0.02);
+      ctx.scale(s, 1);
+      if (L.ears === "round") ell(ctx, 0, 0, k * 0.05, k * 0.08);
+      else poly(ctx, [[-k * 0.02, -k * 0.06], [k * (L.ears === "long" ? 0.3 : 0.14), -k * (L.ears === "long" ? 0.12 : 0.14)], [k * 0.02, k * 0.08]]);
+      fillStroke(ctx, shade(skin, -0.08), "rgba(0,0,0,0.5)", OUT(k));
+      ctx.restore();
+    }
+  }
+  ctx.beginPath();
+  ctx.moveTo(hx, hy - hry);
+  ctx.bezierCurveTo(hx + hrx * 1.05, hy - hry, hx + hrx * 1.08, hy + hry * 0.2, hx + hrx * 0.75, hy + hry * 0.72);
+  ctx.quadraticCurveTo(hx + hrx * 0.4, hy + hry * (skeleton ? 0.95 : 1.05), hx, hy + hry * (skeleton ? 0.98 : 1.06));
+  ctx.quadraticCurveTo(hx - hrx * 0.4, hy + hry * (skeleton ? 0.95 : 1.05), hx - hrx * 0.75, hy + hry * 0.72);
+  ctx.bezierCurveTo(hx - hrx * 1.08, hy + hry * 0.2, hx - hrx * 1.05, hy - hry, hx, hy - hry);
+  ctx.closePath();
+  fillStroke(ctx, lit2(ctx, hx, hy, hry * 1.1, skin, 0.22), "rgba(0,0,0,0.6)", OUT(k) * 1.2);
+  if (skeleton) {
+    for (const s of [-1, 1]) {
+      ell(ctx, s * k * 0.12, hy - k * 0.02, k * 0.085, k * 0.075);
+      ctx.fillStyle = "#15110e";
+      ctx.fill();
+      glow(ctx, s * k * 0.12, hy - k * 0.02, k * 0.05, L.eyes, 0.9);
+    }
+    poly(ctx, [[0, hy + k * 0.06], [-k * 0.04, hy + k * 0.15], [k * 0.04, hy + k * 0.15]]);
+    ctx.fillStyle = "#15110e";
+    ctx.fill();
+    ctx.fillStyle = "#f4efe2";
+    ctx.strokeStyle = "rgba(0,0,0,0.6)";
+    ctx.lineWidth = OUT(k);
+    for (let i = -3; i <= 3; i++) {
+      rr2(ctx, i * k * 0.035 - k * 0.016, hy + k * 0.2, k * 0.032, k * 0.06, k * 0.01);
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.strokeStyle = "rgba(60,50,40,0.5)";
+    ctx.lineWidth = OUT(k);
+    line2(ctx, -k * 0.05, hy - hry * 0.9, k * 0.02, hy - hry * 0.5);
+  } else {
+    for (const s of [-1, 1]) {
+      ell(ctx, s * k * 0.16, hy + k * 0.09, k * 0.06, k * 0.035);
+      ctx.fillStyle = "rgba(200,80,70,0.12)";
+      ctx.fill();
+    }
+    eyesPair(ctx, k, 0, hy - k * 0.01, k * 0.12, L.eyes, L.expression);
+    brows(ctx, k, hy - k * 0.08, k * 0.12, shade(hairCol, -0.1), L.expression);
+    ctx.strokeStyle = "rgba(0,0,0,0.25)";
+    ctx.lineWidth = Math.max(1, k * 0.012);
+    ctx.beginPath();
+    ctx.moveTo(-k * 0.01, hy + k * 0);
+    ctx.quadraticCurveTo(-k * 0.04, hy + k * 0.1, k * 0.01, hy + k * 0.12);
+    ctx.stroke();
+    const my = hy + k * 0.2;
+    ctx.strokeStyle = "rgba(90,40,35,0.85)";
+    ctx.lineWidth = Math.max(1, k * 0.014);
+    ctx.beginPath();
+    ctx.moveTo(-k * 0.07, my);
+    const curve = L.expression === "smile" ? k * 0.04 : L.expression === "angry" ? -k * 0.025 : L.expression === "grim" ? -k * 0.01 : k * 8e-3;
+    ctx.quadraticCurveTo(0, my + curve, k * 0.07, my);
+    ctx.stroke();
+    if (L.tusks) {
+      ctx.fillStyle = "#f0e8d8";
+      ctx.strokeStyle = "rgba(0,0,0,0.5)";
+      for (const s of [-1, 1]) {
+        poly(ctx, [[s * k * 0.05, my + k * 5e-3], [s * k * 0.085, my + k * 5e-3], [s * k * 0.075, my - k * 0.07]]);
+        ctx.fill();
+        ctx.stroke();
+      }
+    }
+    if (L.beard !== "none") {
+      if (L.beard === "stubble") {
+        ctx.save();
+        ctx.beginPath();
+        ctx.ellipse(0, hy + k * 0.2, hrx * 0.9, k * 0.16, 0, 0, Math.PI);
+        ctx.clip();
+        ctx.fillStyle = rgba(hairCol, 0.35);
+        ctx.fillRect(-k, hy + k * 0.1, k * 2, k * 0.4);
+        ctx.restore();
+      } else {
+        const len = L.beard === "short" ? 0.18 : 0.42;
+        ctx.beginPath();
+        ctx.moveTo(-hrx * 0.82, hy + k * 0.06);
+        ctx.quadraticCurveTo(-hrx * 0.7, hy + k * (0.3 + len), 0, hy + k * (0.32 + len));
+        ctx.quadraticCurveTo(hrx * 0.7, hy + k * (0.3 + len), hrx * 0.82, hy + k * 0.06);
+        ctx.quadraticCurveTo(hrx * 0.5, hy + k * 0.15, k * 0.1, my - k * 0.03);
+        ctx.lineTo(-k * 0.1, my - k * 0.03);
+        ctx.quadraticCurveTo(-hrx * 0.5, hy + k * 0.15, -hrx * 0.82, hy + k * 0.06);
+        ctx.closePath();
+        fillStroke(ctx, lit2(ctx, 0, hy + k * 0.3, k * 0.3, hairCol, 0.15), "rgba(0,0,0,0.45)", OUT(k));
+        ctx.strokeStyle = "rgba(90,40,35,0.85)";
+        ctx.lineWidth = Math.max(1, k * 0.014);
+        ctx.beginPath();
+        ctx.moveTo(-k * 0.06, my);
+        ctx.quadraticCurveTo(0, my + curve, k * 0.06, my);
+        ctx.stroke();
+        if (L.beard === "braided") {
+          ctx.strokeStyle = "#c9a24a";
+          ctx.lineWidth = k * 0.025;
+          for (const y of [0.45, 0.55]) line2(ctx, -k * 0.06, hy + k * y, k * 0.06, hy + k * y);
+        }
+      }
+    }
+    if (!covers && L.hairStyle !== "none") {
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(hx - hrx * 1.08, hy + k * 0.02);
+      if (L.hairStyle === "mohawk") {
+        ctx.restore();
+        rr2(ctx, -k * 0.06, hy - hry * 1.18, k * 0.12, hry * 0.6, k * 0.05);
+        fillStroke(ctx, lit2(ctx, 0, hy - hry, k * 0.1, hairCol, 0.3), "rgba(0,0,0,0.5)", OUT(k));
+      } else {
+        ctx.bezierCurveTo(hx - hrx * 1.15, hy - hry * 1.25, hx + hrx * 1.15, hy - hry * 1.25, hx + hrx * 1.08, hy + k * 0.02);
+        ctx.quadraticCurveTo(hx + hrx * 0.95, hy - hry * 0.55, hx + hrx * 0.2, hy - hry * 0.62);
+        ctx.quadraticCurveTo(hx - hrx * 0.4, hy - hry * 0.48, hx - hrx * 0.75, hy - hry * 0.3);
+        ctx.quadraticCurveTo(hx - hrx * 0.95, hy - hry * 0.1, hx - hrx * 1.08, hy + k * 0.02);
+        ctx.closePath();
+        fillStroke(ctx, lit2(ctx, hx, hy - hry, hrx * 1.2, hairCol, 0.25), "rgba(0,0,0,0.5)", OUT(k));
+        ctx.restore();
+        if (L.hairStyle === "topknot") {
+          circle2(ctx, 0, hy - hry * 1.12, k * 0.08);
+          fillStroke(ctx, lit2(ctx, 0, hy - hry * 1.12, k * 0.08, hairCol, 0.3), "rgba(0,0,0,0.5)", OUT(k));
+        }
+      }
+    } else if (!covers && L.headgear === "none") {
+      ell(ctx, -k * 0.08, hy - hry * 0.75, k * 0.08, k * 0.035, -0.3);
+      ctx.fillStyle = "rgba(255,255,255,0.18)";
+      ctx.fill();
+    }
+  }
+  switch (L.headgear) {
+    case "hood": {
+      const c = L.cloak || L.outfit;
+      ctx.beginPath();
+      ctx.ellipse(hx, hy + k * 0.02, hrx * 1.55, hry * 1.35, 0, 0, TAU);
+      ctx.ellipse(hx, hy + k * 0.04, hrx * 1.05, hry * 1.05, 0, 0, TAU, true);
+      ctx.fillStyle = lit2(ctx, hx, hy - hry, hrx * 1.6, c, 0.2);
+      ctx.fill("evenodd");
+      ctx.save();
+      ell(ctx, hx, hy + k * 0.04, hrx * 1.05, hry * 1.05);
+      ctx.clip();
+      ctx.fillStyle = lin(ctx, 0, hy - hry, 0, hy, [[0, "rgba(0,0,0,0.7)"], [1, "rgba(0,0,0,0)"]]);
+      ctx.fillRect(-k, hy - hry * 1.1, k * 2, hry);
+      ctx.restore();
+      if (L.trim) {
+        ctx.strokeStyle = L.trim;
+        ctx.lineWidth = k * 0.02;
+        ell(ctx, hx, hy + k * 0.04, hrx * 1.08, hry * 1.08);
+        ctx.stroke();
+      }
+      break;
+    }
+    case "helmet": {
+      ctx.beginPath();
+      ctx.moveTo(hx - hrx * 1.12, hy + k * 0.1);
+      ctx.bezierCurveTo(hx - hrx * 1.2, hy - hry * 1.35, hx + hrx * 1.2, hy - hry * 1.35, hx + hrx * 1.12, hy + k * 0.1);
+      ctx.lineTo(hx + hrx * 0.9, hy + k * 0.14);
+      ctx.lineTo(hx + hrx * 0.85, hy - k * 0.07);
+      ctx.lineTo(hx + k * 0.03, hy - k * 0.07);
+      ctx.lineTo(hx + k * 0.02, hy + k * 0.1);
+      ctx.lineTo(hx - k * 0.02, hy + k * 0.1);
+      ctx.lineTo(hx - k * 0.03, hy - k * 0.07);
+      ctx.lineTo(hx - hrx * 0.85, hy - k * 0.07);
+      ctx.lineTo(hx - hrx * 0.9, hy + k * 0.14);
+      ctx.closePath();
+      fillStroke(ctx, lit2(ctx, hx, hy - hry, hrx * 1.3, METAL, 0.45), "rgba(0,0,0,0.6)", OUT(k));
+      ctx.strokeStyle = DARKMETAL;
+      ctx.lineWidth = k * 0.02;
+      line2(ctx, 0, hy - hry * 1.12, 0, hy - k * 0.07);
+      if (L.horns !== "none") for (const s of [-1, 1]) {
+        ctx.strokeStyle = "#e8e0d0";
+        ctx.lineWidth = k * 0.06;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(s * hrx * 0.9, hy - hry * 0.6);
+        ctx.quadraticCurveTo(s * hrx * 1.6, hy - hry * 0.7, s * hrx * 1.5, hy - hry * 1.4);
+        ctx.stroke();
+      }
+      break;
+    }
+    case "hat": {
+      const robe = L.armor === "robe";
+      if (robe) {
+        poly(ctx, [[hx - hrx * 0.95, hy - hry * 0.55], [hx + hrx * 0.95, hy - hry * 0.55], [hx + hrx * 0.3, hy - hry * 1.8], [hx + hrx * 0.7, hy - hry * 2.1]]);
+        fillStroke(ctx, lit2(ctx, hx, hy - hry * 1.2, hrx, L.outfit, 0.25), "rgba(0,0,0,0.55)", OUT(k));
+      } else {
+        rr2(ctx, hx - hrx * 0.75, hy - hry * 1.45, hrx * 1.5, hry * 0.85, k * 0.05);
+        fillStroke(ctx, lit2(ctx, hx, hy - hry, hrx, L.outfit, 0.2), "rgba(0,0,0,0.55)", OUT(k));
+      }
+      ell(ctx, hx, hy - hry * 0.6, hrx * 1.6, hry * 0.16);
+      fillStroke(ctx, shade(L.outfit, -0.1), "rgba(0,0,0,0.55)", OUT(k));
+      ctx.strokeStyle = L.trim;
+      ctx.lineWidth = k * 0.03;
+      line2(ctx, hx - hrx * 0.75, hy - hry * 0.72, hx + hrx * 0.75, hy - hry * 0.72);
+      break;
+    }
+    case "crown": {
+      poly(ctx, [[-hrx * 0.85, hy - hry * 0.62], [-hrx * 0.85, hy - hry * 0.95], [-hrx * 0.45, hy - hry * 0.75], [0, hy - hry * 1.05], [hrx * 0.45, hy - hry * 0.75], [hrx * 0.85, hy - hry * 0.95], [hrx * 0.85, hy - hry * 0.62]]);
+      fillStroke(ctx, lin(ctx, 0, hy - hry, 0, hy - hry * 0.6, [[0, "#ffe08a"], [1, "#b8902a"]]), "rgba(0,0,0,0.6)", OUT(k));
+      circle2(ctx, 0, hy - hry * 0.75, k * 0.025);
+      ctx.fillStyle = "#c0303a";
+      ctx.fill();
+      break;
+    }
+    case "circlet": {
+      ctx.strokeStyle = "#d9b44a";
+      ctx.lineWidth = k * 0.025;
+      ctx.beginPath();
+      ctx.ellipse(hx, hy - hry * 0.45, hrx * 1, k * 0.06, 0, 0, Math.PI);
+      ctx.stroke();
+      circle2(ctx, 0, hy - hry * 0.4, k * 0.025);
+      ctx.fillStyle = "#6fd0ff";
+      ctx.fill();
+      break;
+    }
+    case "bandana": {
+      const c = L.trim === "#c9a24a" ? "#a1302a" : L.trim;
+      ctx.beginPath();
+      ctx.moveTo(hx - hrx * 1.05, hy - hry * 0.35);
+      ctx.quadraticCurveTo(hx, hy - hry * 0.7, hx + hrx * 1.05, hy - hry * 0.35);
+      ctx.lineTo(hx + hrx * 1.05, hy - hry * 0.6);
+      ctx.bezierCurveTo(hx + hrx * 0.9, hy - hry * 1.3, hx - hrx * 0.9, hy - hry * 1.3, hx - hrx * 1.05, hy - hry * 0.6);
+      ctx.closePath();
+      fillStroke(ctx, lit2(ctx, 0, hy - hry, hrx, c, 0.25), "rgba(0,0,0,0.5)", OUT(k));
+      break;
+    }
+  }
+  if (!skeleton && L.horns !== "none" && L.headgear !== "helmet" && L.headgear !== "hood") {
+    for (const s of [-1, 1]) {
+      ctx.save();
+      ctx.translate(s * hrx * 0.5, hy - hry * 0.72);
+      ctx.scale(s, 1);
+      if (L.horns === "antlers") {
+        ctx.lineCap = "round";
+        ctx.strokeStyle = "#8a6a4a";
+        ctx.lineWidth = k * 0.03;
+        line2(ctx, 0, 0, k * 0.25, -k * 0.35);
+        line2(ctx, k * 0.12, -k * 0.17, k * 0.05, -k * 0.35);
+        line2(ctx, k * 0.2, -k * 0.28, k * 0.38, -k * 0.3);
+      } else horn(ctx, k, L.horns);
+      ctx.restore();
+    }
+  }
+}
+function portraitBeast(ctx, k, L, rng) {
+  const t = L.beastType, fur = L.fur;
+  const hy = -k * 0.02;
+  ell(ctx, 0, k * 0.75, k * 0.7, k * 0.45);
+  fillStroke(ctx, lin(ctx, 0, k * 0.3, 0, k, [[0, fur], [1, shade(fur, -0.35)]]), "rgba(0,0,0,0.5)", OUT(k));
+  const earL = (s) => {
+    ctx.save();
+    ctx.translate(s * k * (t === "bear" ? 0.38 : 0.3), hy - k * (t === "bear" ? 0.4 : 0.38));
+    ctx.scale(s, 1);
+    if (t === "bear" || t === "rat") {
+      circle2(ctx, 0, 0, k * (t === "rat" ? 0.2 : 0.13));
+      fillStroke(ctx, shade(fur, -0.1), "rgba(0,0,0,0.55)", OUT(k));
+      circle2(ctx, 0, 0, k * (t === "rat" ? 0.13 : 0.07));
+      ctx.fillStyle = t === "rat" ? "#d8a0a0" : shade(fur, -0.35);
+      ctx.fill();
+    } else if (t === "boar") {
+      ell(ctx, k * 0.05, 0, k * 0.14, k * 0.08, -0.5);
+      fillStroke(ctx, shade(fur, -0.15), "rgba(0,0,0,0.55)", OUT(k));
+    } else {
+      poly(ctx, [[-k * 0.12, k * 0.1], [k * 0.1, k * 0.1], [k * 0.02, -k * 0.25]]);
+      fillStroke(ctx, shade(fur, -0.1), "rgba(0,0,0,0.55)", OUT(k));
+      poly(ctx, [[-k * 0.06, k * 0.07], [k * 0.06, k * 0.07], [k * 0.015, -k * 0.13]]);
+      ctx.fillStyle = shade(fur, -0.4);
+      ctx.fill();
+    }
+    ctx.restore();
+  };
+  earL(-1);
+  earL(1);
+  const w = { wolf: 0.36, bear: 0.42, cat: 0.38, boar: 0.4, rat: 0.3 }[t] ?? 0.36;
+  ctx.beginPath();
+  ctx.moveTo(0, hy - k * 0.45);
+  ctx.bezierCurveTo(k * w * 1.4, hy - k * 0.45, k * w * 1.3, hy + k * 0.25, 0, hy + k * (t === "wolf" || t === "rat" ? 0.42 : 0.35));
+  ctx.bezierCurveTo(-k * w * 1.3, hy + k * 0.25, -k * w * 1.4, hy - k * 0.45, 0, hy - k * 0.45);
+  ctx.closePath();
+  fillStroke(ctx, lit2(ctx, 0, hy - k * 0.1, k * 0.5, fur, 0.25), "rgba(0,0,0,0.6)", OUT(k) * 1.2);
+  ctx.save();
+  ctx.clip();
+  if (L.pattern === "stripes") {
+    ctx.strokeStyle = "rgba(20,15,10,0.6)";
+    ctx.lineWidth = k * 0.03;
+    for (const s of [-1, 1]) for (let i = 0; i < 3; i++) {
+      ctx.beginPath();
+      ctx.moveTo(s * k * 0.45, hy - k * 0.2 + i * k * 0.1);
+      ctx.quadraticCurveTo(s * k * 0.3, hy - k * 0.15 + i * k * 0.1, s * k * 0.22, hy - k * 0.1 + i * k * 0.12);
+      ctx.stroke();
+    }
+    ctx.beginPath();
+    ctx.moveTo(0, hy - k * 0.42);
+    ctx.lineTo(0, hy - k * 0.25);
+    ctx.stroke();
+  }
+  furStrokes(ctx, rng, 0, hy - k * 0.05, k * 0.4, k * 0.4, fur, 140, k);
+  ctx.restore();
+  const muzzleY = hy + k * 0.15;
+  ell(ctx, 0, muzzleY, k * (t === "cat" ? 0.15 : 0.17), k * (t === "wolf" || t === "rat" ? 0.2 : 0.14));
+  fillStroke(ctx, lit2(ctx, 0, muzzleY, k * 0.2, shade(fur, 0.35), 0.15), "rgba(0,0,0,0.4)", OUT(k));
+  if (t === "boar") {
+    ell(ctx, 0, muzzleY + k * 0.08, k * 0.12, k * 0.08);
+    fillStroke(ctx, "#c88a8a", "rgba(0,0,0,0.5)", OUT(k));
+    for (const s of [-1, 1]) {
+      ell(ctx, s * k * 0.04, muzzleY + k * 0.08, k * 0.02, k * 0.03);
+      ctx.fillStyle = "#4a2a2a";
+      ctx.fill();
+    }
+    ctx.fillStyle = "#f0e8d8";
+    ctx.strokeStyle = "rgba(0,0,0,0.5)";
+    for (const s of [-1, 1]) {
+      poly(ctx, [[s * k * 0.12, muzzleY + k * 0.12], [s * k * 0.17, muzzleY + k * 0.14], [s * k * 0.2, muzzleY - k * 0.04]]);
+      ctx.fill();
+      ctx.stroke();
+    }
+  } else {
+    poly(ctx, [[-k * 0.06, muzzleY + k * (t === "wolf" ? 0.06 : 0.02)], [k * 0.06, muzzleY + k * (t === "wolf" ? 0.06 : 0.02)], [0, muzzleY + k * 0.1]]);
+    ctx.fillStyle = t === "rat" ? "#d8a0a0" : "#1a1614";
+    ctx.fill();
+  }
+  ctx.strokeStyle = "rgba(20,15,10,0.7)";
+  ctx.lineWidth = Math.max(1, k * 0.012);
+  line2(ctx, 0, muzzleY + k * 0.1, 0, muzzleY + k * 0.16);
+  for (const s of [-1, 1]) {
+    const ex = s * k * 0.15, ey = hy - k * 0.08;
+    ell(ctx, ex, ey, k * 0.05, k * (t === "cat" ? 0.04 : 0.032), s * -0.25);
+    ctx.fillStyle = L.eyes || "#c79a2a";
+    ctx.fill();
+    ell(ctx, ex, ey, k * (t === "cat" ? 0.012 : 0.02), k * (t === "cat" ? 0.035 : 0.02));
+    ctx.fillStyle = "#111";
+    ctx.fill();
+    circle2(ctx, ex - k * 0.012, ey - k * 0.012, k * 8e-3);
+    ctx.fillStyle = "#fff";
+    ctx.fill();
+  }
+  if (t === "cat" || t === "rat") {
+    ctx.strokeStyle = "rgba(240,235,225,0.75)";
+    ctx.lineWidth = Math.max(0.7, k * 6e-3);
+    for (const s of [-1, 1]) for (let i = -1; i <= 1; i++) line2(ctx, s * k * 0.08, muzzleY + k * 0.05, s * k * 0.45, muzzleY + k * (0 + i * 0.06));
+  }
+}
+function portraitDragon(ctx, k, L, rng) {
+  const S = L.scales;
+  poly(ctx, [[-k * 0.35, k * 1.1], [-k * 0.22, k * 0.2], [k * 0.22, k * 0.2], [k * 0.35, k * 1.1]]);
+  fillStroke(ctx, lin(ctx, -k * 0.3, 0, k * 0.3, 0, [[0, shade(S, -0.3)], [0.5, S], [1, shade(S, -0.3)]]), "rgba(0,0,0,0.55)", OUT(k));
+  for (let y = k * 0.32; y < k; y += k * 0.1) {
+    rr2(ctx, -k * 0.13, y, k * 0.26, k * 0.08, k * 0.03);
+    fillStroke(ctx, L.belly, "rgba(0,0,0,0.35)", OUT(k));
+  }
+  for (const s of [-1, 1]) {
+    ctx.save();
+    ctx.scale(s, 1);
+    ctx.beginPath();
+    ctx.moveTo(k * 0.14, -k * 0.35);
+    ctx.quadraticCurveTo(k * 0.45, -k * 0.55, k * 0.62, -k * 0.95);
+    ctx.quadraticCurveTo(k * 0.4, -k * 0.5, k * 0.22, -k * 0.22);
+    ctx.closePath();
+    fillStroke(ctx, lin(ctx, 0, -k * 0.2, 0, -k * 0.95, [[0, shade(L.hornColor, -0.3)], [1, L.hornColor]]), "rgba(0,0,0,0.6)", OUT(k));
+    poly(ctx, [[k * 0.3, -k * 0.1], [k * 0.62, -k * 0.2], [k * 0.36, k * 0.05]]);
+    fillStroke(ctx, shade(L.wings, -0.1), "rgba(0,0,0,0.55)", OUT(k));
+    ctx.restore();
+  }
+  ctx.beginPath();
+  ctx.moveTo(0, -k * 0.48);
+  ctx.bezierCurveTo(k * 0.36, -k * 0.48, k * 0.4, -k * 0.12, k * 0.2, k * 0.12);
+  ctx.quadraticCurveTo(k * 0.14, k * 0.4, 0, k * 0.42);
+  ctx.quadraticCurveTo(-k * 0.14, k * 0.4, -k * 0.2, k * 0.12);
+  ctx.bezierCurveTo(-k * 0.4, -k * 0.12, -k * 0.36, -k * 0.48, 0, -k * 0.48);
+  ctx.closePath();
+  fillStroke(ctx, lit2(ctx, 0, -k * 0.15, k * 0.5, S, 0.3), "rgba(0,0,0,0.6)", OUT(k) * 1.2);
+  ctx.save();
+  ctx.clip();
+  ctx.strokeStyle = "rgba(0,0,0,0.2)";
+  ctx.lineWidth = Math.max(0.6, k * 6e-3);
+  for (let y = -k * 0.45; y < k * 0.45; y += k * 0.04) for (let x = -k * 0.4; x < k * 0.4; x += k * 0.05) {
+    ctx.beginPath();
+    ctx.arc(x + y / (k * 0.04) % 2 * k * 0.025, y, k * 0.024, 0, Math.PI);
+    ctx.stroke();
+  }
+  ctx.restore();
+  ctx.strokeStyle = "rgba(0,0,0,0.35)";
+  ctx.lineWidth = k * 0.02;
+  line2(ctx, 0, -k * 0.4, 0, -k * 0.15);
+  for (const s of [-1, 1]) {
+    ctx.save();
+    ctx.scale(s, 1);
+    poly(ctx, [[k * 0.08, -k * 0.2], [k * 0.27, -k * 0.24], [k * 0.22, -k * 0.12], [k * 0.08, -k * 0.11]]);
+    ctx.fillStyle = "#15110e";
+    ctx.fill();
+    glow(ctx, k * 0.17, -k * 0.17, k * 0.1, L.eyes, 0.6);
+    ell(ctx, k * 0.17, -k * 0.17, k * 0.06, k * 0.035, 0.15);
+    ctx.fillStyle = L.eyes;
+    ctx.fill();
+    ell(ctx, k * 0.17, -k * 0.17, k * 0.01, k * 0.03);
+    ctx.fillStyle = "#111";
+    ctx.fill();
+    ell(ctx, k * 0.06, k * 0.32, k * 0.025, k * 0.015, 0.4);
+    ctx.fillStyle = "#1a1210";
+    ctx.fill();
+    ctx.restore();
+  }
+  ctx.strokeStyle = "rgba(20,10,8,0.7)";
+  ctx.lineWidth = k * 0.012;
+  ctx.beginPath();
+  ctx.moveTo(-k * 0.18, k * 0.18);
+  ctx.quadraticCurveTo(0, k * 0.3, k * 0.18, k * 0.18);
+  ctx.stroke();
+  ctx.fillStyle = "#f4efe2";
+  for (const s of [-1, 1]) {
+    poly(ctx, [[s * k * 0.12, k * 0.22], [s * k * 0.15, k * 0.2], [s * k * 0.13, k * 0.29]]);
+    ctx.fill();
+  }
+}
+function portraitSpider(ctx, k, L, rng) {
+  const col = L.body;
+  ctx.strokeStyle = shade(col, -0.2);
+  ctx.lineCap = "round";
+  for (const s of [-1, 1]) for (let i = 0; i < 3; i++) {
+    ctx.lineWidth = k * 0.06;
+    ctx.beginPath();
+    ctx.moveTo(s * k * 0.3, k * 0.1 + i * k * 0.12);
+    ctx.quadraticCurveTo(s * k * 0.75, -k * 0.2 + i * k * 0.2, s * k * 0.95, k * 0.5 + i * k * 0.2);
+    ctx.stroke();
+  }
+  ell(ctx, 0, k * 0.05, k * 0.45, k * 0.42);
+  fillStroke(ctx, lit2(ctx, 0, -k * 0.1, k * 0.5, col, 0.3), "rgba(0,0,0,0.6)", OUT(k) * 1.2);
+  furStrokes(ctx, rng, 0, k * 0.05, k * 0.4, k * 0.38, col, 160, k);
+  for (const [x, y, r] of [[-0.12, -0.08, 0.075], [0.12, -0.08, 0.075], [-0.28, -0.12, 0.04], [0.28, -0.12, 0.04], [-0.05, -0.24, 0.035], [0.05, -0.24, 0.035], [-0.2, -0.25, 0.03], [0.2, -0.25, 0.03]]) {
+    glow(ctx, x * k, y * k, r * k * 2.2, L.eyes, 0.5);
+    circle2(ctx, x * k, y * k, r * k);
+    ctx.fillStyle = lit2(ctx, x * k, y * k, r * k, "#1a0a0a", 0.6);
+    ctx.fill();
+    circle2(ctx, x * k - r * k * 0.3, y * k - r * k * 0.3, r * k * 0.25);
+    ctx.fillStyle = rgba(L.eyes, 0.9);
+    ctx.fill();
+  }
+  for (const s of [-1, 1]) {
+    ctx.beginPath();
+    ctx.moveTo(s * k * 0.06, k * 0.12);
+    ctx.quadraticCurveTo(s * k * 0.16, k * 0.3, s * k * 0.05, k * 0.42);
+    ctx.quadraticCurveTo(s * k * 0.08, k * 0.28, s * k * 0.02, k * 0.16);
+    ctx.closePath();
+    fillStroke(ctx, "#2a2020", "rgba(0,0,0,0.6)", OUT(k));
+  }
+}
+function portraitBird(ctx, k, L, rng) {
+  const F = L.feathers;
+  ell(ctx, 0, k * 0.75, k * 0.6, k * 0.45);
+  fillStroke(ctx, shade(F, -0.15), "rgba(0,0,0,0.5)", OUT(k));
+  ell(ctx, 0, -k * 0.05, k * 0.38, k * 0.42);
+  fillStroke(ctx, lit2(ctx, 0, -k * 0.15, k * 0.45, F === "#6a4a2a" ? "#ece6da" : F, 0.25), "rgba(0,0,0,0.6)", OUT(k));
+  furStrokes(ctx, rng, 0, -k * 0.05, k * 0.33, k * 0.38, F, 100, k);
+  for (const s of [-1, 1]) {
+    ell(ctx, s * k * 0.16, -k * 0.1, k * 0.07, k * 0.06);
+    ctx.fillStyle = L.eyes === "#4a7bb7" ? "#e0a030" : L.eyes;
+    ctx.fill();
+    circle2(ctx, s * k * 0.16, -k * 0.1, k * 0.03);
+    ctx.fillStyle = "#111";
+    ctx.fill();
+    ctx.strokeStyle = "rgba(0,0,0,0.6)";
+    ctx.lineWidth = k * 0.02;
+    line2(ctx, s * k * 0.08, -k * 0.2, s * k * 0.26, -k * 0.16);
+  }
+  ctx.beginPath();
+  ctx.moveTo(-k * 0.08, -k * 0.02);
+  ctx.quadraticCurveTo(0, -k * 0.08, k * 0.08, -k * 0.02);
+  ctx.quadraticCurveTo(k * 0.06, k * 0.18, 0, k * 0.26);
+  ctx.quadraticCurveTo(-k * 0.06, k * 0.18, -k * 0.08, -k * 0.02);
+  ctx.closePath();
+  fillStroke(ctx, lit2(ctx, 0, k * 0.05, k * 0.15, L.beak, 0.3), "rgba(0,0,0,0.6)", OUT(k));
+}
+function portraitSerpent(ctx, k, L, rng) {
+  const S = L.scales;
+  poly(ctx, [[-k * 0.25, k * 1.1], [-k * 0.18, k * 0.3], [k * 0.18, k * 0.3], [k * 0.25, k * 1.1]]);
+  fillStroke(ctx, lin(ctx, -k * 0.25, 0, k * 0.25, 0, [[0, shade(S, -0.3)], [0.5, S], [1, shade(S, -0.3)]]), "rgba(0,0,0,0.55)", OUT(k));
+  ctx.beginPath();
+  ctx.moveTo(0, -k * 0.42);
+  ctx.bezierCurveTo(k * 0.45, -k * 0.42, k * 0.45, k * 0.1, k * 0.15, k * 0.38);
+  ctx.quadraticCurveTo(0, k * 0.45, -k * 0.15, k * 0.38);
+  ctx.bezierCurveTo(-k * 0.45, k * 0.1, -k * 0.45, -k * 0.42, 0, -k * 0.42);
+  ctx.closePath();
+  fillStroke(ctx, lit2(ctx, 0, -k * 0.1, k * 0.45, S, 0.3), "rgba(0,0,0,0.6)", OUT(k) * 1.2);
+  ctx.save();
+  ctx.clip();
+  if (L.pattern !== "plain") {
+    ctx.fillStyle = "rgba(20,15,10,0.35)";
+    for (let i = 0; i < 6; i++) {
+      ell(ctx, 0, -k * 0.35 + i * k * 0.13, k * 0.12, k * 0.05);
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+  for (const s of [-1, 1]) {
+    ell(ctx, s * k * 0.2, -k * 0.08, k * 0.07, k * 0.05, s * 0.3);
+    ctx.fillStyle = L.eyes === "#4a7bb7" ? "#c9b030" : L.eyes;
+    ctx.fill();
+    ell(ctx, s * k * 0.2, -k * 0.08, k * 0.012, k * 0.04);
+    ctx.fillStyle = "#111";
+    ctx.fill();
+  }
+  for (const s of [-1, 1]) {
+    circle2(ctx, s * k * 0.05, k * 0.25, k * 0.015);
+    ctx.fillStyle = "#111";
+    ctx.fill();
+  }
+  ctx.strokeStyle = "#c0303a";
+  ctx.lineWidth = k * 0.018;
+  ctx.lineCap = "round";
+  line2(ctx, 0, k * 0.4, 0, k * 0.55);
+  line2(ctx, 0, k * 0.55, -k * 0.04, k * 0.62);
+  line2(ctx, 0, k * 0.55, k * 0.04, k * 0.62);
+}
+var TOP = { humanoid: (c, k, L, r) => topHumanoid(c, k, L, r), skeleton: (c, k, L, r) => topHumanoid(c, k, L, r, true), beast: topBeast, dragon: topDragon, spider: topSpider, ooze: topOoze, elemental: topElemental, bird: topBird, serpent: topSerpent };
+var PORTRAIT = { humanoid: (c, k, L, r) => portraitHumanoid(c, k, L, r), skeleton: (c, k, L, r) => portraitHumanoid(c, k, L, r, true), beast: portraitBeast, dragon: portraitDragon, spider: portraitSpider, ooze: (c, k, L, r) => topOoze(c, k, L, r, true), elemental: (c, k, L, r) => topElemental(c, k, L, r, true), bird: portraitBird, serpent: portraitSerpent };
+function tokenPixels(token, base = 512) {
+  const sq = SIZES[token.size]?.squares || 1;
+  return sq >= 2 ? base * 2 : base;
+}
+function renderToken(token, env, { px = 512, number = 0, image = null } = {}) {
+  const S = tokenPixels(token, px);
+  const canvas2 = env.createCanvas(S, S);
+  const ctx = canvas2.getContext("2d");
+  const R = S / 2;
+  const ringW = token.ring === "none" ? 0 : token.ring === "simple" ? R * 0.06 : R * 0.1;
+  const inner = R - ringW - (token.ring === "none" ? R * 0.02 : 0);
+  const ringCol = token.ringColor || ALLEGIANCE[token.allegiance]?.ring || "#7f8c8d";
+  const L = token.look;
+  const rng = mulberry32(token.seed || 1);
+  ctx.save();
+  ctx.translate(R, R);
+  const portrait = token.style === "portrait";
+  if (portrait || token.ring !== "none" || token.art === "image") {
+    circle2(ctx, 0, 0, inner);
+    const g = ctx.createRadialGradient(0, -inner * 0.3, inner * 0.1, 0, 0, inner);
+    g.addColorStop(0, shade(L.bg, portrait ? 0.25 : 0.12));
+    g.addColorStop(1, shade(L.bg, portrait ? -0.35 : -0.2));
+    ctx.fillStyle = g;
+    if (!portrait && token.art !== "image") ctx.globalAlpha = 0.85;
+    ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+  ctx.save();
+  circle2(ctx, 0, 0, inner);
+  ctx.clip();
+  if (token.art === "image" && image) {
+    const iw = image.width, ih = image.height;
+    const cover = Math.max(inner * 2 / iw, inner * 2 / ih) * (token.image?.zoom || 1);
+    const dx = (token.image?.x || 0) * inner * 2, dy = (token.image?.y || 0) * inner * 2;
+    ctx.drawImage(image, -iw * cover / 2 + dx, -ih * cover / 2 + dy, iw * cover, ih * cover);
+  } else {
+    const person = token.body === "humanoid" || token.body === "skeleton";
+    const k = inner * (person ? 1.2 : portrait ? 1 : token.body === "beast" ? 1.12 : 0.95);
+    const fn = (portrait ? PORTRAIT : TOP)[token.body] || TOP.humanoid;
+    ctx.save();
+    if (person) ctx.translate(0, portrait ? inner * 0.1 : inner * 0.06);
+    fn(ctx, k, L, rng);
+    ctx.restore();
+  }
+  const vg = ctx.createRadialGradient(0, 0, inner * 0.7, 0, 0, inner);
+  vg.addColorStop(0, "rgba(0,0,0,0)");
+  vg.addColorStop(1, `rgba(0,0,0,${portrait || token.art === "image" ? 0.35 : 0.18})`);
+  ctx.fillStyle = vg;
+  circle2(ctx, 0, 0, inner);
+  ctx.fill();
+  ctx.restore();
+  if (ringW > 0) {
+    ctx.beginPath();
+    ctx.arc(0, 0, R - 1, 0, TAU);
+    ctx.arc(0, 0, inner, 0, TAU, true);
+    if (token.ring === "metal") {
+      const g = ctx.createLinearGradient(-R, -R, R, R);
+      g.addColorStop(0, shade(ringCol, 0.45));
+      g.addColorStop(0.3, ringCol);
+      g.addColorStop(0.55, shade(ringCol, -0.35));
+      g.addColorStop(0.8, shade(ringCol, 0.15));
+      g.addColorStop(1, shade(ringCol, -0.45));
+      ctx.fillStyle = g;
+    } else ctx.fillStyle = ringCol;
+    ctx.fill("evenodd");
+    ctx.strokeStyle = "rgba(0,0,0,0.65)";
+    ctx.lineWidth = Math.max(1, R * 0.012);
+    circle2(ctx, 0, 0, R - 1.5);
+    ctx.stroke();
+    circle2(ctx, 0, 0, inner);
+    ctx.stroke();
+    if (token.ring === "metal") {
+      ctx.strokeStyle = "rgba(255,255,255,0.35)";
+      ctx.lineWidth = Math.max(1, R * 0.01);
+      ctx.beginPath();
+      ctx.arc(0, 0, R - ringW * 0.5, Math.PI * 1.1, Math.PI * 1.6);
+      ctx.stroke();
+    }
+  }
+  if (number) {
+    const bx = R * 0.66, by = R * 0.66, br = R * 0.2;
+    circle2(ctx, bx, by, br);
+    ctx.fillStyle = "#15171f";
+    ctx.fill();
+    ctx.strokeStyle = ringCol;
+    ctx.lineWidth = Math.max(2, R * 0.035);
+    ctx.stroke();
+    ctx.fillStyle = "#ffffff";
+    ctx.font = `bold ${Math.round(br * (number > 9 ? 1 : 1.25))}px "DejaVu Sans", "Segoe UI", system-ui, sans-serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(String(number), bx, by + br * 0.06);
+  }
+  ctx.restore();
+  return canvas2;
+}
+
 // tools/cli.mjs
 var [cmd, file, ...rest] = process.argv.slice(2);
 var opt = (name, d) => {
@@ -3603,16 +5682,62 @@ var opt = (name, d) => {
   return i >= 0 ? rest[i + 1] && !rest[i + 1].startsWith("--") ? rest[i + 1] : true : d;
 };
 if (cmd === "catalog") {
-  const line2 = (o) => Object.entries(o).map(([k, v]) => `${k}${v.label ? ` (${v.label})` : ""}`).join(", ");
-  console.log("MATERIALS:", line2(MATERIALS));
+  const line3 = (o) => Object.entries(o).map(([k, v]) => `${k}${v.label ? ` (${v.label})` : ""}`).join(", ");
+  console.log("MATERIALS:", line3(MATERIALS));
   console.log("WALLS:", Object.entries(WALLS).map(([k, v]) => `${k}${v.sight ? "" : " [see-through]"}`).join(", "));
   console.log("DOORS:", Object.entries(DOORS).map(([k, v]) => `${k} [${v.fog}]`).join(", "));
   console.log("PROPS:", Object.entries(PROPS).map(([k, v]) => `${k} ${v.w}x${v.h}${v.light ? ` light ${v.light}ft` : ""}${v.sight ? " blocks-sight" : ""}`).join(", "));
   console.log("LIGHTING:", Object.keys(LIGHTING).join(", "));
   process.exit(0);
 }
+if (cmd === "token-catalog") {
+  console.log("PRESETS:", Object.entries(PRESETS).map(([k, p]) => `${k} (${p.body}${p.size ? `, ${p.size}` : ""})`).join(", "));
+  console.log("BODIES:", Object.keys(BODIES).join(", "));
+  console.log("SIZES:", Object.keys(SIZES).join(", "), "| ALLEGIANCE:", Object.keys(ALLEGIANCE).join(", "), "| style: topdown, portrait | ring: metal, simple, none");
+  for (const [b, fields] of Object.entries(LOOK_FIELDS)) console.log(`LOOK ${b}:`, fields.map((f) => CHOICES[f] ? `${f}=${CHOICES[f].join("/")}` : f === "tusks" ? "tusks=true/false" : `${f}=#hex`).join(" "));
+  process.exit(0);
+}
+if (cmd === "tokens" && file) {
+  const raw = JSON.parse(readFileSync(file, "utf8"));
+  const src = raw?.format === "battlemap/1" ? raw.tokens || [] : raw;
+  const { pack, warnings: tw } = normalizePack(src);
+  for (const w of tw) console.log("warning:", w);
+  if (raw?.format === "battlemap/1") {
+    const { map: map2, warnings: warnings2 } = normalize(raw);
+    for (const w of warnings2.filter((x) => /token/.test(x))) console.log("warning:", w);
+    const ids = new Set(pack.tokens.map((t) => t.id));
+    for (const m of map2.markers) console.log(`marker ${m.id} "${m.label}": ${m.token ? `${m.token} x${m.count}${ids.has(m.token) ? "" : " (NOT IN TOKENS)"}` : "no token"}`);
+  }
+  for (const t of pack.tokens) console.log(`${t.id}: ${t.name} | ${t.allegiance} ${t.size} ${t.body} ${t.style}${t.preset ? ` (preset ${t.preset})` : ""} | HP ${t.stats.hp ?? "-"} AC ${t.stats.ac ?? "-"} speed ${t.stats.speed ?? "-"}${t.count > 1 ? ` | x${t.count}` : ""}`);
+  let cc;
+  try {
+    ({ createCanvas: cc } = await import("@napi-rs/canvas"));
+  } catch {
+    console.error("Rendering needs @napi-rs/canvas.");
+    process.exit(3);
+  }
+  const n = pack.tokens.length, cell = 220, cols = Math.min(n, 6) || 1;
+  const sheet = cc(cols * cell, Math.ceil(n / cols) * (cell + 20) || 10);
+  const ctx = sheet.getContext("2d");
+  ctx.fillStyle = "#2a2d3a";
+  ctx.fillRect(0, 0, sheet.width, sheet.height);
+  const dir = typeof opt("png-dir") === "string" ? opt("png-dir") : null;
+  for (const [i, t] of pack.tokens.entries()) {
+    const c = renderToken(t, { createCanvas: cc }, { px: 512 });
+    ctx.drawImage(c, i % cols * cell + 10, Math.floor(i / cols) * (cell + 20) + 6, cell - 20, cell - 20);
+    ctx.fillStyle = "#fff";
+    ctx.font = "13px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(t.name, i % cols * cell + cell / 2, Math.floor(i / cols) * (cell + 20) + cell + 4);
+    if (dir) writeFileSync(`${dir}/${t.id}.png`, await c.encode("png"));
+  }
+  const outT = typeof opt("out") === "string" ? opt("out") : basename(file).replace(/\.json$/i, "") + "-tokens.png";
+  writeFileSync(outT, await sheet.encode("png"));
+  console.log(`wrote ${outT}${dir ? ` and ${n} PNGs in ${dir}` : ""}`);
+  process.exit(tw.length ? 2 : 0);
+}
 if (!["check", "render", "uvtt"].includes(cmd) || !file) {
-  console.error("usage: node battlemap.mjs check|render|uvtt map.json [--out file] [--ppc 60] [--gm] [--grid]\n       node battlemap.mjs catalog");
+  console.error("usage: node battlemap.mjs check|render|uvtt map.json [--out file] [--ppc 60] [--gm] [--grid]\n       node battlemap.mjs tokens map-or-pack.json [--out sheet.png] [--png-dir dir]\n       node battlemap.mjs catalog | token-catalog");
   process.exit(1);
 }
 var { map, warnings } = normalize(JSON.parse(readFileSync(file, "utf8")));

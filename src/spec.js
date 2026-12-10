@@ -3,6 +3,7 @@
 // Walls, rooms and doors sit on grid lines (whole numbers); objects, areas and
 // markers sit at their centre (x.5 for the middle of a square).
 
+import { normalizePack } from "./tokens/spec.js";
 import { MATERIALS, WALLS, DOORS, PROPS, LIGHTING, MARKER_COLORS } from "./catalog.js";
 import { hashStr } from "./noise.js";
 
@@ -108,6 +109,15 @@ export function normalize(raw) {
     });
   }
 
+  // Tokens (battletoken/1) that travel with the map; markers point at them by id
+  if (src.tokens) {
+    const { pack, warnings: tw } = normalizePack(src.tokens);
+    map.tokens = pack.tokens;
+    tw.forEach((w) => warn(`tokens: ${w}`));
+  }
+  const ids = new Set((map.tokens || []).map((t) => t.id));
+  for (const m of map.markers) if (m.token && map.tokens && !ids.has(m.token)) warn(`markers ${m.id}: token "${m.token}" isn't in this map's tokens list (it has to be in Battle Tokens already)`);
+
   // bounds check (soft)
   const inB = ([x, y]) => x >= -0.01 && y >= -0.01 && x <= map.width + 0.01 && y <= map.height + 0.01;
   for (const o of map.objects) if (!inB([o.x, o.y])) warn(`objects ${o.id} (${o.type}) at ${o.x},${o.y} is outside the ${map.width}x${map.height} map`);
@@ -179,6 +189,8 @@ function normalizeOne(list, el, warn, where) {
       el.x = num(el.x, 0); el.y = num(el.y, 0);
       if (!MARKER_COLORS[el.color] && !/^#[0-9a-f]{3,8}$/i.test(el.color || "")) el.color = "red";
       el.size = Math.max(0.5, num(el.size, 1));
+      if (el.token) { el.token = slugify(el.token); el.count = Math.max(1, Math.min(30, Math.round(num(el.count, 1)))); }
+      else { delete el.token; delete el.count; }
       return null;
     }
     case "hazards": {

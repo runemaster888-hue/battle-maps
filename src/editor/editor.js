@@ -10,6 +10,7 @@ import { getTexture } from "../textures.js";
 import { shapeBounds, shapeContains, roomPolygon, distToPolyline, distToSeg, rawSegments, lintMap, tracePoly, traceShape, shapePolygon } from "../geometry.js";
 import { rngFor } from "../noise.js";
 import * as lib from "../library.js";
+import * as tlib from "../tokens/library.js";
 import { createScene, uploadMapImage, browserEnv, downloadUvtt } from "../obr/import.js";
 
 const $ = (sel, el = document) => el.querySelector(sel);
@@ -1102,7 +1103,11 @@ function renderInspector() {
     case "markers":
       add(box, field("Label", textInput(el, "label", { placeholder: "e.g. Cultists x3" })),
         h("div", { class: "row4" }, field("X", numInput(el, "x")), field("Y", numInput(el, "y")), field("Size", numInput(el, "size", { step: 0.5, min: 0.5 }))),
-        field("Colour", selectEl(Object.keys(MARKER_COLORS).map((c) => [c, c]), el.color, (v) => setField("color", v))));
+        field("Colour", selectEl(Object.keys(MARKER_COLORS).map((c) => [c, c]), el.color, (v) => setField("color", v))),
+        h("div", { class: "row4" },
+          field("Token", selectEl(tokenOptions(el.token), el.token || "", (v) => { commit((m) => { const x = m.markers.find((q) => q.id === el.id); if (v) { x.token = v; x.count = x.count || 1; } else { delete x.token; delete x.count; } }); refreshPanels(); })),
+          el.token ? field("Count", numInput(el, "count", { step: 1, min: 1, max: 30 })) : null),
+        h("p", { class: "help" }, "Battle Tokens places this many of the token here when you click Place encounter."));
       break;
     case "hazards":
       add(box, field("Kind", selectEl([["difficult", "Difficult terrain"], ["hazard", "Hazard / trap"], ["cover", "Cover"], ["elevation", "Elevation"]], el.kind, (v) => setField("kind", v))),
@@ -1213,7 +1218,17 @@ function importText(text) {
     map.id = lib.uniqueId(map.id);
   }
   loadMap(map, { warnings });
-  toast(`Opened “${map.title}”`);
+  const { added } = tlib.importTokens(map.tokens);
+  toast(`Opened “${map.title}”${added.length ? ` and added ${added.length} token(s) to Battle Tokens` : ""}`);
+}
+
+// Tokens a marker can point at: the map's own list plus the Battle Tokens library
+function tokenOptions(current) {
+  const seen = new Map();
+  for (const t of S.map.tokens || []) seen.set(t.id, t.name);
+  for (const e of tlib.listTokens()) if (!seen.has(e.id)) seen.set(e.id, e.name);
+  if (current && !seen.has(current)) seen.set(current, `${current} (missing)`);
+  return [["", "None"], ...[...seen].map(([id, name]) => [id, name])];
 }
 
 function openDialog() {

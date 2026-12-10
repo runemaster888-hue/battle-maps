@@ -225,7 +225,7 @@ export function buildSceneItems(map, opts = {}) {
         buildShape().shapeType("CIRCLE").width(unit * m.size * 0.75).height(unit * m.size * 0.75)
           .fillColor(col).fillOpacity(0.3).strokeColor(col).strokeOpacity(1).strokeWidth(unit * 0.04)
           .layer("DRAWING").position(P([m.x, m.y])).visible(false).locked(true)
-          .name(`Battle map marker: ${m.label || ""}`).metadata(meta(map, "marker")).build()
+          .name(`Battle map marker: ${m.label || ""}`).metadata(meta(map, "marker", m.token ? { [`${PLUGIN}/marker`]: { token: m.token, count: m.count || 1, label: m.label || "", unit, size: m.size } } : {})).build()
       );
       if (m.label) items.push(label(m.label, [m.x, m.y + m.size * 0.55], { color: "#ffffff", size: 0.2 }));
     }

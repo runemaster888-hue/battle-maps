@@ -1,0 +1,16 @@
+{
+  "manifest_version": 1,
+  "name": "Battle Tokens",
+  "version": "1.0.0",
+  "description": "Make enemy and NPC tokens (generated top-down or portrait art, or your own pictures) with Forge! stats, and drop a whole encounter onto Battle Maps markers.",
+  "author": "Matt",
+  "icon": "/battle-maps/tokens/icon.svg",
+  "homepage_url": "https://runemaster888-hue.github.io/battle-maps/tokens/editor.html",
+  "action": {
+    "title": "Battle Tokens",
+    "icon": "/battle-maps/tokens/icon.svg",
+    "popover": "/battle-maps/tokens/popover.html",
+    "width": 380,
+    "height": 620
+  }
+}

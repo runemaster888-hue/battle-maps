@@ -1,6 +1,6 @@
 ---
 name: battle-maps
-description: Make full-colour D&D battle maps (battlemap/1 JSON) that match the encounter locations in Matt's GM guides, for his Battle Maps editor and Owlbear Rodeo extension. Use when writing or revising a session/encounter guide with a fightable or explorable location, or whenever Matt asks for a battle map.
+description: Make full-colour D&D battle maps (battlemap/1 JSON) and matching enemy/NPC tokens that match the encounter locations and stat blocks in Matt's GM guides, for his Battle Maps and Battle Tokens Owlbear Rodeo extensions. Use when writing or revising a session/encounter guide with a fightable or explorable location, or whenever Matt asks for a battle map or tokens.
 ---
 
 # Battle maps for Matt's guides
@@ -10,8 +10,10 @@ Matt runs games in Owlbear Rodeo with **Smoke & Spectre** for fog. His **Battle 
 and imports it as an Owlbear scene with Smoke & Spectre walls, doors and windows plus hidden GM
 keys and markers (Owlbear's Dynamic Fog is supported too). Flames, water, lava and crystals
 animate live in Owlbear on their own, so placing those props and terrain is all it takes.
-His editor lets him tweak the same file by hand. Your job: write that file so the map matches
-the guide exactly: same places, same keys, same enemies.
+His editor lets him tweak the same file by hand. The file also carries the encounter's
+**tokens** (built from the guide's stat blocks): his **Battle Tokens** extension places them on
+the map's markers with HP, AC, speed and ability scores filled in for Forge!. Your job: write that
+file so the map matches the guide exactly: same places, same keys, same enemies, same stats.
 
 Read `references/format.md` before writing a map. `references/catalog.md` lists every
 material, wall, door and object. `examples/` has four complete maps (dungeon, forest road,
@@ -41,6 +43,10 @@ lava cavern, arena). Start from the closest one.
    sources the guide mentions) → areas → markers (one per creature group, label like
    `Cultists x3`, `size` 2+ for Large) → hazards (label with the rule, e.g. `Lava: 6d10 fire`).
    Keep area `notes` short and functional (Matt doesn't want dialogue or flavour text in prep).
+   Then **tokens**: one entry per distinct creature in the encounter, stats copied from the
+   guide's stat block (HP, AC, speed, CR, the six scores), closest `preset` plus `look` tweaks
+   so it matches the guide's description, `portrait` style for named NPCs and bosses. Give each
+   marker `token` + `count`. Format: the Tokens section of `references/format.md`.
 5. **Check**: `node battlemap.mjs check map.json`. Fix every warning (most often: a door not
    on a wall, or something outside the map).
 6. **Look at it.** Render the GM version small and read the image:
@@ -48,13 +54,17 @@ lava cavern, arena). Start from the closest one.
    Check: doors are in walls and lead somewhere; nothing sits inside a wall; rooms connect the
    way the guide says; keys and markers are where the guide puts them; paths reach the map
    edge; the scale feels right. Fix and re-render until it's right.
+   Then `node battlemap.mjs tokens map.json --out tokens.png`: every marker with creatures has
+   a token, counts match the guide, and each token looks like the guide's description.
 7. **Deliver** the file named `<slug>.battlemap.json` plus the GM preview PNG. If Matt wants to
    skip the extension, also make `node battlemap.mjs uvtt map.json` (a `.dd2vtt` he can load
    with Smoke & Spectre's Import, which brings real torchlights). In the guide,
    under the location heading, add one line: `Map: <title> (<slug>.battlemap.json): keys A1–A5`.
    Tell Matt once (not every time) how to load it: Owlbear → Battle Maps → Import file (or
    Paste JSON) → New scene; or open it in the editor to tweak first. Lights then arrive as hidden
-   markers he turns on with right-click → Create Torchlight.
+   markers he turns on with right-click → Create Torchlight. Tokens come in with the map;
+   in Owlbear he opens Battle Tokens → Place at markers (first time per token, Owlbear asks for
+   an upload folder and he picks the uploaded pictures once).
 
 ## Setup (once per session)
 

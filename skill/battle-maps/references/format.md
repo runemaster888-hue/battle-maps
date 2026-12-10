@@ -149,6 +149,49 @@ Never drawn on the player image; in Owlbear they are hidden items only the GM se
 - `areas.key` must match the guide's keys exactly.
 - Marker colours: red, orange, yellow, green, blue, purple, white, black (or `#hex`). `size` 2+ for Large creatures.
 - Hazard kinds: `difficult`, `hazard`, `cover`, `elevation`. Any shape works, `path` included.
+- A marker can name a token: `"token": "cultist", "count": 3` (see Tokens). Battle Tokens then
+  places 3 Cultist tokens around that spot with one click.
+
+## Tokens
+
+A map can carry its creatures as `tokens` (battletoken/1 objects). Importing the map into
+Battle Maps or Battle Tokens adds them to Matt's token library (tokens he already has with the
+same id are kept as his version). Markers point at them by `id`.
+
+```json
+"markers": [{ "label": "Cultists x3", "x": 15.5, "y": 12.5, "color": "red", "token": "cultist", "count": 3 }],
+"tokens": [
+  { "id": "cultist", "name": "Cultist", "preset": "cultist",
+    "stats": { "hp": 9, "ac": 12, "speed": 30, "cr": "1/8", "str": 11, "dex": 12, "con": 10, "int": 10, "wis": 11, "cha": 10 },
+    "notes": "Scimitar +3, 1d6+1" },
+  { "id": "cult-priest", "name": "Cult priest", "preset": "cultist", "style": "portrait",
+    "look": { "outfit": "#2a2a2a", "trim": "#a1302a", "weapon": "staff", "offhand": "orb", "beard": "short", "hair": "#8a8a8a" },
+    "stats": { "hp": 33, "ac": 13, "speed": 30, "cr": "2" } }
+]
+```
+
+- `id`: lowercase slug, unique, and specific enough not to collide across sessions when the
+  creature is a named or campaign-specific one (`khoravolir-ash-cultist`, not `cultist`).
+  Generic creatures can use generic ids (`wolf`), so they're reused from the library.
+- `preset` gives a body, look, size, side and default stats; anything you set overrides it.
+  `node battlemap.mjs token-catalog` lists presets, bodies and every look option.
+- `allegiance`: `enemy` (red ring), `npc` (gold), `ally` (blue), `neutral` (grey).
+- `size`: tiny, small, medium, large (2×2), huge (3×3), gargantuan (4×4).
+- `style`: `topdown` (seen from above, default) or `portrait` (head and shoulders). Matt can
+  switch either way in the editor. Use portrait for named NPCs and bosses, top-down for mooks.
+- `body`: humanoid, skeleton, beast, dragon, spider, ooze, elemental, bird, serpent. `look`
+  fields depend on the body (colours are `#hex`).
+- `stats` (all optional numbers, `cr` is text): hp, maxHp (defaults to hp), ac, speed, init,
+  str, dex, con, int, wis, cha. Placed tokens carry hp, maxHp, ac, speed and the six scores in
+  Forge!'s fields (`com.battle-system.forge/Z005` HP, `Z006` max HP, `Z007` AC, `Z008` speed,
+  `Z017`–`Z022` STR–CHA), the same ones Matt's D&D Beyond bridge writes.
+- `count` on a token is only the editor's default group size; the marker's `count` decides
+  how many get placed.
+- Own pictures (`"art": "image"`) are added by Matt in the editor; don't write those.
+
+A tokens file on its own is `{ "format": "battletokens/1", "tokens": [ ... ] }` (Battle
+Tokens → Paste JSON). Check and preview: `node battlemap.mjs tokens map.json --out tokens.png`
+prints each marker's token and renders a sheet.
 
 ## Animation
 
@@ -163,6 +206,10 @@ boats, trees on the bank) are left out of the shimmer automatically.
 - The GM can switch all animations off for the room from the popover.
 
 ## What happens in Owlbear
+
+Battle Tokens (a second Owlbear extension from the same repo) shows "Encounter on this map"
+when the scene has markers with tokens, and places them all (numbered, enemies hidden if the GM
+wants) with stats filled in. Each token's picture is uploaded to Owlbear once.
 
 "New scene" renders the map at 150 px per square (smaller for huge maps), uploads it as the
 scene's base map on a 5 ft grid with fog fill on, and adds an invisible animation item, hidden

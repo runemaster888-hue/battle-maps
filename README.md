@@ -11,6 +11,9 @@ Owlbear Rodeo extension that imports a map as a ready-to-play scene:
 - Universal VTT (.dd2vtt) export, which Smoke & Spectre's own Import turns into a scene with torchlights
 - GM-only area keys, enemy markers and hazards (hidden from players)
 - the same file can be written by Claude from a session guide, tweaked in the editor, and re-imported
+- **Battle Tokens**, a companion extension: enemy and NPC tokens (generated top-down or
+  portrait art, or your own pictures) with HP, AC, speed and ability scores for Forge!, placed
+  on the map's markers in one click
 
 ## Install in Owlbear Rodeo
 
@@ -20,6 +23,9 @@ Owlbear Rodeo extension that imports a map as a ready-to-play scene:
 3. Keep **Smoke & Spectre** (or Owlbear's **Dynamic Fog**) enabled in the room.
 4. A map icon appears in the top-left toolbar. At the top of its popover, pick which fog
    extension you use (Smoke & Spectre is the default).
+5. For tokens, add a second custom extension:
+   `https://runemaster888-hue.github.io/battle-maps/tokens/manifest.json`. It shares its
+   token library with Battle Maps (same site), so maps that bring tokens fill it automatically.
 
 ## Use
 
@@ -54,6 +60,29 @@ Alt turns snapping off. Ctrl+Z / Ctrl+Shift+Z undo/redo, Ctrl+D duplicate, Delet
 arrows nudge, G toggles the grid, 0 fits the map. Maps autosave in the browser; **Save file**
 downloads the JSON, **Export image** saves a player or GM PNG.
 
+## Tokens
+
+**Battle Tokens** makes a token for every kind of creature: pick a starting point (guard,
+cultist, mage, orc, wolf, young dragon, ooze, fire elemental… 27 of them), then change the side
+(enemy / NPC / ally / neutral sets the ring colour), size, style (**top-down** or **portrait**),
+colours, gear and stats. **🎲 Randomise** varies it so a group doesn't look identical. **My
+picture** frames your own art instead (drag to move, scroll to zoom).
+
+- **From Claude:** maps Claude writes include their tokens, with stats from the guide's stat
+  blocks, and each enemy marker names its token and how many. Importing the map adds them to
+  your library (a token you already have with the same id is kept as yours).
+- **In Owlbear:** open Battle Tokens with the map's scene open. **Encounter on this map** lists
+  the creatures; **Place at N markers** drops them all, numbered (Cultist 1, 2, 3), with Forge!
+  stats in the same fields the D&D Beyond bridge uses. Enemies arrive hidden if
+  **Place enemies hidden** is on. **Add** on any token puts copies in the middle of your view.
+- **First time for each token:** Owlbear asks for an upload folder, then shows its image
+  picker; select the new picture(s). That links them, so later placements are instant. If you
+  change how a token looks, it uploads the new picture the next time.
+- **Anywhere else:** the editor works on its own at
+  `https://runemaster888-hue.github.io/battle-maps/tokens/editor.html`, and **Download PNG**
+  saves the token (a group downloads numbered copies) for any VTT.
+- In the map editor, a marker's **Token** and **Count** fields link it to a token.
+
 **Map already in a scene?** Select the map image in Owlbear, then **Walls → selected map**
 rebuilds walls, doors, lights, animations and GM notes aligned to it (this is also how to add
 animations to a scene made before they existed). Use this if the walls ever land
@@ -75,11 +104,13 @@ node tests/swatches.mjs && node tests/stands.mjs # texture and prop sheets in /t
 - `src/anim.js`: the animated overlays (map → compact spec → SkSL shader)
 - `src/editor/`: the editor; `src/obr/`: the Owlbear popover, scene import and the background
   script that runs the animations on every player's screen
+- `src/tokens/`: Battle Tokens (catalog and presets, battletoken/1 format, renderer, library,
+  editor, Owlbear popover); `node tests/tokens_sheet.mjs /tmp/t.png topdown` draws every preset
 - `node tests/anim_preview.mjs map.json /tmp/frames 40 30 15` renders animation frames with
   CanvasKit (Skia, the same engine Owlbear draws with)
 - `skill/battle-maps/`: the Claude skill (format reference, catalog, CLI renderer, examples)
 
 The format is documented in `skill/battle-maps/references/format.md`.
 
-Maps are stored in the browser's local storage, per browser. Use **Save file** / **Download
-JSON** to move them between computers.
+Maps and tokens are stored in the browser's local storage, per browser. Use **Save file** /
+**Download JSON** (maps) and **Export all** (tokens) to move them between computers.

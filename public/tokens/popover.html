@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Battle Tokens</title>
+<style>
+  :root { --panel2: #262a3c; --line: #33384d; --text: #e6e8ef; --muted: #9aa0b4; --accent: #bb99ff; --accent2: #8f6bea; --danger: #ff6b6b; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: transparent; color: var(--text); font: 13px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  body { padding: 12px; }
+  body.busy button { pointer-events: none; opacity: 0.6; }
+  h1 { font-size: 16px; margin: 0 0 8px; }
+  button { font: inherit; color: inherit; background: var(--panel2); border: 1px solid var(--line); border-radius: 6px; padding: 5px 9px; cursor: pointer; }
+  button:hover { border-color: var(--accent2); }
+  button.primary { background: var(--accent2); border-color: var(--accent); color: #fff; }
+  button.danger { color: var(--danger); }
+  button.icon { padding: 5px 8px; }
+  input, textarea { font: inherit; color: var(--text); background: rgba(0,0,0,0.3); border: 1px solid var(--line); border-radius: 6px; padding: 5px 7px; }
+  textarea { width: 100%; font: 12px ui-monospace, Menlo, monospace; }
+  #search { width: 100%; margin-bottom: 8px; }
+  input.count { width: 52px; }
+  .actions { display: flex; gap: 5px; flex-wrap: wrap; align-items: center; }
+  header { margin-bottom: 10px; }
+  .paste { margin-bottom: 10px; }
+  .paste .actions { margin-top: 6px; }
+  .status { background: rgba(0,0,0,0.25); border: 1px solid var(--line); border-radius: 8px; padding: 8px; margin-bottom: 10px; }
+  .status p { margin: 0; color: var(--muted); line-height: 1.4; }
+  .status .act:not(:empty) { margin-top: 8px; }
+  .status.err { border-color: var(--danger); } .status.err p { color: var(--danger); }
+  .status.warn { border-color: #ffc53d; } .status.ok p { color: #b4f1b4; }
+  .enc { background: rgba(143,107,234,0.12); border: 1px solid var(--accent2); border-radius: 10px; padding: 8px; margin-bottom: 10px; }
+  .enc-list { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0 8px; }
+  .enc-list span { background: var(--panel2); border-radius: 10px; padding: 2px 8px; font-size: 12px; }
+  .enc-list span.missing { color: var(--danger); text-decoration: line-through; }
+  .enc-note { margin: 0 0 8px; color: var(--muted); font-size: 12px; }
+  .toggle { display: flex; align-items: center; gap: 6px; margin: 0 0 10px; color: var(--muted); font-size: 12px; cursor: pointer; }
+  .card { background: rgba(255,255,255,0.04); border: 1px solid var(--line); border-radius: 10px; padding: 8px; margin-bottom: 8px; }
+  .card .row { display: flex; gap: 10px; align-items: center; margin-bottom: 8px; }
+  .card img, .nothumb { width: 48px; height: 48px; border-radius: 50%; flex: none; background: #111; }
+  .meta { display: flex; flex-direction: column; min-width: 0; }
+  .meta b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .meta small { color: var(--muted); }
+  .more { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+  .more[hidden], .paste[hidden], .status[hidden], .enc[hidden] { display: none; }
+  .empty { color: var(--muted); }
+  footer { color: var(--muted); font-size: 11.5px; margin-top: 12px; line-height: 1.4; }
+</style>
+</head>
+<body>
+<script type="module" src="popover.js"></script>
+</body>
+</html>
