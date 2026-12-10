@@ -6,6 +6,9 @@
 //   node battlemap.mjs tokens map-or-pack.json [--out sheet.png] [--png-dir dir]  (check + render tokens)
 //   node battlemap.mjs token-catalog      (token bodies, presets and look options)
 //   node battlemap.mjs forge map-or-pack.json [token-id]   (Forge! unit JSON for a token)
+//   node battlemap.mjs assets asset-list.txt words… [--cat prop|texture|token|structure] [--limit 40]
+//                                         (search Matt's exported asset name list)
+//   node battlemap.mjs check map.json --assets asset-list.txt   (also checks asset names)
 import { readFileSync, writeFileSync } from "node:fs";
 import { basename } from "node:path";
 import { normalize } from "../src/spec.js";
@@ -17,6 +20,24 @@ import { normalizePack } from "../src/tokens/spec.js";
 import { renderToken } from "../src/tokens/render.js";
 import { PRESETS, BODIES, CHOICES, LOOK_FIELDS, SIZES, ALLEGIANCE } from "../src/tokens/catalog.js";
 import { toForgeTemplate, toForge, fitMetadata } from "../src/tokens/forge.js";
+import { parseAssetList, assetKey, assetName, footprint, words as assetWords } from "../src/assets/names.js";
+
+function readAssetList(path) {
+  const text = readFileSync(path, "utf8");
+  const rows = [];
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line || line.startsWith("#")) continue;
+    const parts = line.split("\t");
+    const p = parts.pop(), cat = parts[0] || "";
+    rows.push({ path: p, cat, key: assetKey(p), name: assetName(p), w: assetWords(p) });
+  }
+  return rows;
+}
+function nearest(rows, ref, n = 3) {
+  const terms = assetWords(assetName(ref)).split(" ").filter((t) => t.length > 1);
+  return rows.map((r) => ({ r, score: terms.filter((t) => r.w.includes(t)).length })).filter((x) => x.score).sort((a, b) => b.score - a.score).slice(0, n).map((x) => x.r.name);
+}
 
 const [cmd, file, ...rest] = process.argv.slice(2);
 const opt = (name, d) => { const i = rest.indexOf(`--${name}`); return i >= 0 ? (rest[i + 1] && !rest[i + 1].startsWith("--") ? rest[i + 1] : true) : d; };
@@ -35,6 +56,16 @@ if (cmd === "token-catalog") {
   console.log("BODIES:", Object.keys(BODIES).join(", "));
   console.log("SIZES:", Object.keys(SIZES).join(", "), "| ALLEGIANCE:", Object.keys(ALLEGIANCE).join(", "), "| style: topdown, portrait | ring: metal, simple, none");
   for (const [b, fields] of Object.entries(LOOK_FIELDS)) console.log(`LOOK ${b}:`, fields.map((f) => CHOICES[f] ? `${f}=${CHOICES[f].join("/")}` : f === "tusks" ? "tusks=true/false" : `${f}=#hex`).join(" "));
+  process.exit(0);
+}
+if (cmd === "assets" && file) {
+  const rows = readAssetList(file);
+  const terms = rest.filter((r, i) => !r.startsWith("--") && !(rest[i - 1] || "").startsWith("--")).map((t) => t.toLowerCase());
+  const cat = typeof opt("cat") === "string" ? opt("cat") : "";
+  const limit = +opt("limit", 40);
+  const hits = rows.filter((r) => (!cat || r.cat === cat) && terms.every((t) => r.w.includes(t)));
+  for (const r of hits.slice(0, limit)) { const fp = footprint(r.name); console.log(`${r.cat || "?"}\t${fp ? `${fp[0]}x${fp[1]}` : "?"}\t${r.name}\t(${r.path})`); }
+  console.log(`${hits.length} match${hits.length === 1 ? "" : "es"} of ${rows.length}${hits.length > limit ? ` (showing ${limit}; add words or --limit)` : ""}`);
   process.exit(0);
 }
 if (cmd === "forge" && file) {
@@ -87,6 +118,17 @@ if (!["check", "render", "uvtt"].includes(cmd) || !file) {
 }
 const { map, warnings } = normalize(JSON.parse(readFileSync(file, "utf8")));
 const issues = lintMap(map);
+const listPath = typeof opt("assets") === "string" ? opt("assets") : null;
+const refs = [...map.objects.filter((o) => o.asset).map((o) => o.asset), ...[...map.terrain, ...map.rooms].filter((r) => r.texture).map((r) => r.texture), ...(map.baseTexture ? [map.baseTexture] : []), ...(map.tokens || []).filter((t) => t.art === "asset").map((t) => t.asset)];
+if (refs.length) {
+  if (listPath) {
+    const rows = readAssetList(listPath);
+    const keys = new Set(rows.map((r) => r.key));
+    for (const ref of new Set(refs)) if (!keys.has(assetKey(ref))) issues.push(`asset "${ref}" isn't in ${basename(listPath)}${nearest(rows, ref).length ? ` (close: ${nearest(rows, ref).join(", ")})` : ""}`);
+  }
+  const noSize = map.objects.filter((o) => o.asset && !footprint(o.asset) && o.type === "asset");
+  console.log(`assets: ${new Set(refs).size} used${listPath ? "" : " (pass --assets asset-list.txt to check names)"}; previews draw them as labelled boxes${noSize.length ? `; ${noSize.length} without a size in the name use their w/h` : ""}`);
+}
 for (const w of [...warnings, ...issues]) console.log("warning:", w);
 const fog = fogWalls(map);
 console.log(`${map.title}: ${map.width}x${map.height} squares | ${map.terrain.length} terrain, ${map.rooms.length} rooms, ${map.walls.length} walls, ${map.doors.length} doors, ${map.objects.length} objects, ${map.lights.length} lights | ${map.areas.length} keys: ${map.areas.map((a) => a.key).join(", ")} | fog: ${fog.length} wall lines, ${fog.reduce((n, l) => n + (l.doors?.length || 0), 0)} doors`);

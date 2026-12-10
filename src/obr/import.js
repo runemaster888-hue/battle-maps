@@ -51,7 +51,7 @@ export async function renderForOwlbear(map, onProgress = () => {}) {
   let ppc = exportPpc(map);
   for (let attempt = 0; attempt < 3; attempt++) {
     onProgress(`Rendering ${map.width}×${map.height} map at ${ppc}px per square…`, 0.1);
-    const canvas = await renderMap(map, browserEnv, { ppc, onProgress: (stage, p) => onProgress(`Rendering: ${stage}…`, 0.1 + p * 0.7) });
+    const canvas = await renderMap(map, browserEnv, { ppc, placeholders: false, onProgress: (stage, p) => onProgress(`Rendering: ${stage}…`, 0.1 + p * 0.7) });
     onProgress("Compressing image…", 0.85);
     for (const [type, q] of [["image/webp", 0.9], ["image/webp", 0.8], ["image/jpeg", 0.85], ["image/jpeg", 0.72]]) {
       const blob = await toBlob(canvas, type, q);
@@ -283,7 +283,7 @@ export async function createScene(map, onProgress = () => {}) {
     .description(`${PLUGIN}:${map.id}`)
     .locked(true)
     .build();
-  const thumbCanvas = await renderMap(map, browserEnv, { ppc: Math.max(8, Math.floor(512 / Math.max(map.width, map.height))) });
+  const thumbCanvas = await renderMap(map, browserEnv, { placeholders: false, ppc: Math.max(8, Math.floor(512 / Math.max(map.width, map.height))) });
   const thumbnail = await toBlob(thumbCanvas, "image/jpeg", 0.8);
   const scene = buildSceneUpload()
     .name(map.title)

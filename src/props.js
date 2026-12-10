@@ -869,9 +869,45 @@ export const PROP_DRAW = {
     ctx.restore();
     for (const y of [-H * 0.12, H * 0.18]) woodRect(ctx, -W * 0.4, y, W * 0.8, u * 0.12, u, rng, "#6a4529", { planks: 1 });
   },
+  // an asset whose picture isn't available here (another browser, or the command line)
+  asset(ctx, { w, h, u, o }) {
+    ctx.save();
+    ctx.fillStyle = "rgba(120,90,200,0.18)";
+    ctx.strokeStyle = "rgba(200,180,255,0.9)";
+    ctx.lineWidth = Math.max(1, u * 0.03);
+    ctx.setLineDash([u * 0.12, u * 0.08]);
+    ctx.beginPath(); ctx.rect(-w / 2, -h / 2, w, h); ctx.fill(); ctx.stroke();
+    ctx.setLineDash([]);
+    const name = String(o?.asset || "asset").split(/[\\/]/).pop().replace(/\.(png|webp|jpe?g)$/i, "");
+    const size = Math.max(7, Math.min(u * 0.22, (w * 1.6) / Math.max(4, name.length)));
+    ctx.font = `${size}px sans-serif`; ctx.fillStyle = "#efe8ff"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText(name.length > 28 ? name.slice(0, 27) + "…" : name, 0, 0, w * 0.95);
+    ctx.restore();
+  },
 };
 
+// Pictures from the user's own asset folder, by asset key (filled in the browser by
+// assets/library.js; empty in Node, where asset objects fall back to their type)
+export const ASSET_IMAGES = new Map();
+const keyOf = (ref) => String(ref || "").split(/[\\/]/).pop().replace(/\.(png|webp|jpe?g)$/i, "").trim().toLowerCase();
+export function assetImage(ref) { return ref ? ASSET_IMAGES.get(keyOf(ref)) || null : null; }
+
+function drawAssetImage(ctx, o, u, a) {
+  ctx.save();
+  ctx.translate(o.x * u, o.y * u);
+  if (o.rotation) ctx.rotate((o.rotation * Math.PI) / 180);
+  if (o.flip) ctx.scale(-1, 1);
+  const w = o.w * u, h = o.h * u;
+  ctx.imageSmoothingEnabled = true;
+  try { ctx.imageSmoothingQuality = "high"; } catch {}
+  if (o.opacity != null) ctx.globalAlpha = o.opacity;
+  ctx.drawImage(a.img, -w / 2, -h / 2, w, h);
+  ctx.restore();
+}
+
 export function drawProp(ctx, o, u, rng) {
+  const a = o.asset ? assetImage(o.asset) : null;
+  if (a) return drawAssetImage(ctx, o, u, a);
   const fn = PROP_DRAW[o.type];
   if (!fn) return;
   ctx.save();

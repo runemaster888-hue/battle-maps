@@ -8,6 +8,16 @@ import { SIZES } from "./catalog.js";
 import { toForge, fitMetadata, FORGE_NS, FORGE_NAME, FORGE_FIELDS } from "./forge.js";
 import { getOwlbearImage, setOwlbearImage, renderHash } from "./library.js";
 import { PLUGIN as MAPS_PLUGIN } from "../obr/constants.js";
+import { loadForMap } from "../assets/library.js";
+import { ASSET_IMAGES } from "../props.js";
+import { assetKey } from "../assets/names.js";
+
+// A token can use a picture from the GM's asset folder; null when it isn't available here
+export async function assetPicture(token) {
+  if (token.art !== "asset" || !token.asset) return null;
+  await loadForMap([token.asset], { tag: "token", maxSide: 768 });
+  return ASSET_IMAGES.get(`${assetKey(token.asset)}@token`)?.img || null;
+}
 
 export const TOKENS_PLUGIN = "io.github.runemaster888-hue.battle-tokens";
 export const TOKEN_KEY = `${TOKENS_PLUGIN}/token`;
@@ -24,6 +34,11 @@ export function loadImage(src) {
 
 // Render a token to a canvas in the browser (loads its own picture if it has one)
 export async function drawToken(token, opts = {}) {
+  if (token.art === "asset") {
+    const pic = await assetPicture(token).catch(() => null);
+    // without the folder, fall back to the generated look
+    return renderToken(pic ? { ...token, art: "image" } : { ...token, art: "generated" }, browserEnv, { ...opts, image: pic });
+  }
   const image = token.art === "image" && token.image?.data ? await loadImage(token.image.data) : null;
   return renderToken(token, browserEnv, { ...opts, image });
 }
@@ -45,6 +60,9 @@ const descOf = (t) => `battle-tokens:${t.id}:${renderHash(t)}`;
 // Returns true when Owlbear confirmed the upload, false when it is still waiting on the dialog.
 export async function uploadTokens(tokens, onProgress = () => {}) {
   const uploads = [];
+  const noPic = [];
+  for (const t of tokens) if (t.art === "asset" && !(await assetPicture(t).catch(() => null))) noPic.push(t.name);
+  if (noPic.length) { const e = new Error(`These use pictures from your asset folder that aren't loaded here: ${noPic.join(", ")}.`); e.code = "assets"; throw e; }
   for (const [i, t] of tokens.entries()) {
     onProgress(`Drawing ${t.name}…`, 0.1 + (0.5 * i) / tokens.length);
     const blob = await tokenBlob(t);

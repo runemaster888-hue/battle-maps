@@ -25,6 +25,7 @@
   .status p { margin: 6px 0 0; color: var(--muted); }
   .status.err { border-color: var(--danger); } .status.err p { color: var(--danger); }
   .status.warn { border-color: #ffc53d; } .status.ok p { color: #b4f1b4; }
+  .status .act:not(:empty) { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 8px; }
   .status .bar { height: 4px; border-radius: 2px; background: var(--accent); width: 0; transition: width 0.3s; }
   .card { background: rgba(255,255,255,0.04); border: 1px solid var(--line); border-radius: 10px; padding: 8px; margin-bottom: 8px; }
   .card .row { display: flex; gap: 10px; align-items: center; margin-bottom: 8px; }

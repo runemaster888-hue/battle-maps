@@ -1,6 +1,6 @@
 ---
 name: battle-maps
-description: Make full-colour D&D battle maps (battlemap/1 JSON) and matching enemy/NPC tokens that match the encounter locations and stat blocks in Matt's GM guides, for his Battle Maps and Battle Tokens Owlbear Rodeo extensions. Use when writing or revising a session/encounter guide with a fightable or explorable location, or whenever Matt asks for a battle map or tokens.
+description: Make full-colour D&D battle maps (battlemap/1 JSON) and matching enemy/NPC tokens that match the encounter locations and stat blocks in Matt's GM guides, for his Battle Maps and Battle Tokens Owlbear Rodeo extensions, optionally using his Forgotten Adventures assets by name. Use when writing or revising a session/encounter guide with a fightable or explorable location, or whenever Matt asks for a battle map or tokens.
 ---
 
 # Battle maps for Matt's guides
@@ -52,8 +52,9 @@ lava cavern, arena). Start from the closest one.
    `look` tweaks so it matches the guide's description, `portrait` style for named NPCs and
    bosses. Give each creature marker `token` + `count`. Format: the Tokens section of
    `references/format.md`.
-5. **Check**: `node battlemap.mjs check map.json`. Fix every warning (most often: a door not
-   on a wall, or something outside the map).
+5. **Check**: `node battlemap.mjs check map.json` (add `--assets asset-list.txt` when using his
+   FA pictures). Fix every warning (most often: a door not on a wall, something outside the
+   map, or an asset name that isn't in his list).
 6. **Look at it.** Render the GM version small and read the image:
    `node battlemap.mjs render map.json --gm --ppc 40 --out map-gm.png`.
    Check: doors are in walls and lead somewhere; nothing sits inside a wall; rooms connect the
@@ -71,6 +72,14 @@ lava cavern, arena). Start from the closest one.
    markers he turns on with right-click → Create Torchlight. Tokens come in with the map;
    in Owlbear he opens Battle Tokens → Place at markers (first time per token, Owlbear asks for
    an upload folder and he picks the uploaded pictures once).
+
+## Matt's Forgotten Adventures assets
+
+If an `asset-list.txt` is available (attached in the chat or in the Project's files), use his
+FA pictures for furniture, clutter, floors and creature tokens, by name, following "Matt's asset
+folder" in `references/format.md`: search the list, give each picture object the built-in
+`type` it stands for, and run `check --assets` before delivering. Never ask for or handle the
+images themselves; his browser loads them from his folder. Without the list, use built-ins.
 
 ## Setup (once per session)
 

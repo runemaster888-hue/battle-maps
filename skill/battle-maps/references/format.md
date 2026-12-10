@@ -154,6 +154,52 @@ sees; area keys are left out of the scene unless the GM switches them on.
 - A marker can name a token: `"token": "cultist", "count": 3` (see Tokens). Battle Tokens then
   places 3 Cultist tokens around that spot with one click.
 
+## Matt's asset folder (Forgotten Adventures)
+
+Matt owns a large Forgotten Adventures (FA) collection. Maps and tokens can use its pictures
+**by name only**: the editor and Owlbear load the images from his own folder in his browser.
+The art is never in the map file, the repo, or this conversation. Don't ask him for the images.
+
+The names come from `asset-list.txt`, which he exports from the editor (Map settings → My
+assets → Export name list for Claude): one line per picture, `category<TAB>path`. Search it:
+
+```bash
+node battlemap.mjs assets asset-list.txt table round            # words in any order
+node battlemap.mjs assets asset-list.txt brazier --cat prop
+node battlemap.mjs assets asset-list.txt cultist --cat token
+node battlemap.mjs check map.json --assets asset-list.txt       # every name exists?
+```
+
+```json
+"objects": [
+  { "asset": "Table_Round_Wooden_A1_2x2", "type": "table", "x": 12, "y": 9 },
+  { "asset": "Brazier_Iron_Lit_A1_1x1", "type": "brazier", "x": 9.5, "y": 14.5 },
+  { "asset": "Rug_Ornate_Red_A1", "w": 3, "h": 2, "layer": "floor", "x": 15, "y": 8 }
+],
+"rooms":   [{ "shape": "rect", "x": 2, "y": 2, "w": 8, "h": 6, "floor": "stone", "texture": "Stone_Tiles_Grey_A_Texture", "wall": "stone" }],
+"terrain": [{ "material": "grass", "texture": "Grass_Lush_A_Texture", "textureScale": 4, "shape": "rect", "x": 0, "y": 0, "w": 30, "h": 20 }],
+"baseTexture": "Dirt_Path_A_Texture"
+```
+
+- `asset`: the picture's name (file name without extension, as in the list; a folder path
+  works too when two pictures share a name). Size: names ending in `_WxH` size themselves;
+  otherwise give `w`/`h` in squares.
+- `type` (optional): the built-in object it stands for. It keeps that object's behaviour
+  (braziers and torches still give light and flicker, pillars and statues still block sight)
+  and is drawn wherever the picture isn't available. Always set it when one fits; leave it out
+  for pure decoration.
+- `layer`: `floor` (rugs, debris, blood), `object` (default), `canopy` (over everything:
+  tree crowns, rafters). `rotation` in degrees, `"flip": true` mirrors.
+- `texture` on terrain, rooms (and `baseTexture` on the map) tiles a picture over the area
+  instead of the built-in texture; `material`/`floor` still decides edges, walls and animation,
+  so pick the matching one. `textureScale`: squares one copy covers (default from the name or
+  its pixel size).
+- Tokens: `"art": "asset", "asset": "Cultist_Red_Robe_A1"` uses his FA token; keep a `preset`
+  (and `look`) as the stand-in.
+- The command-line renders draw pictures as labelled boxes (stand-ins for objects with a
+  `type`); say so when you show a preview. In his editor and in Owlbear they're the real art.
+- Only use names that are in his list (the check above). Without a list, use built-in objects.
+
 ## Tokens
 
 A map can carry its creatures as `tokens` (battletoken/1 objects). Importing the map into

@@ -61,6 +61,28 @@ Alt turns snapping off. Ctrl+Z / Ctrl+Shift+Z undo/redo, Ctrl+D duplicate, Delet
 arrows nudge, G toggles the grid, 0 fits the map. Maps autosave in the browser; **Save file**
 downloads the JSON, **Export image** saves a player or GM PNG.
 
+## Your own assets (e.g. Forgotten Adventures)
+
+Point the editor at your asset folder (**Object tool → My assets → Choose asset folder**, or
+**Map settings → My assets**). It reads the file names, and you can then place any picture as an
+object, tile a picture over rooms, terrain or the base ground, and give tokens a picture from
+the folder. Pictures stay on your computer: maps store only names, and the few pictures a map
+uses are kept (downscaled) in your browser so it still renders later. Nothing goes to GitHub.
+
+- **Inside Owlbear** the editor and popovers run in a frame, so the browser asks you to pick
+  the folder and confirm ("upload" there means "let this page read it"; nothing leaves your
+  computer). Do it once in Owlbear; the pictures maps use are remembered there.
+- **Sizes:** names ending in `_2x3` size themselves; others use **Pixels per square** (200 by
+  default; change it if pictures come out too big or small).
+- **Acts like:** a picture can stand for a built-in object (a brazier picture still gives light
+  and flickers, a pillar picture still blocks sight). Where the picture isn't available, that
+  built-in is drawn instead.
+- **For Claude:** **Export name list for Claude** saves `asset-list.txt` (names only, no
+  images). Give it to Claude (or put it in your campaign Project) and the maps and tokens it
+  writes can use your assets by name.
+- Your licence from Forgotten Adventures covers using the art in your own games; don't commit
+  asset files to this repo or share exported token files that embed pictures.
+
 ## Tokens
 
 **Battle Tokens** makes a token for every kind of creature: pick a starting point (guard,

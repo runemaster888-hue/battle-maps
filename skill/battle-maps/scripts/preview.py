@@ -93,7 +93,7 @@ def main():
             x, y = dx * w / 2, dy * h / 2
             corners.append(P((o["x"] + x * math.cos(rot) - y * math.sin(rot), o["y"] + x * math.sin(rot) + y * math.cos(rot))))
         d.polygon(corners, fill=(240, 230, 200, 110), outline=(30, 25, 20, 220))
-        d.text(P((o["x"], o["y"])), o.get("type", "?")[:6], fill="#111", font=small, anchor="mm")
+        d.text(P((o["x"], o["y"])), (o.get("asset") or o.get("type", "?"))[:10], fill="#111", font=small, anchor="mm")
     for hz in m.get("hazards", []):
         s, pts = shape_poly(hz)
         if s == "path":

@@ -3,6 +3,7 @@
 
 import OBR from "@owlbear-rodeo/sdk";
 import * as tlib from "./library.js";
+import * as assets from "../assets/library.js";
 import { ALLEGIANCE, SIZES } from "./catalog.js";
 import { toForgeTemplate } from "./forge.js";
 import { drawToken, uploadTokens, pickUploaded, needsUpload, placeAtView, encounterMarkers, placeEncounter, syncStats, TOKEN_KEY } from "./obr.js";
@@ -52,7 +53,18 @@ async function withImages(tokens, then) {
   const missing = needsUpload(tokens);
   if (!missing.length) return then();
   status(`Uploading ${missing.length} token picture(s): choose a folder in Owlbear's dialog.`);
-  const done = await uploadTokens(missing, (m) => status(m));
+  let done;
+  try { done = await uploadTokens(missing, (m) => status(m)); }
+  catch (e) {
+    if (e.code !== "assets") throw e;
+    const st = assets.status();
+    status(`${e.message} Point Battle Tokens at your asset folder once; the pictures are remembered here after that.`, "warn",
+      [st.canReconnect ? "Reconnect asset folder" : "Choose asset folder", () => run("Reading your folder…", async () => {
+        if (st.canReconnect) await assets.reconnect(); else await assets.chooseFolder((m) => status(m));
+        await withImages(tokens, then);
+      })]);
+    return;
+  }
   pending = { tokens: missing, then };
   if (done) return pick();
   status("When Owlbear has finished uploading, pick the new token picture(s) so they can be reused.", "warn", ["Pick uploaded tokens", () => run("Opening Owlbear's picker…", pick)]);

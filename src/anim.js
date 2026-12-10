@@ -74,7 +74,7 @@ export function buildAnimSpec(map) {
 
   // objects that sit over water hide it (boats, bridges, trees on the bank)
   const objCuts = map.objects
-    .filter((o) => PROPS[o.type].layer !== "floor" || o.type === "rug")
+    .filter((o) => (o.layer || PROPS[o.type].layer) !== "floor" || o.type === "rug")
     .map((o) => ["o", R2(o.x), R2(o.y), R2(o.w * 0.48), R2(o.h * 0.48), R2((o.rotation || 0) * Math.PI / 180)]);
 
   order.forEach((e, i) => {

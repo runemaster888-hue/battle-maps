@@ -3,6 +3,7 @@
 import OBR from "@owlbear-rodeo/sdk";
 import * as lib from "../library.js";
 import { importTokens } from "../tokens/library.js";
+import * as assets from "../assets/library.js";
 import { createScene, uploadMapImage, addToSelectedMap, removeMapItems, browserEnv, downloadUvtt, getFogSystem, setFogSystem, FOG_SYSTEMS, getAnimationsOn, setAnimationsOn, getAreaKeysOn, setAreaKeysOn } from "./import.js";
 import { renderMap } from "../render.js";
 import { lintMap } from "../geometry.js";
@@ -23,12 +24,39 @@ const h = (tag, attrs = {}, ...kids) => {
 
 let busy = false;
 
-function status(msg, p = null, kind = "") {
+function status(msg, p = null, kind = "", actions = []) {
   const el = $("#status");
   el.className = "status " + kind;
   el.hidden = !msg;
   el.querySelector("p").textContent = msg || "";
   el.querySelector(".bar").style.width = p == null ? "0" : `${Math.round(p * 100)}%`;
+  const act = el.querySelector(".act");
+  act.innerHTML = "";
+  for (const [label, fn, cls] of actions) act.append(h("button", { class: cls || "", onclick: fn }, label));
+}
+
+// Maps can use pictures from the GM's own asset folder (read in this browser only).
+// Load them before rendering; if some aren't here, offer to connect the folder.
+async function withAssets(id, label, action) {
+  const map = lib.getMap(id);
+  const refs = assets.refsOf(map);
+  if (refs.length) {
+    status("Loading pictures from your asset folder…", 0.02);
+    const missing = await assets.loadForMap(refs);
+    if (missing.length) {
+      const st = assets.status();
+      status(`${missing.length} picture(s) this map uses aren't loaded in Owlbear yet (${missing.slice(0, 2).join(", ")}${missing.length > 2 ? "…" : ""}). Point Battle Maps at your asset folder once and they're remembered here.`, null, "warn", [
+        [st.canReconnect ? "Reconnect asset folder" : "Choose asset folder", async () => {
+          status("Reading your folder…", 0.05);
+          if (st.canReconnect) await assets.reconnect(); else await assets.chooseFolder((m) => status(m, 0.1));
+          withAssets(id, label, action);
+        }, "primary"],
+        ["Make it without them", () => run(label, (p) => action(lib.getMap(id), p))],
+      ]);
+      return;
+    }
+  }
+  run(label, (p) => action(lib.getMap(id), p));
 }
 
 async function run(label, fn) {
@@ -71,7 +99,8 @@ function importText(text) {
 async function makeThumb(map) {
   try {
     const ppc = Math.max(4, Math.floor(200 / Math.max(map.width, map.height)));
-    const c = await renderMap(map, browserEnv, { ppc });
+    await assets.loadForMap(assets.refsOf(map));
+    const c = await renderMap(map, browserEnv, { ppc, placeholders: false });
     const t = document.createElement("canvas");
     const k = 168 / Math.max(c.width, c.height);
     t.width = Math.round(c.width * k); t.height = Math.round(c.height * k);
@@ -90,8 +119,8 @@ function renderList() {
   }
   for (const e of maps) {
     const more = h("div", { class: "more", hidden: true },
-      h("button", { title: "Universal VTT file for Smoke & Spectre's Import (makes real torchlights)", onclick: () => run("Building .dd2vtt…", (p) => downloadUvtt(lib.getMap(e.id), p)) }, "Download .dd2vtt"),
-      h("button", { onclick: () => run("Uploading image…", (p) => uploadMapImage(lib.getMap(e.id), p)) }, "Upload image only"),
+      h("button", { title: "Universal VTT file for Smoke & Spectre's Import (makes real torchlights)", onclick: () => withAssets(e.id, "Building .dd2vtt…", downloadUvtt) }, "Download .dd2vtt"),
+      h("button", { onclick: () => withAssets(e.id, "Uploading image…", uploadMapImage) }, "Upload image only"),
       h("button", { onclick: () => run("Removing…", async (p) => { const n = await removeMapItems(e.id); p(n ? `Removed ${n} walls, lights and notes from this scene.` : "Nothing from this map in this scene.", 1); }) }, "Remove walls from scene"),
       h("button", { onclick: () => { const m = lib.getMap(e.id); const a = h("a", { href: URL.createObjectURL(new Blob([JSON.stringify(m, null, 2)], { type: "application/json" })), download: `${m.id}.json` }); document.body.append(a); a.click(); a.remove(); } }, "Download JSON"),
       h("button", { class: "danger", onclick: () => { if (confirm(`Delete “${e.title}” from this browser?`)) { lib.deleteMap(e.id); renderList(); } } }, "Delete"));
@@ -100,7 +129,7 @@ function renderList() {
         e.thumb ? h("img", { src: e.thumb, alt: "" }) : h("div", { class: "nothumb" }, "no preview"),
         h("div", { class: "meta" }, h("b", { title: e.title }, e.title), h("small", {}, `${e.width}×${e.height} squares`))),
       h("div", { class: "actions" },
-        h("button", { class: "primary", title: "Render the map and save it as a new Owlbear scene with walls, doors and lights", onclick: () => run("Creating scene…", (p) => createScene(lib.getMap(e.id), p)) }, "New scene"),
+        h("button", { class: "primary", title: "Render the map and save it as a new Owlbear scene with walls, doors and lights", onclick: () => withAssets(e.id, "Creating scene…", createScene) }, "New scene"),
         h("button", { title: "Select the map image in the current scene first", onclick: () => run("Adding walls…", (p) => addToSelectedMap(lib.getMap(e.id), p)) }, "Walls → selected map"),
         h("button", { onclick: () => openEditor(e.id) }, "Edit"),
         h("button", { class: "icon", title: "More", onclick: () => { more.hidden = !more.hidden; } }, "⋯")),
@@ -133,7 +162,7 @@ function buildUi() {
       h("input", { type: "checkbox", id: "animOn", onchange: (e) => setAnimationsOn(e.target.checked) }), "Animated overlays"),
     h("label", { class: "animtoggle", title: "Off: the guide's area keys (A1, A2…) stay in the map file and editor but don't come into Owlbear" },
       h("input", { type: "checkbox", checked: getAreaKeysOn(), onchange: (e) => setAreaKeysOn(e.target.checked) }), "Area key labels in scenes"),
-    h("div", { id: "status", class: "status", hidden: true }, h("div", { class: "bar" }), h("p", {})),
+    h("div", { id: "status", class: "status", hidden: true }, h("div", { class: "bar" }), h("p", {}), h("div", { class: "act" })),
     h("div", { id: "list" }),
     h("footer", { id: "foot" }));
   updateFog();

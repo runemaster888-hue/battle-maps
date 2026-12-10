@@ -6,6 +6,7 @@
 import { normalizePack } from "./tokens/spec.js";
 import { MATERIALS, WALLS, DOORS, PROPS, LIGHTING, MARKER_COLORS } from "./catalog.js";
 import { hashStr } from "./noise.js";
+import { footprint } from "./assets/names.js";
 
 export const FORMAT = "battlemap/1";
 const LISTS = ["terrain", "rooms", "walls", "doors", "objects", "lights", "areas", "markers", "hazards"];
@@ -82,6 +83,7 @@ export function normalize(raw) {
     lighting: LIGHTING[src.lighting] ? src.lighting : (src.lighting && warn(`lighting: unknown "${src.lighting}", using day`), "day"),
     animate: src.animate !== false,
   };
+  if (src.baseTexture) { map.baseTexture = String(src.baseTexture).trim(); const sc = num(src.baseTextureScale, null); if (sc > 0) map.baseTextureScale = sc; }
   if (src.format && src.format !== FORMAT) warn(`format: expected "${FORMAT}", got "${src.format}"`);
 
   const used = new Set();
@@ -127,15 +129,28 @@ export function normalize(raw) {
   return { map, warnings };
 }
 
+// `texture`: an asset-folder picture tiled over the area instead of the material's
+// texture (the material still decides edges, walls and animation); `textureScale`:
+// squares one copy of the picture covers (default: from its name or pixel size)
+function texture(el) {
+  if (el.texture) {
+    el.texture = String(el.texture).trim();
+    const sc = num(el.textureScale, null);
+    if (sc != null && sc > 0) el.textureScale = sc; else delete el.textureScale;
+  } else { delete el.texture; delete el.textureScale; }
+}
+
 function normalizeOne(list, el, warn, where) {
   switch (list) {
     case "terrain": {
+      texture(el);
       if (!MATERIALS[el.material]) { if (el.material) warn(`${where}: unknown material "${el.material}", using dirt`); el.material = "dirt"; }
       if (el.edge && !["rough", "soft", "hard"].includes(el.edge)) delete el.edge;
       if (el.layer && !["over", "under"].includes(el.layer)) delete el.layer;
       return normalizeShape(el);
     }
     case "rooms": {
+      texture(el);
       if (!MATERIALS[el.floor]) { if (el.floor) warn(`${where}: unknown floor "${el.floor}", using stone`); el.floor = "stone"; }
       if (el.wall === false || el.wall === null) el.wall = "none";
       if (!WALLS[el.wall]) { if (el.wall) warn(`${where}: unknown wall "${el.wall}", using stone`); el.wall = "stone"; }
@@ -164,6 +179,17 @@ function normalizeOne(list, el, warn, where) {
       return null;
     }
     case "objects": {
+      if (el.asset) {
+        // a picture from the user's asset folder; `type` (optional) keeps a built-in
+        // stand-in and its behaviour (light, blocking sight, animation)
+        el.asset = String(el.asset).trim();
+        if (el.type && !PROPS[el.type]) { warn(`${where}: unknown object type "${el.type}" for asset ${el.asset}; no stand-in`); el.type = "asset"; }
+        if (!el.type) el.type = "asset";
+        const fp = footprint(el.asset);
+        if (el.w == null && el.h == null && el.size == null && fp) { el.w = fp[0]; el.h = fp[1]; }
+        if (el.flip !== true) delete el.flip;
+        if (["floor", "object", "canopy"].includes(el.layer) === false) delete el.layer;
+      } else delete el.layer;
       if (!PROPS[el.type]) return `unknown object type "${el.type}"`;
       const d = PROPS[el.type];
       el.x = num(el.x, 0); el.y = num(el.y, 0);

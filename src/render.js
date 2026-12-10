@@ -6,7 +6,7 @@ import { MATERIALS, WALLS, DOORS, PROPS } from "./catalog.js";
 import { normalize, markerColor } from "./spec.js";
 import { shapeBounds, roomPolygon, traceShape, tracePoly, renderWalls, doorHost, shapePolygon, pointInPoly } from "./geometry.js";
 import { getTexture } from "./textures.js";
-import { drawProp } from "./props.js";
+import { drawProp, assetImage } from "./props.js";
 import { rngFor, makeFbm, blurField, smoothstep, clamp, rand, pick, shade, hexToRgb } from "./noise.js";
 
 const FONT = '"DejaVu Sans", "Segoe UI", Roboto, system-ui, sans-serif';
@@ -45,11 +45,30 @@ export async function renderMap(input, env, opts = {}) {
   const k = s / mp;
   const seed = map.seed;
 
-  const pattern = (c, mat) => c.createPattern(getTexture(env, mat, s, seed), "repeat");
+  // a fill is a material name, or { tex, scale } for a picture from the user's asset folder
+  const texCache = new Map();
+  const texPattern = (c, f) => {
+    const a = assetImage(f.tex);
+    const sq = f.scale || a.fw || 4;
+    const key = `${f.tex}|${sq}`;
+    let t = texCache.get(key);
+    if (!t) {
+      const tw = Math.max(2, Math.round(sq * s)), th = Math.max(2, Math.round(sq * s * (a.img.height / a.img.width)));
+      t = env.createCanvas(tw, th);
+      const tc = t.getContext("2d");
+      tc.imageSmoothingEnabled = true;
+      try { tc.imageSmoothingQuality = "high"; } catch {}
+      tc.drawImage(a.img, 0, 0, tw, th);
+      texCache.set(key, t);
+    }
+    return c.createPattern(t, "repeat");
+  };
+  const pattern = (c, mat) => (typeof mat === "object" ? texPattern(c, mat) : c.createPattern(getTexture(env, mat, s, seed), "repeat"));
+  const fillFor = (el, mat, tex = el.texture, scale = el.textureScale) => (tex && assetImage(tex) ? { tex, scale } : mat);
 
   // ---- 1. base ground
   progress("ground", 0.05);
-  ctx.fillStyle = pattern(ctx, map.base);
+  ctx.fillStyle = pattern(ctx, fillFor(map, map.base, map.baseTexture, map.baseTextureScale));
   ctx.fillRect(0, 0, W, H);
   await tick();
 
@@ -61,29 +80,29 @@ export async function renderMap(input, env, opts = {}) {
     ctx.fillStyle = pattern(ctx, mat);
     ctx.fillRect(-R, -R, R * 2, R * 2);
   };
-  const paintHard = (shape, mat, poly = null) => {
+  const paintHard = (shape, mat, poly = null, fill = mat) => {
     ctx.save();
     if (shape.angle && shape.shape !== "path") {
       traceShape(ctx, shape, s, 0, 0, poly);
       ctx.save(); ctx.clip();
-      fillRotated(mat, shape.angle, shapeBounds(shape));
+      fillRotated(fill, shape.angle, shapeBounds(shape));
       ctx.restore();
       traceShape(ctx, shape, s, 0, 0, poly);
       ctx.strokeStyle = "rgba(20,16,12,0.35)"; ctx.lineWidth = Math.max(1, s * 0.025); ctx.stroke();
     } else if (shape.shape === "path") {
       traceShape(ctx, shape, s);
       ctx.lineWidth = shape.width * s; ctx.lineCap = "round"; ctx.lineJoin = "round";
-      ctx.strokeStyle = pattern(ctx, mat); ctx.stroke();
+      ctx.strokeStyle = pattern(ctx, fill); ctx.stroke();
       ctx.strokeStyle = "rgba(0,0,0,0.0)";
     } else {
       traceShape(ctx, shape, s, 0, 0, poly);
-      ctx.fillStyle = pattern(ctx, mat); ctx.fill();
+      ctx.fillStyle = pattern(ctx, fill); ctx.fill();
       ctx.strokeStyle = "rgba(20,16,12,0.35)"; ctx.lineWidth = Math.max(1, s * 0.025); ctx.stroke();
     }
     ctx.restore();
   };
 
-  const paintSoft = (shape, mat, edge, key, poly = null) => {
+  const paintSoft = (shape, mat, edge, key, poly = null, fill = mat) => {
     const b = shapeBounds(shape);
     const pad = 1.6;
     const x0 = Math.max(0, Math.floor((b.x0 - pad) * mp)), y0 = Math.max(0, Math.floor((b.y0 - pad) * mp));
@@ -115,7 +134,7 @@ export async function renderMap(input, env, opts = {}) {
     const bx = x0 * k, by = y0 * k, bw = mw * k, bh = mh * k;
     lctx.save();
     lctx.clearRect(bx, by, bw, bh);
-    lctx.fillStyle = pattern(lctx, mat);
+    lctx.fillStyle = pattern(lctx, fill);
     lctx.fillRect(bx, by, bw, bh);
     lctx.globalCompositeOperation = "destination-in";
     lctx.imageSmoothingEnabled = true;
@@ -158,8 +177,9 @@ export async function renderMap(input, env, opts = {}) {
 
   const paintRegion = (shape, mat, edge, key, poly) => {
     edge = edge || MATERIALS[mat]?.edge || "rough";
-    if (edge === "hard") paintHard(shape, mat, poly);
-    else paintSoft(shape, mat, edge, key, poly);
+    const fill = fillFor(shape, mat);
+    if (edge === "hard") paintHard(shape, mat, poly, fill);
+    else paintSoft(shape, mat, edge, key, poly, fill);
   };
 
   // ---- 2. terrain under rooms, 3. room floors, then terrain inside rooms
@@ -182,13 +202,14 @@ export async function renderMap(input, env, opts = {}) {
   for (const r of map.rooms) {
     const poly = roomPolys.get(r.id);
     const organicNoWall = (r.wall === "none" || !WALLS[r.wall]?.thickness) && MATERIALS[r.floor].edge === "rough";
-    if (organicNoWall) paintSoft(r, r.floor, "rough", r.id, poly);
+    const rfill = fillFor(r, r.floor);
+    if (organicNoWall) paintSoft(r, r.floor, "rough", r.id, poly, rfill);
     else {
       ctx.save();
       ctx.beginPath();
       tracePoly(ctx, poly, s);
-      if (r.angle) { ctx.clip(); fillRotated(r.floor, r.angle, shapeBounds(r)); }
-      else { ctx.fillStyle = pattern(ctx, r.floor); ctx.fill(); }
+      if (r.angle) { ctx.clip(); fillRotated(rfill, r.angle, shapeBounds(r)); }
+      else { ctx.fillStyle = pattern(ctx, rfill); ctx.fill(); }
       ctx.restore();
     }
   }
@@ -218,7 +239,11 @@ export async function renderMap(input, env, opts = {}) {
   }
 
   // ---- 5. floor-level objects
-  const objs = map.objects.map((o, i) => ({ o, i, layer: PROPS[o.type]?.layer || "object" }));
+  // asset-only objects with no picture here: a labelled box in previews, nothing in final renders
+  const placeholders = opts.placeholders !== false;
+  const objs = map.objects
+    .filter((o) => placeholders || o.type !== "asset" || assetImage(o.asset))
+    .map((o, i) => ({ o, i, layer: o.layer || PROPS[o.type]?.layer || "object" }));
   const drawObjs = (layerName) => {
     const list = objs.filter((e) => e.layer === layerName).sort((a, b) => a.o.y - b.o.y || a.i - b.i);
     for (const { o } of list) drawProp(ctx, o, s, rngFor(seed, "prop", o.id, o.type, o.variant ?? 0));

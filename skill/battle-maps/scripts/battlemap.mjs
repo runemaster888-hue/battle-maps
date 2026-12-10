@@ -439,12 +439,13 @@ function normalizeToken(raw, warn = () => {
     allegiance: ALLEGIANCE[src.allegiance] ? src.allegiance : p.allegiance || "enemy",
     size: SIZES[src.size] ? src.size : p.size || "medium",
     style: src.style === "portrait" ? "portrait" : "topdown",
-    art: src.art === "image" && src.image?.data ? "image" : "generated",
+    art: src.art === "image" && src.image?.data ? "image" : (src.art === "asset" || src.asset && src.art !== "generated") && src.asset ? "asset" : "generated",
+    asset: src.asset ? String(src.asset).trim() : "",
     body: BODIES[src.body] ? src.body : p.body || "humanoid",
     look: { ...DEFAULT_LOOK, ...p.look || {}, ...src.look || {} },
     ring: ["metal", "simple", "none"].includes(src.ring) ? src.ring : "metal",
     ringColor: typeof src.ringColor === "string" ? src.ringColor : "",
-    image: src.image?.data ? { data: String(src.image.data), x: num(src.image.x, 0), y: num(src.image.y, 0), zoom: Math.max(0.2, num(src.image.zoom, 1)) } : null,
+    image: src.image?.data ? { data: String(src.image.data), x: num(src.image.x, 0), y: num(src.image.y, 0), zoom: Math.max(0.2, num(src.image.zoom, 1)) } : src.image && (src.image.x != null || src.image.zoom != null) ? { x: num(src.image.x, 0), y: num(src.image.y, 0), zoom: Math.max(0.2, num(src.image.zoom, 1)) } : null,
     stats: {},
     info: {},
     lists: {},
@@ -562,6 +563,7 @@ var PROPS = {
   rug: { label: "Rug", w: 2, h: 3, layer: "floor", group: "Furniture" },
   stands: { label: "Arena stands", w: 6, h: 2, layer: "object", group: "Furniture" },
   // storage & work
+  asset: { label: "Asset picture", w: 1, h: 1, layer: "object", group: "Assets", hidden: true },
   crate: { label: "Crate", w: 1, h: 1, layer: "object", group: "Storage" },
   barrel: { label: "Barrel", w: 1, h: 1, layer: "object", group: "Storage" },
   sack: { label: "Sacks", w: 1, h: 1, layer: "object", group: "Storage" },
@@ -611,6 +613,25 @@ var MARKER_COLORS = {
   white: "#f0f0f0",
   black: "#222222"
 };
+
+// src/assets/names.js
+var IMAGE_EXT = /\.(png|webp|jpe?g)$/i;
+function assetKey(ref) {
+  const base = String(ref || "").split(/[\\/]/).pop().replace(IMAGE_EXT, "");
+  return base.trim().toLowerCase();
+}
+function assetName(ref) {
+  return String(ref || "").split(/[\\/]/).pop().replace(IMAGE_EXT, "").trim();
+}
+function footprint(ref) {
+  const m = assetName(ref).match(/(?:^|[_\-\s])(\d{1,2}(?:\.\d+)?)x(\d{1,2}(?:\.\d+)?)(?=$|[_\-\s])/i);
+  if (!m) return null;
+  const w = +m[1], h = +m[2];
+  return w > 0 && h > 0 && w <= 40 && h <= 40 ? [w, h] : null;
+}
+function words(path) {
+  return String(path).replace(IMAGE_EXT, "").replace(/[\\/_\-.]+/g, " ").replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase();
+}
 
 // src/spec.js
 var FORMAT = "battlemap/1";
@@ -691,6 +712,11 @@ function normalize(raw) {
     lighting: LIGHTING[src.lighting] ? src.lighting : (src.lighting && warn(`lighting: unknown "${src.lighting}", using day`), "day"),
     animate: src.animate !== false
   };
+  if (src.baseTexture) {
+    map2.baseTexture = String(src.baseTexture).trim();
+    const sc = num2(src.baseTextureScale, null);
+    if (sc > 0) map2.baseTextureScale = sc;
+  }
   if (src.format && src.format !== FORMAT) warn(`format: expected "${FORMAT}", got "${src.format}"`);
   const used = /* @__PURE__ */ new Set();
   const counters = {};
@@ -731,9 +757,21 @@ function normalize(raw) {
   for (const a of map2.areas) if (!inB([a.x, a.y])) warn(`areas ${a.key} is outside the map`);
   return { map: map2, warnings: warnings2 };
 }
+function texture(el) {
+  if (el.texture) {
+    el.texture = String(el.texture).trim();
+    const sc = num2(el.textureScale, null);
+    if (sc != null && sc > 0) el.textureScale = sc;
+    else delete el.textureScale;
+  } else {
+    delete el.texture;
+    delete el.textureScale;
+  }
+}
 function normalizeOne(list, el, warn, where) {
   switch (list) {
     case "terrain": {
+      texture(el);
       if (!MATERIALS[el.material]) {
         if (el.material) warn(`${where}: unknown material "${el.material}", using dirt`);
         el.material = "dirt";
@@ -743,6 +781,7 @@ function normalizeOne(list, el, warn, where) {
       return normalizeShape(el);
     }
     case "rooms": {
+      texture(el);
       if (!MATERIALS[el.floor]) {
         if (el.floor) warn(`${where}: unknown floor "${el.floor}", using stone`);
         el.floor = "stone";
@@ -786,6 +825,21 @@ function normalizeOne(list, el, warn, where) {
       return null;
     }
     case "objects": {
+      if (el.asset) {
+        el.asset = String(el.asset).trim();
+        if (el.type && !PROPS[el.type]) {
+          warn(`${where}: unknown object type "${el.type}" for asset ${el.asset}; no stand-in`);
+          el.type = "asset";
+        }
+        if (!el.type) el.type = "asset";
+        const fp = footprint(el.asset);
+        if (el.w == null && el.h == null && el.size == null && fp) {
+          el.w = fp[0];
+          el.h = fp[1];
+        }
+        if (el.flip !== true) delete el.flip;
+        if (["floor", "object", "canopy"].includes(el.layer) === false) delete el.layer;
+      } else delete el.layer;
       if (!PROPS[el.type]) return `unknown object type "${el.type}"`;
       const d = PROPS[el.type];
       el.x = num2(el.x, 0);
@@ -3121,9 +3175,52 @@ var PROP_DRAW = {
     for (let x = -W / 2; x < W / 2; x += u * 0.12) line(ctx, x, -H / 2, x, H / 2);
     ctx.restore();
     for (const y of [-H * 0.12, H * 0.18]) woodRect(ctx, -W * 0.4, y, W * 0.8, u * 0.12, u, rng, "#6a4529", { planks: 1 });
+  },
+  // an asset whose picture isn't available here (another browser, or the command line)
+  asset(ctx, { w, h, u, o }) {
+    ctx.save();
+    ctx.fillStyle = "rgba(120,90,200,0.18)";
+    ctx.strokeStyle = "rgba(200,180,255,0.9)";
+    ctx.lineWidth = Math.max(1, u * 0.03);
+    ctx.setLineDash([u * 0.12, u * 0.08]);
+    ctx.beginPath();
+    ctx.rect(-w / 2, -h / 2, w, h);
+    ctx.fill();
+    ctx.stroke();
+    ctx.setLineDash([]);
+    const name = String(o?.asset || "asset").split(/[\\/]/).pop().replace(/\.(png|webp|jpe?g)$/i, "");
+    const size = Math.max(7, Math.min(u * 0.22, w * 1.6 / Math.max(4, name.length)));
+    ctx.font = `${size}px sans-serif`;
+    ctx.fillStyle = "#efe8ff";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(name.length > 28 ? name.slice(0, 27) + "\u2026" : name, 0, 0, w * 0.95);
+    ctx.restore();
   }
 };
+var ASSET_IMAGES = /* @__PURE__ */ new Map();
+var keyOf = (ref) => String(ref || "").split(/[\\/]/).pop().replace(/\.(png|webp|jpe?g)$/i, "").trim().toLowerCase();
+function assetImage(ref) {
+  return ref ? ASSET_IMAGES.get(keyOf(ref)) || null : null;
+}
+function drawAssetImage(ctx, o, u, a) {
+  ctx.save();
+  ctx.translate(o.x * u, o.y * u);
+  if (o.rotation) ctx.rotate(o.rotation * Math.PI / 180);
+  if (o.flip) ctx.scale(-1, 1);
+  const w = o.w * u, h = o.h * u;
+  ctx.imageSmoothingEnabled = true;
+  try {
+    ctx.imageSmoothingQuality = "high";
+  } catch {
+  }
+  if (o.opacity != null) ctx.globalAlpha = o.opacity;
+  ctx.drawImage(a.img, -w / 2, -h / 2, w, h);
+  ctx.restore();
+}
 function drawProp(ctx, o, u, rng) {
+  const a = o.asset ? assetImage(o.asset) : null;
+  if (a) return drawAssetImage(ctx, o, u, a);
   const fn = PROP_DRAW[o.type];
   if (!fn) return;
   ctx.save();
@@ -3168,9 +3265,30 @@ async function renderMap(input, env, opts = {}) {
   const fctx = fx.getContext("2d");
   const k = s / mp;
   const seed = map2.seed;
-  const pattern = (c, mat) => c.createPattern(getTexture(env, mat, s, seed), "repeat");
+  const texCache = /* @__PURE__ */ new Map();
+  const texPattern = (c, f) => {
+    const a = assetImage(f.tex);
+    const sq = f.scale || a.fw || 4;
+    const key = `${f.tex}|${sq}`;
+    let t = texCache.get(key);
+    if (!t) {
+      const tw = Math.max(2, Math.round(sq * s)), th = Math.max(2, Math.round(sq * s * (a.img.height / a.img.width)));
+      t = env.createCanvas(tw, th);
+      const tc = t.getContext("2d");
+      tc.imageSmoothingEnabled = true;
+      try {
+        tc.imageSmoothingQuality = "high";
+      } catch {
+      }
+      tc.drawImage(a.img, 0, 0, tw, th);
+      texCache.set(key, t);
+    }
+    return c.createPattern(t, "repeat");
+  };
+  const pattern = (c, mat) => typeof mat === "object" ? texPattern(c, mat) : c.createPattern(getTexture(env, mat, s, seed), "repeat");
+  const fillFor = (el, mat, tex = el.texture, scale = el.textureScale) => tex && assetImage(tex) ? { tex, scale } : mat;
   progress("ground", 0.05);
-  ctx.fillStyle = pattern(ctx, map2.base);
+  ctx.fillStyle = pattern(ctx, fillFor(map2, map2.base, map2.baseTexture, map2.baseTextureScale));
   ctx.fillRect(0, 0, W, H);
   await tick();
   const fillRotated = (mat, angle, b) => {
@@ -3181,13 +3299,13 @@ async function renderMap(input, env, opts = {}) {
     ctx.fillStyle = pattern(ctx, mat);
     ctx.fillRect(-R, -R, R * 2, R * 2);
   };
-  const paintHard = (shape, mat, poly2 = null) => {
+  const paintHard = (shape, mat, poly2 = null, fill = mat) => {
     ctx.save();
     if (shape.angle && shape.shape !== "path") {
       traceShape(ctx, shape, s, 0, 0, poly2);
       ctx.save();
       ctx.clip();
-      fillRotated(mat, shape.angle, shapeBounds(shape));
+      fillRotated(fill, shape.angle, shapeBounds(shape));
       ctx.restore();
       traceShape(ctx, shape, s, 0, 0, poly2);
       ctx.strokeStyle = "rgba(20,16,12,0.35)";
@@ -3198,12 +3316,12 @@ async function renderMap(input, env, opts = {}) {
       ctx.lineWidth = shape.width * s;
       ctx.lineCap = "round";
       ctx.lineJoin = "round";
-      ctx.strokeStyle = pattern(ctx, mat);
+      ctx.strokeStyle = pattern(ctx, fill);
       ctx.stroke();
       ctx.strokeStyle = "rgba(0,0,0,0.0)";
     } else {
       traceShape(ctx, shape, s, 0, 0, poly2);
-      ctx.fillStyle = pattern(ctx, mat);
+      ctx.fillStyle = pattern(ctx, fill);
       ctx.fill();
       ctx.strokeStyle = "rgba(20,16,12,0.35)";
       ctx.lineWidth = Math.max(1, s * 0.025);
@@ -3211,7 +3329,7 @@ async function renderMap(input, env, opts = {}) {
     }
     ctx.restore();
   };
-  const paintSoft = (shape, mat, edge, key, poly2 = null) => {
+  const paintSoft = (shape, mat, edge, key, poly2 = null, fill = mat) => {
     const b = shapeBounds(shape);
     const pad = 1.6;
     const x0 = Math.max(0, Math.floor((b.x0 - pad) * mp)), y0 = Math.max(0, Math.floor((b.y0 - pad) * mp));
@@ -3253,7 +3371,7 @@ async function renderMap(input, env, opts = {}) {
     const bx = x0 * k, by = y0 * k, bw = mw * k, bh = mh * k;
     lctx.save();
     lctx.clearRect(bx, by, bw, bh);
-    lctx.fillStyle = pattern(lctx, mat);
+    lctx.fillStyle = pattern(lctx, fill);
     lctx.fillRect(bx, by, bw, bh);
     lctx.globalCompositeOperation = "destination-in";
     lctx.imageSmoothingEnabled = true;
@@ -3299,8 +3417,9 @@ async function renderMap(input, env, opts = {}) {
   };
   const paintRegion = (shape, mat, edge, key, poly2) => {
     edge = edge || MATERIALS[mat]?.edge || "rough";
-    if (edge === "hard") paintHard(shape, mat, poly2);
-    else paintSoft(shape, mat, edge, key, poly2);
+    const fill = fillFor(shape, mat);
+    if (edge === "hard") paintHard(shape, mat, poly2, fill);
+    else paintSoft(shape, mat, edge, key, poly2, fill);
   };
   const roomPolys = /* @__PURE__ */ new Map();
   for (const r of map2.rooms) roomPolys.set(r.id, roomPolygon(r, map2));
@@ -3324,16 +3443,17 @@ async function renderMap(input, env, opts = {}) {
   for (const r of map2.rooms) {
     const poly2 = roomPolys.get(r.id);
     const organicNoWall = (r.wall === "none" || !WALLS[r.wall]?.thickness) && MATERIALS[r.floor].edge === "rough";
-    if (organicNoWall) paintSoft(r, r.floor, "rough", r.id, poly2);
+    const rfill = fillFor(r, r.floor);
+    if (organicNoWall) paintSoft(r, r.floor, "rough", r.id, poly2, rfill);
     else {
       ctx.save();
       ctx.beginPath();
       tracePoly(ctx, poly2, s);
       if (r.angle) {
         ctx.clip();
-        fillRotated(r.floor, r.angle, shapeBounds(r));
+        fillRotated(rfill, r.angle, shapeBounds(r));
       } else {
-        ctx.fillStyle = pattern(ctx, r.floor);
+        ctx.fillStyle = pattern(ctx, rfill);
         ctx.fill();
       }
       ctx.restore();
@@ -3363,7 +3483,8 @@ async function renderMap(input, env, opts = {}) {
     ctx.drawImage(vc, 0, 0, W, H);
     ctx.restore();
   }
-  const objs = map2.objects.map((o, i) => ({ o, i, layer: PROPS[o.type]?.layer || "object" }));
+  const placeholders = opts.placeholders !== false;
+  const objs = map2.objects.filter((o) => placeholders || o.type !== "asset" || assetImage(o.asset)).map((o, i) => ({ o, i, layer: o.layer || PROPS[o.type]?.layer || "object" }));
   const drawObjs = (layerName) => {
     const list = objs.filter((e) => e.layer === layerName).sort((a, b) => a.o.y - b.o.y || a.i - b.i);
     for (const { o } of list) drawProp(ctx, o, s, rngFor(seed, "prop", o.id, o.type, o.variant ?? 0));
@@ -3951,7 +4072,7 @@ function uvttPpc(map2) {
   return Math.max(50, Math.min(140, Math.floor(Math.sqrt(5e6 / (map2.width * map2.height)))));
 }
 async function buildUvtt(map2, env, encodePng, { ppc: ppc2 = uvttPpc(map2), onProgress } = {}) {
-  const canvas2 = await renderMap(map2, env, { ppc: ppc2, onProgress });
+  const canvas2 = await renderMap(map2, env, { ppc: ppc2, onProgress, placeholders: false });
   const g = uvttGeometry(map2);
   return {
     format: 0.3,
@@ -5870,6 +5991,22 @@ function renderToken(token, env, { px = 512, number = 0, image = null } = {}) {
 }
 
 // tools/cli.mjs
+function readAssetList(path) {
+  const text = readFileSync(path, "utf8");
+  const rows = [];
+  for (const raw of text.split(/\r?\n/)) {
+    const line3 = raw.trim();
+    if (!line3 || line3.startsWith("#")) continue;
+    const parts = line3.split("	");
+    const p = parts.pop(), cat = parts[0] || "";
+    rows.push({ path: p, cat, key: assetKey(p), name: assetName(p), w: words(p) });
+  }
+  return rows;
+}
+function nearest(rows, ref, n = 3) {
+  const terms = words(assetName(ref)).split(" ").filter((t) => t.length > 1);
+  return rows.map((r) => ({ r, score: terms.filter((t) => r.w.includes(t)).length })).filter((x) => x.score).sort((a, b) => b.score - a.score).slice(0, n).map((x) => x.r.name);
+}
 var [cmd, file, ...rest] = process.argv.slice(2);
 var opt = (name, d) => {
   const i = rest.indexOf(`--${name}`);
@@ -5889,6 +6026,19 @@ if (cmd === "token-catalog") {
   console.log("BODIES:", Object.keys(BODIES).join(", "));
   console.log("SIZES:", Object.keys(SIZES).join(", "), "| ALLEGIANCE:", Object.keys(ALLEGIANCE).join(", "), "| style: topdown, portrait | ring: metal, simple, none");
   for (const [b, fields] of Object.entries(LOOK_FIELDS)) console.log(`LOOK ${b}:`, fields.map((f) => CHOICES[f] ? `${f}=${CHOICES[f].join("/")}` : f === "tusks" ? "tusks=true/false" : `${f}=#hex`).join(" "));
+  process.exit(0);
+}
+if (cmd === "assets" && file) {
+  const rows = readAssetList(file);
+  const terms = rest.filter((r, i) => !r.startsWith("--") && !(rest[i - 1] || "").startsWith("--")).map((t) => t.toLowerCase());
+  const cat = typeof opt("cat") === "string" ? opt("cat") : "";
+  const limit = +opt("limit", 40);
+  const hits = rows.filter((r) => (!cat || r.cat === cat) && terms.every((t) => r.w.includes(t)));
+  for (const r of hits.slice(0, limit)) {
+    const fp = footprint(r.name);
+    console.log(`${r.cat || "?"}	${fp ? `${fp[0]}x${fp[1]}` : "?"}	${r.name}	(${r.path})`);
+  }
+  console.log(`${hits.length} match${hits.length === 1 ? "" : "es"} of ${rows.length}${hits.length > limit ? ` (showing ${limit}; add words or --limit)` : ""}`);
   process.exit(0);
 }
 if (cmd === "forge" && file) {
@@ -5952,6 +6102,17 @@ if (!["check", "render", "uvtt"].includes(cmd) || !file) {
 }
 var { map, warnings } = normalize(JSON.parse(readFileSync(file, "utf8")));
 var issues = lintMap(map);
+var listPath = typeof opt("assets") === "string" ? opt("assets") : null;
+var refs = [...map.objects.filter((o) => o.asset).map((o) => o.asset), ...[...map.terrain, ...map.rooms].filter((r) => r.texture).map((r) => r.texture), ...map.baseTexture ? [map.baseTexture] : [], ...(map.tokens || []).filter((t) => t.art === "asset").map((t) => t.asset)];
+if (refs.length) {
+  if (listPath) {
+    const rows = readAssetList(listPath);
+    const keys = new Set(rows.map((r) => r.key));
+    for (const ref of new Set(refs)) if (!keys.has(assetKey(ref))) issues.push(`asset "${ref}" isn't in ${basename(listPath)}${nearest(rows, ref).length ? ` (close: ${nearest(rows, ref).join(", ")})` : ""}`);
+  }
+  const noSize = map.objects.filter((o) => o.asset && !footprint(o.asset) && o.type === "asset");
+  console.log(`assets: ${new Set(refs).size} used${listPath ? "" : " (pass --assets asset-list.txt to check names)"}; previews draw them as labelled boxes${noSize.length ? `; ${noSize.length} without a size in the name use their w/h` : ""}`);
+}
 for (const w of [...warnings, ...issues]) console.log("warning:", w);
 var fog = fogWalls(map);
 console.log(`${map.title}: ${map.width}x${map.height} squares | ${map.terrain.length} terrain, ${map.rooms.length} rooms, ${map.walls.length} walls, ${map.doors.length} doors, ${map.objects.length} objects, ${map.lights.length} lights | ${map.areas.length} keys: ${map.areas.map((a) => a.key).join(", ")} | fog: ${fog.length} wall lines, ${fog.reduce((n, l) => n + (l.doors?.length || 0), 0)} doors`);

@@ -86,6 +86,7 @@ export const PROPS = {
   rug:         { label: "Rug",             w: 2,   h: 3,   layer: "floor",  group: "Furniture" },
   stands:      { label: "Arena stands",    w: 6,   h: 2,   layer: "object", group: "Furniture" },
   // storage & work
+  asset:       { label: "Asset picture",   w: 1,   h: 1,   layer: "object", group: "Assets", hidden: true },
   crate:       { label: "Crate",           w: 1,   h: 1,   layer: "object", group: "Storage" },
   barrel:      { label: "Barrel",          w: 1,   h: 1,   layer: "object", group: "Storage" },
   sack:        { label: "Sacks",           w: 1,   h: 1,   layer: "object", group: "Storage" },
@@ -142,6 +143,6 @@ export function materialGroups() {
 
 export function propGroups() {
   const groups = {};
-  for (const [id, p] of Object.entries(PROPS)) (groups[p.group] ??= []).push(id);
+  for (const [id, p] of Object.entries(PROPS)) if (!p.hidden) (groups[p.group] ??= []).push(id);
   return groups;
 }

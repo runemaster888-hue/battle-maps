@@ -46,3 +46,11 @@ button.mini { padding: 2px 7px; font-size: 11.5px; }
 .entry-top input { flex: 1; font-weight: 600; }
 .entry textarea { font-size: 12px; }
 .check.mini { margin: 0; font-size: 11px; color: var(--muted); white-space: nowrap; }
+.asset-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: -2px 0 10px; }
+.asset-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.asset-row .help { flex-basis: 100%; margin: 0; }
+.asset-pick .row-search { display: grid; grid-template-columns: 1fr 100px; gap: 6px; margin-bottom: 8px; }
+.asset-pick .asset-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 6px; max-height: 56vh; overflow-y: auto; }
+.asset-pick .asset { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 4px; font-size: 10.5px; white-space: normal; }
+.asset-pick .asset canvas { width: 96px; height: 96px; border-radius: 6px; background: repeating-conic-gradient(#2a2e40 0 25%, #23263a 0 50%) 0 0 / 12px 12px; }
+.asset-pick .asset span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

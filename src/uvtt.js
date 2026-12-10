@@ -13,7 +13,7 @@ export function uvttPpc(map) {
 
 // encodePng(canvas) -> Promise<base64 string>, supplied by the caller (browser or Node)
 export async function buildUvtt(map, env, encodePng, { ppc = uvttPpc(map), onProgress } = {}) {
-  const canvas = await renderMap(map, env, { ppc, onProgress });
+  const canvas = await renderMap(map, env, { ppc, onProgress, placeholders: false });
   const g = uvttGeometry(map);
   return {
     format: 0.3,

@@ -11,6 +11,9 @@ import { shapeBounds, shapeContains, roomPolygon, distToPolyline, distToSeg, raw
 import { rngFor } from "../noise.js";
 import * as lib from "../library.js";
 import * as tlib from "../tokens/library.js";
+import * as assets from "../assets/library.js";
+import { assetName, footprint } from "../assets/names.js";
+import { assetImage } from "../props.js";
 import { createScene, uploadMapImage, browserEnv, downloadUvtt } from "../obr/import.js";
 
 const $ = (sel, el = document) => el.querySelector(sel);
@@ -44,7 +47,7 @@ const S = {
     room: { floor: "stone", wall: "stone", mode: "rect", rough: false },
     wall: { material: "stone" },
     door: { type: "door", width: 1 },
-    object: { type: "crate", rotation: 0, search: "" },
+    object: { type: "crate", rotation: 0, search: "", source: "builtin", asset: null, w: 1, h: 1 },
     light: { radius: 30, color: "#ffc070" },
     area: { prefix: "A" },
     marker: { color: "red", label: "" },
@@ -134,6 +137,12 @@ async function runPreview(ppc) {
   setBusy(true);
   try {
     const env = { ...browserEnv, yield: async () => { await new Promise((r) => setTimeout(r, 0)); if (gen !== S.preview.gen) throw CANCEL; } };
+    const refs = assets.refsOf(map);
+    if (refs.length) {
+      const missing = await assets.loadForMap(refs);
+      if (gen !== S.preview.gen) return;
+      if (String(missing) !== String(S.missingAssets || [])) { S.missingAssets = missing; refreshPanels(); }
+    } else S.missingAssets = [];
     const canvas = await renderMap(map, env, { ppc });
     if (gen !== S.preview.gen) return;
     S.preview = { canvas, ppc, gen };
@@ -395,6 +404,12 @@ function objectSnap(p, w, h) {
 }
 
 function ghostObject(c) {
+  const ob = S.opts.object;
+  if (ob.source === "assets" && ob.asset) {
+    const swap = Math.abs(ob.rotation % 180) === 90;
+    const [x, y] = objectSnap(c, swap ? ob.h : ob.w, swap ? ob.w : ob.h);
+    return { id: "ghost", type: "asset", asset: ob.asset, x, y, w: ob.w, h: ob.h, rotation: ob.rotation };
+  }
   const def = PROPS[S.opts.object.type];
   const rot = S.opts.object.rotation;
   const swap = Math.abs(rot % 180) === 90;
@@ -974,6 +989,18 @@ function renderToolOptions() {
         field("Width", seg([[1, "1 sq"], [2, "2 sq"], [3, "3 sq"]], o.door.width, (v) => { o.door.width = v; rerender(); })));
       break;
     case "object": {
+      const tabs = seg([["builtin", "Built-in"], ["assets", "My assets"]], o.object.source, (v) => { o.object.source = v; rerender(); paint(); });
+      if (o.object.source === "assets") {
+        add(box, ...title("Object", "Pictures from your own asset folder. Click one, then click the map to place it. Q / E rotate."), tabs,
+          assetBrowser({ picked: o.object.asset, onPick: async (e) => {
+            await assets.loadForMap([e.name]);
+            const a = assetImage(e.name);
+            const [w, h] = footprint(e.name) || (a ? [a.fw, a.fh] : [1, 1]);
+            Object.assign(o.object, { asset: e.name, w, h });
+            rerender(); paint();
+          } }));
+        break;
+      }
       const grid = h("div", { class: "props" });
       const fill = () => {
         grid.innerHTML = "";
@@ -988,7 +1015,7 @@ function renderToolOptions() {
         }
       };
       fill();
-      add(box, ...title("Object", "Click to place. Q / E rotate before placing (Shift for 15°)."),
+      add(box, ...title("Object", "Click to place. Q / E rotate before placing (Shift for 15°)."), tabs,
         h("input", { class: "search", placeholder: "Search objects…", value: o.object.search, oninput: (e) => { o.object.search = e.target.value; fill(); } }),
         grid);
       break;
@@ -1035,7 +1062,7 @@ function renderInspector() {
   if (!el) return renderMapSettings(box);
   const list = S.sel.list;
   const head = h("div", { class: "insp-head" },
-    h("h3", {}, list === "objects" ? PROPS[el.type].label : LABEL[list]),
+    h("h3", {}, list === "objects" ? (el.asset ? "Asset picture" : PROPS[el.type].label) : LABEL[list]),
     h("div", { class: "btns" },
       h("button", { title: "Duplicate (Ctrl+D)", onclick: duplicate }, "Duplicate"),
       h("button", { class: "danger", title: "Delete (Del)", onclick: deleteSel }, "Delete")));
@@ -1058,14 +1085,14 @@ function renderInspector() {
         field("Edge", selectEl([["", "Auto"], ["rough", "Rough"], ["soft", "Soft"], ["hard", "Hard"]], el.edge || "", (v) => setField("edge", v || undefined))),
         ...shapeFields(),
         (el.edge || MATERIALS[el.material].edge) === "hard" && el.shape !== "path" ? field("Pattern angle°", numInput(el, "angle", { step: 15 })) : null,
-        order);
+        textureFields(el), order);
       break;
     case "rooms":
       add(box, field("Floor", selectEl(matOptions(), el.floor, (v) => setField("floor", v))),
         field("Walls", selectEl(wallOptions(), el.wall, (v) => setField("wall", v))),
         h("label", { class: "check" }, h("input", { type: "checkbox", checked: el.rough, onchange: (e) => setField("rough", e.target.checked) }), "Rough cave edge"),
         field("Floor pattern angle°", numInput(el, "angle", { step: 15 })),
-        ...shapeFields(), order);
+        textureFields(el), ...shapeFields(), order);
       break;
     case "walls":
       add(box, field("Material", selectEl(wallOptions(), el.material, (v) => setField("material", v))),
@@ -1080,6 +1107,19 @@ function renderInspector() {
     case "objects": {
       const def = PROPS[el.type];
       const lightOn = el.light !== false && (typeof el.light === "number" || def.light);
+      if (el.asset) {
+        add(box, assetCard(el.asset, () => pickAssetDialog("Change picture", (e) => commit((m) => { const x = m.objects.find((q) => q.id === el.id); x.asset = e.name; const fp = footprint(e.name); if (fp) { x.w = fp[0]; x.h = fp[1]; } }))),
+          h("div", { class: "row4" }, field("X", numInput(el, "x")), field("Y", numInput(el, "y")), field("W", numInput(el, "w", { step: 0.25 })), field("H", numInput(el, "h", { step: 0.25 }))),
+          h("div", { class: "row4" }, field("Rotation°", numInput(el, "rotation", { step: 15 })),
+            field("Layer", selectEl([["", "Auto"], ["floor", "Floor"], ["object", "Object"], ["canopy", "Over all"]], el.layer || "", (v) => setField("layer", v || undefined)))),
+          h("label", { class: "check" }, h("input", { type: "checkbox", checked: !!el.flip, onchange: (e) => setField("flip", e.target.checked || undefined) }), "Mirror"),
+          field("Acts like", selectEl([["asset", "Nothing (just a picture)"], ...propOptions()], el.type, (v) => setField("type", v)), "A built-in object it stands for: gives its light, fog blocking and animation, and is drawn where the picture isn't available."),
+          h("label", { class: "check" }, h("input", { type: "checkbox", checked: !!lightOn, onchange: (e) => setField("light", e.target.checked ? def.light || 20 : false) }), "Gives off light"),
+          lightOn ? field("Light radius (ft)", h("input", { type: "number", step: 5, min: 5, value: typeof el.light === "number" ? el.light : def.light, onchange: (e) => setField("light", +e.target.value) })) : null,
+          field("Blocks sight in fog", selectEl([["", "Default"], ["yes", "Yes"], ["no", "No"]], el.sight === true ? "yes" : el.sight === false ? "no" : "", (v) => setField("sight", v === "" ? undefined : v === "yes"))),
+          order);
+        break;
+      }
       add(box, field("Type", selectEl(propOptions(), el.type, (v) => setField("type", v))),
         h("div", { class: "row4" }, field("X", numInput(el, "x")), field("Y", numInput(el, "y")), field("W", numInput(el, "w", { step: 0.25 })), field("H", numInput(el, "h", { step: 0.25 }))),
         h("div", { class: "row4" }, field("Rotation°", numInput(el, "rotation", { step: 15 })), field("Variant", numInput(el, "variant", { step: 1, min: 0 }))),
@@ -1128,13 +1168,123 @@ function renderMapSettings(box) {
       field("Height", h("input", { type: "number", min: 4, max: 120, value: m.height, onchange: (e) => { setMap("height", +e.target.value); fit(); } })),
       field("Scale", h("input", { value: m.scale, onchange: (e) => setMap("scale", e.target.value) }))),
     field("Base ground", selectEl(matOptions(), m.base, (v) => setMap("base", v))),
+    textureFields(m, { key: "baseTexture", scaleKey: "baseTextureScale", label: "Base ground picture" }),
     field("Lighting", selectEl(Object.entries(LIGHTING).map(([k, v]) => [k, v.label]), m.lighting, (v) => setMap("lighting", v))),
     h("label", { class: "check", title: "Flames, water, lava, crystals and glowing mushrooms animate in Owlbear" }, h("input", { type: "checkbox", checked: m.animate !== false, onchange: (e) => setMap("animate", e.target.checked) }), "Animated overlays in Owlbear"),
     h("div", { class: "row-color" }, field("Seed", h("input", { type: "number", value: m.seed, onchange: (e) => setMap("seed", +e.target.value) })),
       h("button", { title: "New random look for textures and props", onclick: () => setMap("seed", Math.floor(Math.random() * 1e9)) }, "Reroll")),
     field("Notes", h("textarea", { rows: 3, onchange: (e) => setMap("notes", e.target.value) }, m.notes || "")),
     issues.length ? h("div", { class: "issues" }, h("b", {}, "Checks"), ...issues.map((i) => h("div", {}, i))) : null,
-    h("p", { class: "help" }, `${m.width}×${m.height} squares · ${m.rooms.length} rooms · ${m.doors.length} doors · ${m.objects.length} objects · ${m.areas.length} keys`));
+    h("p", { class: "help" }, `${m.width}×${m.height} squares · ${m.rooms.length} rooms · ${m.doors.length} doors · ${m.objects.length} objects · ${m.areas.length} keys`),
+    S.missingAssets?.length ? h("div", { class: "issues" }, h("b", {}, `${S.missingAssets.length} picture(s) not found`),
+      h("div", {}, "Shown as labelled boxes here and left out of exports. Connect your asset folder (Object tool → My assets) to load them."),
+      ...S.missingAssets.slice(0, 6).map((n) => h("div", {}, `· ${n}`))) : null,
+    h("h3", { class: "gap" }, "My assets"),
+    folderBox());
+}
+
+// ---------------------------------------------------------------- asset folder UI
+
+function folderBox() {
+  const st = assets.status();
+  const box = h("div", { class: "folder" });
+  const choose = async () => {
+    toast("Reading your folder… this can take a moment for big collections.");
+    const r = await assets.chooseFolder((m) => setBusyLabel(m));
+    setBusyLabel("");
+    if (r.indexed) toast(`Found ${r.indexed.toLocaleString()} images in “${r.root}”.`);
+    refreshPanels(); renderToolOptions(); schedulePreview(10);
+  };
+  if (!st.indexed) {
+    box.append(h("p", { class: "help" }, "Point the editor at your own asset folder (for example your Forgotten Adventures collection) to use its pictures for objects and floors. The images stay on this computer: nothing is uploaded or published."),
+      h("button", { class: "primary", onclick: choose }, "Choose asset folder…"));
+    return box;
+  }
+  box.append(h("p", { class: "help" }, st.connected ? `“${st.root}”: ${st.indexed.toLocaleString()} images.` : `“${st.root}”: ${st.indexed.toLocaleString()} names remembered. Pictures already used on maps still load; to add new ones, ${st.canReconnect ? "reconnect" : "choose"} the folder.`),
+    h("div", { class: "btns" },
+      st.canReconnect ? h("button", { class: "primary", onclick: async () => { await assets.reconnect(); refreshPanels(); renderToolOptions(); schedulePreview(10); } }, "Reconnect folder") : null,
+      h("button", { onclick: choose }, st.connected ? "Change folder" : "Choose folder"),
+      h("button", { title: "A text file of the picture names (no images) for Claude, so maps it writes can use your assets", onclick: () => {
+        const a = h("a", { href: URL.createObjectURL(new Blob([assets.exportList()], { type: "text/plain" })), download: "asset-list.txt" });
+        document.body.append(a); a.click(); a.remove();
+      } }, "Export name list for Claude")),
+    field("Pixels per square", h("input", { type: "number", min: 20, step: 10, value: assets.pixelsPerSquare(), onchange: (e) => assets.setPixelsPerSquare(+e.target.value) }), "Sizes pictures whose names don't say (names ending in _2x3 size themselves)."));
+  return box;
+}
+
+function setBusyLabel(m) { const b = $("#busy"); if (!b) return; b.textContent = m || "Rendering…"; b.classList.toggle("on", !!m); }
+
+const ASSET_CATS = [["", "All"], ["prop", "Objects"], ["texture", "Textures"], ["structure", "Structures"], ["token", "Tokens"]];
+function assetBrowser({ picked, onPick, cat = "", ctx = "object" }) {
+  const wrap = h("div", { class: "assets" });
+  const st = assets.status();
+  if (!st.indexed) { wrap.append(folderBox()); return wrap; }
+  S.assetUis ??= {};
+  const ui = (S.assetUis[ctx] ??= { q: "", cat });
+  const grid = h("div", { class: "asset-grid" });
+  const note = h("p", { class: "help" });
+  const io = new IntersectionObserver((ents) => {
+    for (const en of ents) if (en.isIntersecting) {
+      io.unobserve(en.target);
+      const cv = en.target.querySelector("canvas");
+      assets.thumbnail(en.target.dataset.name, 112).then((bm) => {
+        if (!bm) { en.target.classList.add("nothumb"); return; }
+        const cx = cv.getContext("2d"), k = Math.min(cv.width / bm.width, cv.height / bm.height);
+        cx.drawImage(bm, (cv.width - bm.width * k) / 2, (cv.height - bm.height * k) / 2, bm.width * k, bm.height * k);
+      });
+    }
+  }, { root: null, rootMargin: "200px" });
+  const fill = () => {
+    grid.innerHTML = "";
+    const res = assets.search(ui.q, ui.cat, 240);
+    note.textContent = res.length >= 240 ? "First 240 matches: search to narrow it down." : `${res.length} match${res.length === 1 ? "" : "es"}.`;
+    for (const e of res) {
+      const fp = footprint(e.name);
+      const b = h("button", { class: "asset" + (picked && assetName(picked).toLowerCase() === e.key ? " on" : ""), title: e.path, "data-name": e.name, onclick: () => onPick(e) },
+        h("canvas", { width: 112, height: 112 }), h("span", {}, e.name), fp ? h("small", {}, `${fp[0]}×${fp[1]}`) : null);
+      grid.append(b);
+      io.observe(b);
+    }
+  };
+  let t = 0;
+  wrap.append(
+    st.connected ? null : h("div", { class: "issues" }, folderBox()),
+    h("div", { class: "row-search" },
+      h("input", { class: "search", placeholder: "Search your assets (e.g. table round)", value: ui.q, oninput: (e) => { ui.q = e.target.value; clearTimeout(t); t = setTimeout(fill, 180); } }),
+      selectEl(ASSET_CATS, ui.cat, (v) => { ui.cat = v; fill(); })),
+    note, grid);
+  fill();
+  return wrap;
+}
+
+function assetCard(ref, onChange) {
+  const cv = h("canvas", { width: 72, height: 72 });
+  assets.thumbnail(ref, 96).then((bm) => { if (bm) { const cx = cv.getContext("2d"), k = Math.min(72 / bm.width, 72 / bm.height); cx.drawImage(bm, (72 - bm.width * k) / 2, (72 - bm.height * k) / 2, bm.width * k, bm.height * k); } });
+  const missing = !assetImage(ref);
+  return h("div", { class: "asset-card" + (missing ? " missing" : "") }, cv,
+    h("div", {}, h("b", { title: ref }, assetName(ref)), missing ? h("small", {}, "Picture not loaded here") : null, h("button", { onclick: onChange }, "Change…")));
+}
+
+function pickAssetDialog(title, onPick, cat = "") {
+  let close;
+  const body = assetBrowser({ cat, ctx: cat || "dialog", onPick: async (e) => { await assets.loadForMap([e.name]); onPick(e); close(); schedulePreview(10); } });
+  close = dialog(title, body, [["Cancel"]]);
+}
+
+function textureFields(el, { key = "texture", scaleKey = "textureScale", label = "Picture texture" } = {}) {
+  const set = (fn) => commit((m) => { const x = el === S.map ? m : findIn(m, el.id); fn(x); });
+  if (!el[key]) return h("div", { class: "field" }, h("span", {}, label),
+    h("button", { onclick: () => pickAssetDialog("Pick a texture", (e) => set((x) => { x[key] = e.name; }), "texture") }, "Use a picture from my assets…"));
+  return h("div", { class: "field" }, h("span", {}, label),
+    assetCard(el[key], () => pickAssetDialog("Pick a texture", (e) => set((x) => { x[key] = e.name; }), "texture")),
+    h("div", { class: "row-color" },
+      field("Tile size (squares)", h("input", { type: "number", min: 0.5, step: 0.5, value: el[scaleKey] ?? "", placeholder: "auto", onchange: (e) => set((x) => { const v = +e.target.value; if (v > 0) x[scaleKey] = v; else delete x[scaleKey]; }) })),
+      h("button", { onclick: () => set((x) => { delete x[key]; delete x[scaleKey]; }) }, "Remove")));
+}
+
+function findIn(m, id) {
+  for (const list of LISTS) { const x = m[list].find((q) => q.id === id); if (x) return x; }
+  return null;
 }
 
 function renderOutline() {
@@ -1147,7 +1297,7 @@ function renderOutline() {
     const det = h("details", { open: list === "areas" || list === "markers" || S.sel?.list === list });
     det.append(h("summary", {}, `${list === "terrain" ? "Terrain" : LABEL[list] + "s"} (${arr.length})`));
     for (const el of arr) {
-      const name = list === "areas" ? `${el.key} ${el.label}` : list === "markers" ? el.label || "Marker" : list === "objects" ? PROPS[el.type].label : list === "terrain" ? `${MATERIALS[el.material].label} (${el.shape})` : list === "rooms" ? `${MATERIALS[el.floor].label} room` : list === "walls" ? `${WALLS[el.material].label} wall` : list === "doors" ? DOORS[el.type].label : list === "hazards" ? el.label || el.kind : `Light ${el.radius} ft`;
+      const name = list === "areas" ? `${el.key} ${el.label}` : list === "markers" ? el.label || "Marker" : list === "objects" ? (el.asset ? assetName(el.asset) : PROPS[el.type].label) : list === "terrain" ? `${MATERIALS[el.material].label} (${el.shape})` : list === "rooms" ? `${MATERIALS[el.floor].label} room` : list === "walls" ? `${WALLS[el.material].label} wall` : list === "doors" ? DOORS[el.type].label : list === "hazards" ? el.label || el.kind : `Light ${el.radius} ft`;
       det.append(h("button", { class: "ol" + (S.sel?.id === el.id ? " on" : ""), onclick: () => { S.sel = { list, id: el.id }; setTool("select"); refreshPanels(); centerOn(el); } }, name));
     }
     box.append(det);
@@ -1304,7 +1454,8 @@ function exportDialog() {
         return;
       }
       try {
-        const c = await renderMap(S.map, browserEnv, { ppc: st.ppc, gm: st.gm, grid: st.grid });
+        await assets.loadForMap(assets.refsOf(S.map));
+        const c = await renderMap(S.map, browserEnv, { ppc: st.ppc, gm: st.gm, grid: st.grid, placeholders: false });
         const blob = await new Promise((r) => c.toBlob(r, st.format, 0.9));
         const ext = st.format === "image/png" ? "png" : st.format === "image/webp" ? "webp" : "jpg";
         download(blob, `${S.map.id}${st.gm ? "-gm" : ""}.${ext}`);
@@ -1360,6 +1511,7 @@ function buildUi() {
 
 async function boot() {
   buildUi();
+  assets.init().then(() => { refreshPanels(); renderToolOptions(); }).catch(() => {});
   view = $("#view");
   vctx = view.getContext("2d");
   view.addEventListener("pointerdown", onPointerDown);

@@ -7,6 +7,7 @@ import { normalizeToken, normalizePack, newToken, randomize, PACK_FORMAT } from 
 import * as tlib from "./library.js";
 import { drawToken, loadImage, placeAtView, uploadTokens, pickUploaded, needsUpload } from "./obr.js";
 import { toForgeTemplate } from "./forge.js";
+import * as assets from "../assets/library.js";
 import { slugify } from "../spec.js";
 
 const $ = (s, el = document) => el.querySelector(s);
@@ -324,12 +325,17 @@ function renderInspector() {
       field("How many", h("input", { type: "number", min: 1, max: 30, value: t.count, onchange: (e) => edit((x) => { x.count = +e.target.value || 1; }) }))),
 
     h("h3", {}, "Art"),
-    field("Picture", seg([["generated", "Generated"], ["image", "My picture"]], t.art, (v) => {
-      if (v === "image" && !t.image) return $("#pic").click();
+    field("Picture", seg([["generated", "Generated"], ["image", "My picture"], ["asset", "My assets"]], t.art, (v) => {
+      if (v === "image" && !t.image?.data) return $("#pic").click();
+      if (v === "asset" && !t.asset) return assetDialog();
       edit((x) => { x.art = v; }, { panels: true });
     })),
-    gen ? field("Style", seg([["topdown", "Top-down"], ["portrait", "Portrait"]], t.style, (v) => edit((x) => { x.style = v; }, { panels: true }))) : null,
-    !gen ? h("div", {},
+    t.art === "asset" ? h("div", { class: "asset-row" },
+      h("span", { class: "asset-name", title: t.asset }, t.asset),
+      h("button", { onclick: assetDialog }, "Change…"),
+      h("p", { class: "help" }, "From your asset folder (read on this computer only). Where the folder isn't connected, the generated look below stands in.")) : null,
+    t.art === "generated" ? field("Style", seg([["topdown", "Top-down"], ["portrait", "Portrait"]], t.style, (v) => edit((x) => { x.style = v; }, { panels: true }))) : null,
+    t.art === "image" ? h("div", {},
       h("div", { class: "btns" }, h("button", { onclick: () => $("#pic").click() }, "Choose another picture"), h("button", { onclick: () => edit((x) => { x.image.x = 0; x.image.y = 0; x.image.zoom = 1; }, { panels: true }) }, "Reset framing")),
       field("Zoom", h("input", { type: "range", min: 0.2, max: 5, step: 0.01, value: t.image.zoom, oninput: (e) => edit((x) => { x.image.zoom = +e.target.value; }) })),
       h("p", { class: "help" }, "Drag the big preview to move the picture; scroll on it to zoom.")) : null,
@@ -338,8 +344,8 @@ function renderInspector() {
       field("Ring colour", h("input", { type: "color", value: t.ringColor || ALLEGIANCE[t.allegiance].ring, onchange: (e) => edit((x) => { x.ringColor = e.target.value; }, { panels: true }) })),
       t.ringColor ? h("button", { onclick: () => edit((x) => { x.ringColor = ""; }, { panels: true }) }, "Use side colour") : null) : null,
 
-    gen ? h("div", {},
-      h("div", { class: "insp-head" }, h("h3", {}, "Look"), h("button", { title: "New colours and details, same kind of creature", onclick: () => { S.token = randomize(S.token); edit(() => {}, { panels: true }); } }, "🎲 Randomise")),
+    t.art !== "image" ? h("div", {},
+      h("div", { class: "insp-head" }, h("h3", {}, t.art === "asset" ? "Stand-in look" : "Look"), h("button", { title: "New colours and details, same kind of creature", onclick: () => { S.token = randomize(S.token); edit(() => {}, { panels: true }); } }, "🎲 Randomise")),
       field("Body", selectEl(Object.entries(BODIES), t.body, (v) => edit((x) => { x.body = v; }, { panels: true }))),
       ...lookFields(t)) : null,
 
@@ -400,6 +406,44 @@ function importDialog() {
       } catch (e) { toast(e.message, "error"); return false; }
     }, "primary"],
   ]);
+}
+
+// Pick a token picture from the asset folder (names searched locally; nothing uploaded)
+async function assetDialog() {
+  await assets.init();
+  const body = h("div", { class: "asset-pick" });
+  let close;
+  const draw = () => {
+    body.innerHTML = "";
+    const st = assets.status();
+    if (!st.indexed || !st.connected) {
+      body.append(h("p", { class: "help" }, st.indexed ? `“${st.root}” (${st.indexed.toLocaleString()} images) is remembered; ${st.canReconnect ? "reconnect" : "choose"} it to browse.` : "Point Battle Tokens at your own asset folder (e.g. your Forgotten Adventures tokens). The pictures stay on this computer."),
+        h("div", { class: "btns" },
+          st.canReconnect ? h("button", { class: "primary", onclick: async () => { await assets.reconnect(); draw(); } }, "Reconnect folder") : null,
+          h("button", { class: st.canReconnect ? "" : "primary", onclick: async () => { toast("Reading your folder…"); await assets.chooseFolder(); draw(); } }, "Choose asset folder…")));
+      if (!st.indexed) return;
+    }
+    const q = h("input", { placeholder: "Search (e.g. cultist, wolf)", value: S.assetQ ?? S.token.name });
+    const cat = h("select", {}, ...[["token", "Tokens"], ["", "All"]].map(([v, l]) => h("option", { value: v, selected: v === (S.assetCat ?? "token") }, l)));
+    const grid = h("div", { class: "asset-grid" });
+    const fill = () => {
+      S.assetQ = q.value; S.assetCat = cat.value;
+      grid.innerHTML = "";
+      for (const e of assets.search(q.value, cat.value, 160)) {
+        const cv = h("canvas", { width: 96, height: 96 });
+        grid.append(h("button", { class: "asset", title: e.path, onclick: () => { edit((x) => { x.art = "asset"; x.asset = e.name; if (!x.image?.data) x.image = null; }, { panels: true }); close(); } }, cv, h("span", {}, e.name)));
+        assets.thumbnail(e.name, 96).then((bm) => { if (bm) { const c = cv.getContext("2d"), k = Math.min(96 / bm.width, 96 / bm.height); c.drawImage(bm, (96 - bm.width * k) / 2, (96 - bm.height * k) / 2, bm.width * k, bm.height * k); } });
+      }
+      if (!grid.children.length) grid.append(h("p", { class: "help" }, "No matches. Try fewer words, or All."));
+    };
+    let tm = 0;
+    q.addEventListener("input", () => { clearTimeout(tm); tm = setTimeout(fill, 180); });
+    cat.addEventListener("change", fill);
+    body.append(h("div", { class: "row-search" }, q, cat), grid);
+    fill();
+  };
+  draw();
+  close = dialog("Token picture from my assets", body, [["Cancel"]]);
 }
 
 function exportPack() {
