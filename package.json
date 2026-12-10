@@ -1,0 +1,19 @@
+{
+  "name": "battle-maps",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "devDependencies": {
+    "@napi-rs/canvas": "^1.2.1",
+    "@owlbear-rodeo/sdk": "^3.1.0",
+    "esbuild": "^0.28.2"
+  },
+  "type": "module",
+  "private": true
+}

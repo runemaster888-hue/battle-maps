@@ -1,0 +1,368 @@
+{
+ "format": "battlemap/1",
+ "title": "Arcite Cavern",
+ "guide": "Example: cave with lava and crystals",
+ "width": 32,
+ "height": 24,
+ "seed": 4242,
+ "base": "rock",
+ "lighting": "dark",
+ "terrain": [
+  {
+   "material": "cave",
+   "shape": "path",
+   "points": [
+    [
+     -1,
+     10
+    ],
+    [
+     3.5,
+     10
+    ]
+   ],
+   "width": 2.2
+  },
+  {
+   "material": "lava",
+   "shape": "path",
+   "points": [
+    [
+     12,
+     2
+    ],
+    [
+     14,
+     7
+    ],
+    [
+     13,
+     12
+    ],
+    [
+     16,
+     16
+    ],
+    [
+     15,
+     22
+    ]
+   ],
+   "width": 2.2
+  },
+  {
+   "material": "water",
+   "shape": "ellipse",
+   "x": 22.5,
+   "y": 16.5,
+   "rx": 3.2,
+   "ry": 2.2
+  },
+  {
+   "material": "stone",
+   "shape": "poly",
+   "points": [
+    [
+     11.6,
+     8.2
+    ],
+    [
+     16.4,
+     8.4
+    ],
+    [
+     16.4,
+     10.0
+    ],
+    [
+     11.6,
+     9.8
+    ]
+   ],
+   "angle": 2
+  }
+ ],
+ "rooms": [
+  {
+   "id": "cavern",
+   "floor": "cave",
+   "wall": "rock",
+   "rough": true,
+   "shape": "poly",
+   "points": [
+    [
+     3,
+     5
+    ],
+    [
+     9,
+     2
+    ],
+    [
+     17,
+     2
+    ],
+    [
+     25,
+     3
+    ],
+    [
+     29,
+     8
+    ],
+    [
+     29,
+     15
+    ],
+    [
+     27,
+     21
+    ],
+    [
+     19,
+     22
+    ],
+    [
+     9,
+     21
+    ],
+    [
+     4,
+     17
+    ],
+    [
+     3,
+     15
+    ]
+   ]
+  }
+ ],
+ "walls": [
+  {
+   "material": "rock",
+   "points": [
+    [
+     0,
+     9
+    ],
+    [
+     3,
+     9
+    ]
+   ]
+  },
+  {
+   "material": "rock",
+   "points": [
+    [
+     0,
+     11
+    ],
+    [
+     3,
+     11
+    ]
+   ]
+  }
+ ],
+ "doors": [
+  {
+   "type": "archway",
+   "from": [
+    3,
+    9
+   ],
+   "to": [
+    3,
+    11
+   ]
+  }
+ ],
+ "objects": [
+  {
+   "type": "crystals",
+   "x": 6.5,
+   "y": 6.5,
+   "size": 1.5
+  },
+  {
+   "type": "crystals",
+   "x": 25.5,
+   "y": 6.5,
+   "size": 2,
+   "color": "#b07cff",
+   "lightColor": "#c79bff"
+  },
+  {
+   "type": "crystals",
+   "x": 20.5,
+   "y": 4.5,
+   "size": 1.2
+  },
+  {
+   "type": "crystals",
+   "x": 8.5,
+   "y": 18.5,
+   "size": 1.5,
+   "color": "#b07cff"
+  },
+  {
+   "type": "boulder",
+   "x": 9,
+   "y": 12,
+   "size": 2.5
+  },
+  {
+   "type": "boulder",
+   "x": 20,
+   "y": 10,
+   "size": 2
+  },
+  {
+   "type": "boulder",
+   "x": 24.5,
+   "y": 11.5,
+   "size": 1.5
+  },
+  {
+   "type": "rocks",
+   "x": 6.5,
+   "y": 14.5
+  },
+  {
+   "type": "rocks",
+   "x": 18.5,
+   "y": 19.5
+  },
+  {
+   "type": "mushrooms",
+   "x": 25.5,
+   "y": 19.5,
+   "variant": 1
+  },
+  {
+   "type": "mushrooms",
+   "x": 19.5,
+   "y": 15.5,
+   "variant": 1
+  },
+  {
+   "type": "mushrooms",
+   "x": 5.5,
+   "y": 11.5
+  },
+  {
+   "type": "bones",
+   "x": 22.5,
+   "y": 5.5
+  },
+  {
+   "type": "bones",
+   "x": 10.5,
+   "y": 4.5
+  },
+  {
+   "type": "rubble",
+   "x": 17.5,
+   "y": 4.5
+  },
+  {
+   "type": "rubble",
+   "x": 11.5,
+   "y": 16.5
+  },
+  {
+   "type": "chest",
+   "x": 27.5,
+   "y": 13.5,
+   "rotation": 90
+  },
+  {
+   "type": "web",
+   "x": 27,
+   "y": 19,
+   "size": 2.5
+  },
+  {
+   "type": "campfire",
+   "x": 7.5,
+   "y": 9.5
+  },
+  {
+   "type": "sack",
+   "x": 6.5,
+   "y": 8.5
+  }
+ ],
+ "areas": [
+  {
+   "key": "C1",
+   "label": "Tunnel mouth",
+   "x": 5,
+   "y": 10.5
+  },
+  {
+   "key": "C2",
+   "label": "Lava rift",
+   "x": 14,
+   "y": 13
+  },
+  {
+   "key": "C3",
+   "label": "Crystal shelf",
+   "x": 23,
+   "y": 8
+  },
+  {
+   "key": "C4",
+   "label": "Still pool",
+   "x": 22.5,
+   "y": 19.5
+  }
+ ],
+ "markers": [
+  {
+   "label": "Magma mephits x3",
+   "x": 14.5,
+   "y": 5.5,
+   "color": "orange"
+  },
+  {
+   "label": "Guardian",
+   "x": 25.5,
+   "y": 9.5,
+   "color": "red",
+   "size": 2
+  }
+ ],
+ "hazards": [
+  {
+   "label": "Lava: 6d10 fire",
+   "kind": "hazard",
+   "shape": "path",
+   "points": [
+    [
+     12,
+     2
+    ],
+    [
+     14,
+     7
+    ],
+    [
+     13,
+     12
+    ],
+    [
+     16,
+     16
+    ],
+    [
+     15,
+     22
+    ]
+   ],
+   "width": 2.2
+  }
+ ]
+}

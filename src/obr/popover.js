@@ -1,0 +1,154 @@
+// Owlbear Rodeo action popover: map library, import, and scene creation.
+
+import OBR from "@owlbear-rodeo/sdk";
+import * as lib from "../library.js";
+import { createScene, uploadMapImage, addToSelectedMap, removeMapItems, browserEnv, downloadUvtt, getFogSystem, setFogSystem, FOG_SYSTEMS } from "./import.js";
+import { renderMap } from "../render.js";
+import { lintMap } from "../geometry.js";
+
+const MODAL_ID = "io.github.runemaster888-hue.battle-maps/editor";
+const $ = (s) => document.querySelector(s);
+const h = (tag, attrs = {}, ...kids) => {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (v == null || v === false) continue;
+    if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+    else if (k === "class") el.className = v;
+    else el.setAttribute(k, v === true ? "" : v);
+  }
+  for (const kid of kids.flat()) if (kid != null && kid !== false) el.append(kid.nodeType ? kid : document.createTextNode(kid));
+  return el;
+};
+
+let busy = false;
+
+function status(msg, p = null, kind = "") {
+  const el = $("#status");
+  el.className = "status " + kind;
+  el.hidden = !msg;
+  el.querySelector("p").textContent = msg || "";
+  el.querySelector(".bar").style.width = p == null ? "0" : `${Math.round(p * 100)}%`;
+}
+
+async function run(label, fn) {
+  if (busy) return;
+  busy = true;
+  document.body.classList.add("busy");
+  status(label, 0.02);
+  try {
+    await fn((msg, p) => status(msg, p));
+  } catch (e) {
+    console.error(e);
+    status(e?.message || String(e), 1, "err");
+  } finally {
+    busy = false;
+    document.body.classList.remove("busy");
+  }
+}
+
+function openEditor(mapId) {
+  const url = new URL("editor.html", location.href);
+  if (mapId) url.searchParams.set("map", mapId);
+  else url.searchParams.set("new", "1");
+  OBR.modal.open({ id: MODAL_ID, url: url.href, fullScreen: true });
+}
+
+function importText(text) {
+  const { map, warnings } = lib.parseMapText(text);
+  const existing = lib.getMap(map.id);
+  if (existing && JSON.stringify(existing) !== JSON.stringify(map)) map.id = lib.uniqueId(map.id);
+  lib.saveMap(map);
+  makeThumb(map);
+  const issues = lintMap(map);
+  const n = warnings.length + issues.length;
+  status(`Imported “${map.title}”${n ? ` with ${n} warning(s): ${[...warnings, ...issues].slice(0, 2).join("; ")}` : ""}.`, null, n ? "warn" : "ok");
+  renderList();
+}
+
+async function makeThumb(map) {
+  try {
+    const ppc = Math.max(4, Math.floor(200 / Math.max(map.width, map.height)));
+    const c = await renderMap(map, browserEnv, { ppc });
+    const t = document.createElement("canvas");
+    const k = 168 / Math.max(c.width, c.height);
+    t.width = Math.round(c.width * k); t.height = Math.round(c.height * k);
+    t.getContext("2d").drawImage(c, 0, 0, t.width, t.height);
+    lib.saveMap(map, t.toDataURL("image/jpeg", 0.75));
+  } catch (e) { console.warn("thumbnail failed", e); }
+}
+
+function renderList() {
+  const box = $("#list");
+  box.innerHTML = "";
+  const maps = lib.listMaps();
+  if (!maps.length) {
+    box.append(h("p", { class: "empty" }, "No maps yet. Import one from Claude, or open the editor to make one."));
+    return;
+  }
+  for (const e of maps) {
+    const more = h("div", { class: "more", hidden: true },
+      h("button", { title: "Universal VTT file for Smoke & Spectre's Import (makes real torchlights)", onclick: () => run("Building .dd2vtt…", (p) => downloadUvtt(lib.getMap(e.id), p)) }, "Download .dd2vtt"),
+      h("button", { onclick: () => run("Uploading image…", (p) => uploadMapImage(lib.getMap(e.id), p)) }, "Upload image only"),
+      h("button", { onclick: () => run("Removing…", async (p) => { const n = await removeMapItems(e.id); p(n ? `Removed ${n} walls, lights and notes from this scene.` : "Nothing from this map in this scene.", 1); }) }, "Remove walls from scene"),
+      h("button", { onclick: () => { const m = lib.getMap(e.id); const a = h("a", { href: URL.createObjectURL(new Blob([JSON.stringify(m, null, 2)], { type: "application/json" })), download: `${m.id}.json` }); document.body.append(a); a.click(); a.remove(); } }, "Download JSON"),
+      h("button", { class: "danger", onclick: () => { if (confirm(`Delete “${e.title}” from this browser?`)) { lib.deleteMap(e.id); renderList(); } } }, "Delete"));
+    box.append(h("div", { class: "card" },
+      h("div", { class: "row" },
+        e.thumb ? h("img", { src: e.thumb, alt: "" }) : h("div", { class: "nothumb" }, "no preview"),
+        h("div", { class: "meta" }, h("b", { title: e.title }, e.title), h("small", {}, `${e.width}×${e.height} squares`))),
+      h("div", { class: "actions" },
+        h("button", { class: "primary", title: "Render the map and save it as a new Owlbear scene with walls, doors and lights", onclick: () => run("Creating scene…", (p) => createScene(lib.getMap(e.id), p)) }, "New scene"),
+        h("button", { title: "Select the map image in the current scene first", onclick: () => run("Adding walls…", (p) => addToSelectedMap(lib.getMap(e.id), p)) }, "Walls → selected map"),
+        h("button", { onclick: () => openEditor(e.id) }, "Edit"),
+        h("button", { class: "icon", title: "More", onclick: () => { more.hidden = !more.hidden; } }, "⋯")),
+      more));
+  }
+}
+
+function buildUi() {
+  const file = h("input", { type: "file", accept: ".json,application/json,text/plain", hidden: true, onchange: async (ev) => {
+    const f = ev.target.files[0];
+    ev.target.value = "";
+    if (!f) return;
+    try { importText(await f.text()); } catch (err) { status(err.message, 1, "err"); }
+  } });
+  const ta = h("textarea", { rows: 5, placeholder: "Paste the map JSON from Claude here…" });
+  const paste = h("div", { class: "paste", hidden: true }, ta,
+    h("div", { class: "actions" },
+      h("button", { class: "primary", onclick: () => { try { importText(ta.value); ta.value = ""; paste.hidden = true; } catch (err) { status(err.message, 1, "err"); } } }, "Import"),
+      h("button", { onclick: () => { paste.hidden = true; } }, "Cancel")));
+  document.body.append(
+    h("header", {}, h("h1", {}, "Battle Maps"),
+      h("div", { class: "actions" },
+        h("button", { class: "primary", onclick: () => openEditor(null) }, "New map"),
+        h("button", { onclick: () => { paste.hidden = !paste.hidden; if (!paste.hidden) ta.focus(); } }, "Paste JSON"),
+        h("button", { onclick: () => file.click() }, "Import file"))),
+    file, paste,
+    h("div", { class: "fogsys" }, h("span", {}, "Fog extension"),
+      ...Object.entries(FOG_SYSTEMS).map(([k, label]) => h("button", { "data-fog": k, class: getFogSystem() === k ? "on" : "", onclick: () => { setFogSystem(k); updateFog(); } }, label))),
+    h("div", { id: "status", class: "status", hidden: true }, h("div", { class: "bar" }), h("p", {})),
+    h("div", { id: "list" }),
+    h("footer", { id: "foot" }));
+  updateFog();
+}
+
+function updateFog() {
+  const fog = getFogSystem();
+  document.querySelectorAll(".fogsys button").forEach((b) => b.classList.toggle("on", b.dataset.fog === fog));
+  const foot = $("#foot");
+  foot.innerHTML = "";
+  if (fog === "smoke") foot.append("Walls, doors and windows come in as ", h("b", {}, "Smoke & Spectre"), " vision lines. Lights come in as hidden markers: right-click one and choose Create Torchlight. For lights made automatically, use ⋯ → Download .dd2vtt and Smoke's Import instead. Keys, markers and hazards are hidden, so only the GM sees them.");
+  else foot.append("Walls, doors and lights need Owlbear's ", h("b", {}, "Dynamic Fog"), " extension. Keys, markers and hazards come in hidden, so only the GM sees them.");
+}
+
+OBR.onReady(async () => {
+  buildUi();
+  const role = await OBR.player.getRole();
+  if (role !== "GM") {
+    document.body.innerHTML = "";
+    document.body.append(h("p", { class: "empty" }, "Battle Maps is for the GM."));
+    return;
+  }
+  renderList();
+  lib.onLibraryChange(renderList);
+});

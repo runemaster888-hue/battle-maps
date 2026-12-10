@@ -1,0 +1,20 @@
+// Build the extension into docs/ (served by GitHub Pages).
+import { build } from "esbuild";
+import { cpSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+
+const out = "docs";
+rmSync(out, { recursive: true, force: true });
+mkdirSync(out, { recursive: true });
+cpSync("public", out, { recursive: true });
+cpSync("examples", `${out}/examples`, { recursive: true });
+writeFileSync(`${out}/.nojekyll`, "");
+await build({
+  entryPoints: { editor: "src/editor/editor.js", popover: "src/obr/popover.js" },
+  outdir: out,
+  bundle: true,
+  format: "esm",
+  target: "es2020",
+  minify: true,
+  sourcemap: false,
+  logLevel: "info",
+});

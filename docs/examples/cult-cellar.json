@@ -1,0 +1,57 @@
+{
+  "format": "battlemap/1",
+  "title": "Cult Cellar",
+  "guide": "Example: keyed dungeon",
+  "width": 30, "height": 22, "seed": 1207,
+  "base": "rock", "lighting": "dark",
+  "terrain": [
+    { "material": "cave", "shape": "path", "points": [[0, 11], [2.5, 11]], "width": 2.4 }
+  ],
+  "rooms": [
+    { "id": "A5", "floor": "cave", "wall": "rock", "shape": "rect", "x": 2, "y": 2, "w": 6, "h": 6, "rough": true },
+    { "id": "A1", "floor": "flagstone", "wall": "stone", "shape": "rect", "x": 2, "y": 8, "w": 6, "h": 6 },
+    { "id": "A2", "floor": "stone", "wall": "stone", "shape": "rect", "x": 8, "y": 4, "w": 12, "h": 14 },
+    { "id": "A3", "floor": "marble", "wall": "stone", "shape": "rect", "x": 20, "y": 6, "w": 8, "h": 10 },
+    { "id": "A4", "floor": "wood", "wall": "stone", "shape": "rect", "x": 8, "y": 18, "w": 6, "h": 3 }
+  ],
+  "doors": [
+    { "type": "portcullis", "from": [2, 10], "to": [2, 12] },
+    { "type": "double", "from": [8, 10], "to": [8, 12] },
+    { "type": "archway", "from": [20, 10], "to": [20, 12] },
+    { "type": "door", "from": [10, 18], "to": [11, 18] },
+    { "type": "secret", "from": [4, 8], "to": [5, 8] }
+  ],
+  "objects": [
+    { "type": "stairs", "x": 4, "y": 11, "w": 2, "h": 3, "rotation": 90 },
+    { "type": "torch", "x": 5, "y": 8.35 },
+    { "type": "pillar", "x": 11.5, "y": 7.5 }, { "type": "pillar", "x": 16.5, "y": 7.5 },
+    { "type": "pillar", "x": 11.5, "y": 14.5 }, { "type": "pillar", "x": 16.5, "y": 14.5 },
+    { "type": "rug", "x": 14, "y": 11, "w": 2, "h": 6, "color": "#5a1f2a" },
+    { "type": "brazier", "x": 14, "y": 6 }, { "type": "brazier", "x": 14, "y": 16 },
+    { "type": "table", "x": 10.5, "y": 11, "w": 1, "h": 2 },
+    { "type": "chair", "x": 9.6, "y": 10.5, "rotation": -90 }, { "type": "chair", "x": 9.6, "y": 11.5, "rotation": -90 },
+    { "type": "bench", "x": 18.5, "y": 11, "w": 2, "h": 1, "rotation": 90 },
+    { "type": "altar", "x": 26.5, "y": 11, "rotation": 90 },
+    { "type": "statue", "x": 26.5, "y": 7.5 }, { "type": "statue", "x": 26.5, "y": 14.5 },
+    { "type": "candles", "x": 25.3, "y": 9.6 }, { "type": "candles", "x": 25.3, "y": 12.4 },
+    { "type": "banner", "x": 22.5, "y": 6.6, "color": "#5a1f2a" }, { "type": "banner", "x": 22.5, "y": 15.4, "color": "#5a1f2a", "rotation": 180 },
+    { "type": "crate", "x": 8.6, "y": 20.4 }, { "type": "crate", "x": 9.5, "y": 20.4 }, { "type": "barrel", "x": 12.5, "y": 20.3 },
+    { "type": "barrel", "x": 13.4, "y": 19.6 }, { "type": "sack", "x": 11.5, "y": 20.4 },
+    { "type": "chest", "x": 6.8, "y": 3.2 }, { "type": "bones", "x": 3.5, "y": 4.5 }, { "type": "web", "x": 3, "y": 3, "w": 2, "h": 2 },
+    { "type": "rubble", "x": 6.5, "y": 6.5 }, { "type": "crystals", "x": 3.2, "y": 6.6, "color": "#b07cff" }
+  ],
+  "areas": [
+    { "key": "A1", "label": "Stair landing", "x": 6.3, "y": 9.2 },
+    { "key": "A2", "label": "Hall of Ash", "x": 14, "y": 9 },
+    { "key": "A3", "label": "Shrine", "x": 23.5, "y": 11 },
+    { "key": "A4", "label": "Stores", "x": 11, "y": 19.4 },
+    { "key": "A5", "label": "Hidden cell", "x": 5, "y": 5 }
+  ],
+  "markers": [
+    { "label": "Cultists x2", "x": 15.5, "y": 12.5, "color": "red" },
+    { "label": "Cult priest", "x": 24.5, "y": 11, "color": "purple" }
+  ],
+  "hazards": [
+    { "label": "Pressure plate", "kind": "hazard", "shape": "rect", "x": 9, "y": 10, "w": 1, "h": 2 }
+  ]
+}

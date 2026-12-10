@@ -1,0 +1,94 @@
+---
+name: battle-maps
+description: Make full-colour D&D battle maps (battlemap/1 JSON) that match the encounter locations in Matt's GM guides, for his Battle Maps editor and Owlbear Rodeo extension. Use when writing or revising a session/encounter guide with a fightable or explorable location, or whenever Matt asks for a battle map.
+---
+
+# Battle maps for Matt's guides
+
+Matt runs games in Owlbear Rodeo with **Smoke & Spectre** for fog. His **Battle Maps** extension
+(GitHub Pages, repo `runemaster888-hue/battle-maps`) turns a small JSON file into a textured map,
+and imports it as an Owlbear scene with Smoke & Spectre walls, doors and windows plus hidden GM
+keys and markers (Owlbear's Dynamic Fog is supported too).
+His editor lets him tweak the same file by hand. Your job: write that file so the map matches
+the guide exactly: same places, same keys, same enemies.
+
+Read `references/format.md` before writing a map. `references/catalog.md` lists every
+material, wall, door and object. `examples/` has four complete maps (dungeon, forest road,
+lava cavern, arena). Start from the closest one.
+
+## When
+
+- Writing a guide with a combat, chase, heist or tactical exploration location: make one map
+  per location as part of the guide, without being asked.
+- Revising a guide: update the map if the location changed (keep ids and seed).
+- Matt asks for a map for an existing guide or scene.
+- Skip social scenes, travel montages and anywhere positioning doesn't matter.
+
+## Workflow
+
+1. **Pull the location from the guide.** List its areas, exits, terrain, cover, hazards
+   (with DCs), light sources, and every creature in the encounter with where it starts.
+2. **Key it.** Use the guide's keys verbatim (`A1`, `A2`… or whatever the guide uses). If the
+   guide has no keys yet, add them to both the guide and the map. Every key in the guide's
+   location section appears once on the map, and every map key appears in the guide.
+3. **Size it.** 1 square = 5 ft. Typical maps are 20–40 squares per side; leave 1–2 squares
+   of margin. Corridors 2 squares wide, doors 1 (double doors / gates 2). Rooms for a fight
+   need room to move: at least 6×6. Large creatures (dragons!) need 2×2, Huge 3×3,
+   Gargantuan 4×4+ spaces and doorways they could plausibly use.
+4. **Write the JSON** (plain JSON, no comments). Order of thought: base + lighting → terrain →
+   rooms → extra walls → doors → objects (cover every 4–6 squares in fight areas, light
+   sources the guide mentions) → areas → markers (one per creature group, label like
+   `Cultists x3`, `size` 2+ for Large) → hazards (label with the rule, e.g. `Lava: 6d10 fire`).
+   Keep area `notes` short and functional (Matt doesn't want dialogue or flavour text in prep).
+5. **Check**: `node battlemap.mjs check map.json`. Fix every warning (most often: a door not
+   on a wall, or something outside the map).
+6. **Look at it.** Render the GM version small and read the image:
+   `node battlemap.mjs render map.json --gm --ppc 40 --out map-gm.png`.
+   Check: doors are in walls and lead somewhere; nothing sits inside a wall; rooms connect the
+   way the guide says; keys and markers are where the guide puts them; paths reach the map
+   edge; the scale feels right. Fix and re-render until it's right.
+7. **Deliver** the file named `<slug>.battlemap.json` plus the GM preview PNG. If Matt wants to
+   skip the extension, also make `node battlemap.mjs uvtt map.json` (a `.dd2vtt` he can load
+   with Smoke & Spectre's Import, which brings real torchlights). In the guide,
+   under the location heading, add one line: `Map: <title> (<slug>.battlemap.json): keys A1–A5`.
+   Tell Matt once (not every time) how to load it: Owlbear → Battle Maps → Import file (or
+   Paste JSON) → New scene; or open it in the editor to tweak first. Lights then arrive as hidden
+   markers he turns on with right-click → Create Torchlight.
+
+## Setup (once per session)
+
+The scripts need Node. Rendering also needs `@napi-rs/canvas`:
+
+```bash
+mkdir -p /tmp/bm && cp <this skill>/scripts/* /tmp/bm/ && cd /tmp/bm && npm install @napi-rs/canvas
+node battlemap.mjs catalog      # quick list of everything available
+```
+
+If npm isn't reachable, `check` still works (it needs nothing), and
+`python3 preview.py map.json out.png` draws a plain schematic (Pillow only) good enough to
+verify the layout. Say in your reply that the preview is a schematic.
+
+## Layout rules that avoid most mistakes
+
+- Rooms that share a wall must share the exact edge: room A ends at x 8, room B starts at x 8.
+- Doors go on grid lines between two whole-number points on that wall, e.g. `[8,10]→[8,12]`.
+- Object centres are x.5 for odd sizes, whole numbers for even sizes.
+- `rough` caves: put the entrance on a straight edge of the room's shape so the door/archway
+  sits on it; add `rock` walls along tunnel sides, since solid-rock ground alone doesn't block sight.
+- Terrain inside a room (pool, lava, rubble) is painted over the floor automatically.
+- Roads and rivers: `path` terrain running off the map edge; bridges are `wood` terrain with
+  `angle` set so planks cross the river, plus `fence` walls as railings.
+- Smoke & Spectre treats windows, portcullises, bars, fences, iron fences and cliffs as
+  see-through but impassable; archways are open; doors (secret ones too) open with Smoke's door tool.
+- Wall torches go just inside the wall (0.35 from the wall line). Braziers, campfires,
+  lanterns, candles, forges and crystals light themselves; don't add duplicate `lights`.
+- Use `lighting: "dark"` underground, `"night"`/`"dusk"` when the guide's scene is set then.
+- Keep `seed` fixed once a map exists so re-renders look the same.
+
+## Campaign notes
+
+- Arcite = `crystals` (set `color` to match how the guide describes it).
+- Settlement arenas: sand floor (`sand`) with `stands`, `weapon_rack`, `brazier`, `cage`,
+  portcullis gates; arena challenges map well to `hazards`.
+- Bonded dragons fly: when a fight involves them, give open space and mark elevation/cover
+  with hazards (`elevation`, `cover`).

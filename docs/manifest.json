@@ -1,0 +1,16 @@
+{
+  "manifest_version": 1,
+  "name": "Battle Maps",
+  "version": "1.0.0",
+  "description": "Full-colour battle maps from a simple map file: edit them, then import them as scenes with Dynamic Fog walls, doors and lights.",
+  "author": "Matt",
+  "icon": "/icon.svg",
+  "homepage_url": "https://runemaster888-hue.github.io/battle-maps/",
+  "action": {
+    "title": "Battle Maps",
+    "icon": "/icon.svg",
+    "popover": "/popover.html",
+    "width": 380,
+    "height": 600
+  }
+}

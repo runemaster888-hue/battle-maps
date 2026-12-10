@@ -1,0 +1,30 @@
+<!doctype html><html><body style="margin:0;background:#1e2130;display:flex;gap:10px">
+<iframe id="f" style="width:380px;height:820px;border:0;background:#262a3c"></iframe>
+<pre id="log" style="color:#ddd;font-size:11px;flex:1;white-space:pre-wrap"></pre>
+<script>
+const origin = location.origin;
+const f = document.getElementById("f");
+window.__log = []; window.__uploads = []; window.__added = []; window.__modal = null;
+const log = (s) => { window.__log.push(s); document.getElementById("log").textContent = window.__log.join("\n"); };
+const fakeImage = { id: "img1", type: "IMAGE", name: "map", position: { x: 300, y: 150 }, rotation: 0, scale: { x: 1, y: 1 },
+  grid: { dpi: 150, offset: { x: 0, y: 0 } }, image: { width: 4500, height: 3300, mime: "image/webp", url: "x" }, metadata: {}, layer: "MAP" };
+f.src = "popover.html?obrref=" + btoa(origin + " room1");
+f.onload = () => setTimeout(() => f.contentWindow.postMessage({ id: "OBR_READY", data: { ref: "r1", userId: "u1" } }, origin), 200);
+window.addEventListener("message", (e) => {
+  const m = e.data; if (!m || !m.id) return;
+  let data = {};
+  switch (m.id) {
+    case "OBR_PLAYER_GET_ROLE": data = { role: "GM" }; break;
+    case "OBR_PLAYER_GET_SELECTION": data = { selection: ["img1"] }; break;
+    case "OBR_SCENE_ITEMS_GET_ITEMS": data = { items: [fakeImage] }; break;
+    case "OBR_SCENE_ITEMS_GET_ALL_ITEMS": data = { items: [fakeImage, ...window.__added] }; break;
+    case "OBR_SCENE_GRID_GET_DPI": data = { dpi: 150 }; break;
+    case "OBR_SCENE_ITEMS_ADD_ITEMS": window.__added.push(...m.data.items); break;
+    case "OBR_SCENE_ITEMS_DELETE_ITEMS": window.__added = window.__added.filter((i) => !m.data.ids.includes(i.id)); break;
+    case "OBR_ASSETS_UPLOAD_SCENES": window.__uploads.push(m.data); break;
+    case "OBR_MODAL_OPEN": window.__modal = m.data; break;
+  }
+  log(m.id);
+  if (m.nonce) f.contentWindow.postMessage({ id: `${m.id}_RESPONSE${m.nonce}`, data }, origin);
+});
+</script></body></html>
