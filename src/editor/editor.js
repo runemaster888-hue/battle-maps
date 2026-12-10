@@ -1124,6 +1124,7 @@ function renderMapSettings(box) {
       field("Scale", h("input", { value: m.scale, onchange: (e) => setMap("scale", e.target.value) }))),
     field("Base ground", selectEl(matOptions(), m.base, (v) => setMap("base", v))),
     field("Lighting", selectEl(Object.entries(LIGHTING).map(([k, v]) => [k, v.label]), m.lighting, (v) => setMap("lighting", v))),
+    h("label", { class: "check", title: "Flames, water, lava, crystals and glowing mushrooms animate in Owlbear" }, h("input", { type: "checkbox", checked: m.animate !== false, onchange: (e) => setMap("animate", e.target.checked) }), "Animated overlays in Owlbear"),
     h("div", { class: "row-color" }, field("Seed", h("input", { type: "number", value: m.seed, onchange: (e) => setMap("seed", +e.target.value) })),
       h("button", { title: "New random look for textures and props", onclick: () => setMap("seed", Math.floor(Math.random() * 1e9)) }, "Reroll")),
     field("Notes", h("textarea", { rows: 3, onchange: (e) => setMap("notes", e.target.value) }, m.notes || "")),

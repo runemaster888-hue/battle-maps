@@ -1,0 +1,12 @@
+globalThis.window = { addEventListener() {}, removeEventListener() {}, parent: { postMessage() {} }, location: { search: "?obrref=" + Buffer.from("https://www.owlbear.rodeo room1").toString("base64"), href: "http://x/" } };
+globalThis.document = { referrer: "" };
+globalThis.localStorage = { getItem: () => null, setItem() {} };
+const { buildSceneItems, fakeReady } = await import("./build/obr_items_entry.js");
+const { normalize } = await import("../src/spec.js");
+import { readFileSync, writeFileSync } from "node:fs";
+fakeReady();
+const map = normalize(JSON.parse(readFileSync(process.argv[2], "utf8"))).map;
+const items = buildSceneItems(map, { fog: "smoke" });
+const anim = items.filter((i) => i.metadata["io.github.runemaster888-hue.battle-maps/anim"]);
+console.log("items", items.length, "anim parents", anim.length, anim[0] && JSON.stringify({ type: anim[0].type, layer: anim[0].layer, w: anim[0].width, h: anim[0].height, pos: anim[0].position, hit: anim[0].disableHit }));
+writeFileSync(process.argv[3], JSON.stringify(items));

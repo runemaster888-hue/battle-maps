@@ -7,7 +7,9 @@ import { fogWalls, smokeLines, shapePolygon } from "../geometry.js";
 import { buildUvtt } from "../uvtt.js";
 import { markerColor } from "../spec.js";
 
-export const PLUGIN = "io.github.runemaster888-hue.battle-maps";
+import { PLUGIN, ANIM_KEY, ROOM_ANIM_TOGGLE } from "./constants.js";
+import { buildAnimSpec } from "../anim.js";
+export { PLUGIN };
 const FOG = "rodeo.owlbear.dynamic-fog";
 const SMOKE = "com.battle-system.smoke";
 
@@ -58,11 +60,33 @@ const meta = (map, kind, extra = {}) => ({ [`${PLUGIN}/map`]: map.id, [`${PLUGIN
 
 // origin: scene position of the map's top-left corner; unit: scene units per square
 export function buildSceneItems(map, opts = {}) {
-  const { origin = { x: 0, y: 0 }, unit = SCENE_DPI, walls = true, lights = true, gm = true } = opts;
+  const { origin = { x: 0, y: 0 }, unit = SCENE_DPI, walls = true, lights = true, gm = true, anim = true } = opts;
   const items = [];
   const P = ([x, y]) => ({ x: origin.x + x * unit, y: origin.y + y * unit });
 
   const fog = opts.fog || getFogSystem();
+
+  // One invisible item covering the map carries the animation data; each
+  // player's background script attaches a local shader effect to it.
+  const spec = anim ? buildAnimSpec(map) : null;
+  if (spec) {
+    items.push(
+      buildShape()
+        .shapeType("RECTANGLE")
+        .width(map.width * unit)
+        .height(map.height * unit)
+        .fillOpacity(0)
+        .strokeOpacity(0)
+        .strokeWidth(0)
+        .layer("MAP")
+        .position(P([0, 0]))
+        .locked(true)
+        .disableHit(true)
+        .name("Battle map: animations")
+        .metadata(meta(map, "anim", { [ANIM_KEY]: spec }))
+        .build()
+    );
+  }
 
   if (walls && fog === "dynamic") {
     for (const line of fogWalls(map)) {
@@ -302,6 +326,15 @@ export async function addToSelectedMap(map, onProgress = () => {}) {
   onProgress(removed ? `Replacing ${removed} old items…` : "Adding walls, doors and lights…", 0.5);
   await OBR.scene.items.addItems(buildSceneItems(map, { origin, unit }));
   onProgress("Done. Walls, doors, lights and GM notes are on the map.", 1);
+}
+
+// Room-wide switch for the animated overlays (read by every player's background)
+export async function getAnimationsOn() {
+  const meta = await OBR.room.getMetadata();
+  return (meta || {})[ROOM_ANIM_TOGGLE] !== false;
+}
+export async function setAnimationsOn(on) {
+  await OBR.room.setMetadata({ [ROOM_ANIM_TOGGLE]: !!on });
 }
 
 // Universal VTT file for Smoke & Spectre's own Import (UVTT/DDVTT Scene)

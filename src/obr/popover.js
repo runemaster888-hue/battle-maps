@@ -2,7 +2,7 @@
 
 import OBR from "@owlbear-rodeo/sdk";
 import * as lib from "../library.js";
-import { createScene, uploadMapImage, addToSelectedMap, removeMapItems, browserEnv, downloadUvtt, getFogSystem, setFogSystem, FOG_SYSTEMS } from "./import.js";
+import { createScene, uploadMapImage, addToSelectedMap, removeMapItems, browserEnv, downloadUvtt, getFogSystem, setFogSystem, FOG_SYSTEMS, getAnimationsOn, setAnimationsOn } from "./import.js";
 import { renderMap } from "../render.js";
 import { lintMap } from "../geometry.js";
 
@@ -126,6 +126,8 @@ function buildUi() {
     file, paste,
     h("div", { class: "fogsys" }, h("span", {}, "Fog extension"),
       ...Object.entries(FOG_SYSTEMS).map(([k, label]) => h("button", { "data-fog": k, class: getFogSystem() === k ? "on" : "", onclick: () => { setFogSystem(k); updateFog(); } }, label))),
+    h("label", { class: "animtoggle", title: "Flickering flames, shimmering water, crawling lava and pulsing crystals for everyone in the room" },
+      h("input", { type: "checkbox", id: "animOn", onchange: (e) => setAnimationsOn(e.target.checked) }), "Animated overlays"),
     h("div", { id: "status", class: "status", hidden: true }, h("div", { class: "bar" }), h("p", {})),
     h("div", { id: "list" }),
     h("footer", { id: "foot" }));
@@ -151,4 +153,5 @@ OBR.onReady(async () => {
   }
   renderList();
   lib.onLibraryChange(renderList);
+  $("#animOn").checked = await getAnimationsOn();
 });

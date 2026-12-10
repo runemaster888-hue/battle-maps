@@ -79,6 +79,7 @@ export function normalize(raw) {
     seed: num(src.seed, hashStr(String(src.id || src.title || "map")) % 1e9),
     base: MATERIALS[src.base] ? src.base : (src.base && warn(`base: unknown material "${src.base}", using grass`), "grass"),
     lighting: LIGHTING[src.lighting] ? src.lighting : (src.lighting && warn(`lighting: unknown "${src.lighting}", using day`), "day"),
+    animate: src.animate !== false,
   };
   if (src.format && src.format !== FORMAT) warn(`format: expected "${FORMAT}", got "${src.format}"`);
 

@@ -1,0 +1,26 @@
+<!doctype html><html><body>
+<!-- Fake Owlbear host for the background script. Copy to docs/ with test-items.json
+     (node tests/make_items.mjs examples/x.json docs/test-items.json), then run tests/bg_test.py -->
+<iframe id="f" style="width:10px;height:10px"></iframe>
+<script>
+const origin = location.origin, f = document.getElementById("f");
+window.__local = []; window.__deleted = []; window.__room = {}; window.__items = [];
+fetch("test-items.json").then(r => r.json()).then(items => {
+  window.__items = items;
+  f.src = "background.html?obrref=" + btoa(origin + " room1");
+  f.onload = () => setTimeout(() => f.contentWindow.postMessage({ id: "OBR_READY", data: { ref: "r1", userId: "u1" } }, origin), 200);
+});
+window.send = (id, data) => f.contentWindow.postMessage({ id, data }, origin);
+window.addEventListener("message", (e) => {
+  const m = e.data; if (!m || !m.id) return;
+  let data = {};
+  switch (m.id) {
+    case "OBR_ROOM_GET_METADATA": data = { metadata: window.__room }; break;
+    case "OBR_SCENE_IS_READY": data = { ready: true }; break;
+    case "OBR_SCENE_ITEMS_GET_ALL_ITEMS": case "OBR_SCENE_ITEMS_GET_ITEMS": data = { items: window.__items }; break;
+    case "OBR_SCENE_LOCAL_ADD_ITEMS": window.__local.push(...m.data.items); break;
+    case "OBR_SCENE_LOCAL_DELETE_ITEMS": window.__deleted.push(...m.data.ids); break;
+  }
+  if (m.nonce) f.contentWindow.postMessage({ id: `${m.id}_RESPONSE${m.nonce}`, data }, origin);
+});
+</script></body></html>

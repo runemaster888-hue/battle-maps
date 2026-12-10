@@ -8,7 +8,8 @@ description: Make full-colour D&D battle maps (battlemap/1 JSON) that match the 
 Matt runs games in Owlbear Rodeo with **Smoke & Spectre** for fog. His **Battle Maps** extension
 (GitHub Pages, repo `runemaster888-hue/battle-maps`) turns a small JSON file into a textured map,
 and imports it as an Owlbear scene with Smoke & Spectre walls, doors and windows plus hidden GM
-keys and markers (Owlbear's Dynamic Fog is supported too).
+keys and markers (Owlbear's Dynamic Fog is supported too). Flames, water, lava and crystals
+animate live in Owlbear on their own, so placing those props and terrain is all it takes.
 His editor lets him tweak the same file by hand. Your job: write that file so the map matches
 the guide exactly: same places, same keys, same enemies.
 

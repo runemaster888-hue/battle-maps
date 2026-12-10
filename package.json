@@ -12,6 +12,7 @@
   "devDependencies": {
     "@napi-rs/canvas": "^1.2.1",
     "@owlbear-rodeo/sdk": "^3.1.0",
+    "canvaskit-wasm": "^0.42.0",
     "esbuild": "^0.28.2"
   },
   "type": "module",

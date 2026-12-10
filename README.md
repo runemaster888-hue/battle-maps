@@ -6,6 +6,8 @@ Owlbear Rodeo extension that imports a map as a ready-to-play scene:
 - textured ground, rooms, walls, doors, ~55 props, lighting
 - fog walls, working doors and windows for **Smoke & Spectre** (or Owlbear's Dynamic Fog),
   and a light for every torch, brazier and campfire
+- live animation in Owlbear: flickering flames and sparks, shimmering water, crawling lava,
+  pulsing crystals (room-wide on/off switch in the popover)
 - Universal VTT (.dd2vtt) export, which Smoke & Spectre's own Import turns into a scene with torchlights
 - GM-only area keys, enemy markers and hazards (hidden from players)
 - the same file can be written by Claude from a session guide, tweaked in the editor, and re-imported
@@ -53,7 +55,8 @@ arrows nudge, G toggles the grid, 0 fits the map. Maps autosave in the browser; 
 downloads the JSON, **Export image** saves a player or GM PNG.
 
 **Map already in a scene?** Select the map image in Owlbear, then **Walls → selected map**
-rebuilds walls, doors, lights and GM notes aligned to it. Use this if the walls ever land
+rebuilds walls, doors, lights, animations and GM notes aligned to it (this is also how to add
+animations to a scene made before they existed). Use this if the walls ever land
 offset from the image, or after uploading just the image.
 
 ## Develop
@@ -69,7 +72,11 @@ node tests/swatches.mjs && node tests/stands.mjs # texture and prop sheets in /t
 - `src/spec.js`: the battlemap/1 format, defaults and validation
 - `src/geometry.js`: shapes, cave edges, wall network, fog walls and door markers
 - `src/textures.js`, `src/props.js`, `src/render.js`: the renderer (browser and Node)
-- `src/editor/`: the editor; `src/obr/`: the Owlbear popover and scene import
+- `src/anim.js`: the animated overlays (map → compact spec → SkSL shader)
+- `src/editor/`: the editor; `src/obr/`: the Owlbear popover, scene import and the background
+  script that runs the animations on every player's screen
+- `node tests/anim_preview.mjs map.json /tmp/frames 40 30 15` renders animation frames with
+  CanvasKit (Skia, the same engine Owlbear draws with)
 - `skill/battle-maps/`: the Claude skill (format reference, catalog, CLI renderer, examples)
 
 The format is documented in `skill/battle-maps/references/format.md`.

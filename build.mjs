@@ -9,7 +9,7 @@ cpSync("public", out, { recursive: true });
 cpSync("examples", `${out}/examples`, { recursive: true });
 writeFileSync(`${out}/.nojekyll`, "");
 await build({
-  entryPoints: { editor: "src/editor/editor.js", popover: "src/obr/popover.js" },
+  entryPoints: { editor: "src/editor/editor.js", popover: "src/obr/popover.js", background: "src/obr/background.js" },
   outdir: out,
   bundle: true,
   format: "esm",

@@ -20,6 +20,7 @@ only; real files are plain JSON.
   "seed": 1234,                       // controls texture/prop randomness; keep it stable
   "base": "grass",                    // ground material under everything
   "lighting": "day",                  // day | dusk | night | dark
+  "animate": true,                    // live animated overlays in Owlbear (default true)
   "terrain": [], "rooms": [], "walls": [], "doors": [],
   "objects": [], "lights": [], "areas": [], "markers": [], "hazards": []
 }
@@ -149,11 +150,23 @@ Never drawn on the player image; in Owlbear they are hidden items only the GM se
 - Marker colours: red, orange, yellow, green, blue, purple, white, black (or `#hex`). `size` 2+ for Large creatures.
 - Hazard kinds: `difficult`, `hazard`, `cover`, `elevation`. Any shape works, `path` included.
 
+## Animation
+
+In Owlbear, maps animate live: torches, braziers, campfires, forges, lanterns, candles and
+altar candles flicker (with drifting sparks), crystals and glowing mushrooms pulse, water,
+deep water, marsh and fountains shimmer, and lava crawls and glows. Nothing to add: it comes
+from the terrain, rooms and objects already on the map. Things drawn over water (bridges,
+boats, trees on the bank) are left out of the shimmer automatically.
+
+- `"animate": false` on the map turns it off for that map; on a terrain region, room or object
+  it turns off just that element.
+- The GM can switch all animations off for the room from the popover.
+
 ## What happens in Owlbear
 
 "New scene" renders the map at 150 px per square (smaller for huge maps), uploads it as the
-scene's base map on a 5 ft grid with fog fill on, and adds hidden GM items (keys, markers,
-hazards) plus walls/doors/lights for the fog extension chosen in the popover:
+scene's base map on a 5 ft grid with fog fill on, and adds an invisible animation item, hidden
+GM items (keys, markers, hazards) plus walls/doors/lights for the fog extension chosen in the popover:
 
 - **Smoke & Spectre** (Matt's default): every wall is a Smoke vision line; each door is its own
   door line (secret doors too); windows, portcullises, bars and see-through walls (fence, iron,
