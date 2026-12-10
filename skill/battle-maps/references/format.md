@@ -146,7 +146,7 @@ Never drawn on the player image; in Owlbear they are hidden items only the GM se
 "hazards": [{ "label": "Pressure plate (DC 13)", "kind": "hazard", "shape": "rect", "x": 9, "y": 10, "w": 1, "h": 2 }]
 ```
 
-- `areas.key` must match the guide's keys exactly.
+- `areas` are optional and Matt usually wants none (see SKILL.md); when used, `key` must match the guide's keys exactly.
 - Marker colours: red, orange, yellow, green, blue, purple, white, black (or `#hex`). `size` 2+ for Large creatures.
 - Hazard kinds: `difficult`, `hazard`, `cover`, `elevation`. Any shape works, `path` included.
 - A marker can name a token: `"token": "cultist", "count": 3` (see Tokens). Battle Tokens then

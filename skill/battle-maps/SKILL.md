@@ -13,7 +13,7 @@ animate live in Owlbear on their own, so placing those props and terrain is all 
 His editor lets him tweak the same file by hand. The file also carries the encounter's
 **tokens** (built from the guide's stat blocks): his **Battle Tokens** extension places them on
 the map's markers with HP, AC, speed and ability scores filled in for Forge!. Your job: write that
-file so the map matches the guide exactly: same places, same keys, same enemies, same stats.
+file so the map matches the guide exactly: same places, same enemies, same stats.
 
 Read `references/format.md` before writing a map. `references/catalog.md` lists every
 material, wall, door and object. `examples/` has four complete maps (dungeon, forest road,
@@ -31,35 +31,36 @@ lava cavern, arena). Start from the closest one.
 
 1. **Pull the location from the guide.** List its areas, exits, terrain, cover, hazards
    (with DCs), light sources, and every creature in the encounter with where it starts.
-2. **Key it.** Use the guide's keys verbatim (`A1`, `A2`… or whatever the guide uses). If the
-   guide has no keys yet, add them to both the guide and the map. Every key in the guide's
-   location section appears once on the map, and every map key appears in the guide.
+2. **No location keys.** Matt doesn't want area keys (`A1`, `N2`…) on his maps: their labels
+   overlap the hazard notes and become unreadable. Leave `areas` empty unless a key is truly
+   necessary, and don't add key codes to the guide. Anything the GM needs at the table goes on a
+   marker or a hazard with a short label (e.g. `Harbor-shell`, `Satchel of kindlers`).
 3. **Size it.** 1 square = 5 ft. Typical maps are 20–40 squares per side; leave 1–2 squares
    of margin. Corridors 2 squares wide, doors 1 (double doors / gates 2). Rooms for a fight
    need room to move: at least 6×6. Large creatures (dragons!) need 2×2, Huge 3×3,
    Gargantuan 4×4+ spaces and doorways they could plausibly use.
 4. **Write the JSON** (plain JSON, no comments). Order of thought: base + lighting → terrain →
    rooms → extra walls → doors → objects (cover every 4–6 squares in fight areas, light
-   sources the guide mentions) → areas → markers (one per creature group, label like
+   sources the guide mentions) → markers (one per creature group, label like
    `Cultists x3`, `size` 2+ for Large) → hazards (label with the rule, e.g. `Lava: 6d10 fire`).
-   Keep area `notes` short and functional (Matt doesn't want dialogue or flavour text in prep).
+   Keep labels short and functional (Matt doesn't want dialogue or flavour text in prep).
    Then **tokens**: one entry per distinct creature in the encounter, stats copied from the
    guide's stat block (HP, AC, speed, CR, the six scores), closest `preset` plus `look` tweaks
    so it matches the guide's description, `portrait` style for named NPCs and bosses. Give each
-   marker `token` + `count`. Format: the Tokens section of `references/format.md`.
+   creature marker `token` + `count`. Format: the Tokens section of `references/format.md`.
 5. **Check**: `node battlemap.mjs check map.json`. Fix every warning (most often: a door not
    on a wall, or something outside the map).
 6. **Look at it.** Render the GM version small and read the image:
    `node battlemap.mjs render map.json --gm --ppc 40 --out map-gm.png`.
    Check: doors are in walls and lead somewhere; nothing sits inside a wall; rooms connect the
-   way the guide says; keys and markers are where the guide puts them; paths reach the map
+   way the guide says; markers are where the guide puts them; no two labels overlap; paths reach the map
    edge; the scale feels right. Fix and re-render until it's right.
    Then `node battlemap.mjs tokens map.json --out tokens.png`: every marker with creatures has
    a token, counts match the guide, and each token looks like the guide's description.
 7. **Deliver** the file named `<slug>.battlemap.json` plus the GM preview PNG. If Matt wants to
    skip the extension, also make `node battlemap.mjs uvtt map.json` (a `.dd2vtt` he can load
    with Smoke & Spectre's Import, which brings real torchlights). In the guide,
-   under the location heading, add one line: `Map: <title> (<slug>.battlemap.json): keys A1–A5`.
+   under the location heading, add one line: `Map: <title> (<slug>.battlemap.json)`.
    Tell Matt once (not every time) how to load it: Owlbear → Battle Maps → Import file (or
    Paste JSON) → New scene; or open it in the editor to tweak first. Lights then arrive as hidden
    markers he turns on with right-click → Create Torchlight. Tokens come in with the map;
