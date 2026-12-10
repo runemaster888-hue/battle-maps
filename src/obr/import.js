@@ -1,5 +1,5 @@
 // Turning a battle map into an Owlbear Rodeo scene: the rendered map image,
-// Dynamic Fog walls/doors/lights, and GM-only keys, markers and hazards.
+// Dynamic Fog walls/doors/lights, and GM-only markers and hazards (area keys only if switched on).
 
 import OBR, { buildSceneUpload, buildImageUpload, buildCurve, buildText, buildShape, isImage } from "@owlbear-rodeo/sdk";
 import { renderMap, collectLights } from "../render.js";
@@ -21,6 +21,14 @@ export function getFogSystem() {
 }
 export function setFogSystem(v) {
   try { localStorage.setItem(FOG_KEY, v); } catch {}
+}
+// Area keys (A1, A2…) stay in the map file and the editor; in Owlbear they're off by default
+const KEYS_KEY = "battle-maps:area-keys";
+export function getAreaKeysOn() {
+  try { return localStorage.getItem(KEYS_KEY) === "1"; } catch { return false; }
+}
+export function setAreaKeysOn(on) {
+  try { localStorage.setItem(KEYS_KEY, on ? "1" : "0"); } catch {}
 }
 const SCENE_DPI = 150; // Owlbear's default scene grid size
 const MAX_BYTES = 9.5 * 1024 * 1024;
@@ -60,7 +68,7 @@ const meta = (map, kind, extra = {}) => ({ [`${PLUGIN}/map`]: map.id, [`${PLUGIN
 
 // origin: scene position of the map's top-left corner; unit: scene units per square
 export function buildSceneItems(map, opts = {}) {
-  const { origin = { x: 0, y: 0 }, unit = SCENE_DPI, walls = true, lights = true, gm = true, anim = true } = opts;
+  const { origin = { x: 0, y: 0 }, unit = SCENE_DPI, walls = true, lights = true, gm = true, anim = true, areaKeys = getAreaKeysOn() } = opts;
   const items = [];
   const P = ([x, y]) => ({ x: origin.x + x * unit, y: origin.y + y * unit });
 
@@ -217,7 +225,7 @@ export function buildSceneItems(map, opts = {}) {
         .metadata(meta(map, "label"))
         .build();
 
-    for (const a of map.areas) items.push(label(a.label ? `${a.key} · ${a.label}` : a.key, [a.x, a.y]));
+    if (areaKeys) for (const a of map.areas) items.push(label(a.label ? `${a.key} · ${a.label}` : a.key, [a.x, a.y]));
 
     for (const m of map.markers) {
       const col = markerColor(m.color);
@@ -325,7 +333,7 @@ export async function addToSelectedMap(map, onProgress = () => {}) {
   const removed = await removeMapItems(map.id);
   onProgress(removed ? `Replacing ${removed} old items…` : "Adding walls, doors and lights…", 0.5);
   await OBR.scene.items.addItems(buildSceneItems(map, { origin, unit }));
-  onProgress("Done. Walls, doors, lights and GM notes are on the map.", 1);
+  onProgress("Done. Walls, doors, lights, markers and hazards are on the map.", 1);
 }
 
 // Room-wide switch for the animated overlays (read by every player's background)

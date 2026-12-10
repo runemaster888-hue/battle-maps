@@ -3,7 +3,7 @@
 import OBR from "@owlbear-rodeo/sdk";
 import * as lib from "../library.js";
 import { importTokens } from "../tokens/library.js";
-import { createScene, uploadMapImage, addToSelectedMap, removeMapItems, browserEnv, downloadUvtt, getFogSystem, setFogSystem, FOG_SYSTEMS, getAnimationsOn, setAnimationsOn } from "./import.js";
+import { createScene, uploadMapImage, addToSelectedMap, removeMapItems, browserEnv, downloadUvtt, getFogSystem, setFogSystem, FOG_SYSTEMS, getAnimationsOn, setAnimationsOn, getAreaKeysOn, setAreaKeysOn } from "./import.js";
 import { renderMap } from "../render.js";
 import { lintMap } from "../geometry.js";
 
@@ -131,6 +131,8 @@ function buildUi() {
       ...Object.entries(FOG_SYSTEMS).map(([k, label]) => h("button", { "data-fog": k, class: getFogSystem() === k ? "on" : "", onclick: () => { setFogSystem(k); updateFog(); } }, label))),
     h("label", { class: "animtoggle", title: "Flickering flames, shimmering water, crawling lava and pulsing crystals for everyone in the room" },
       h("input", { type: "checkbox", id: "animOn", onchange: (e) => setAnimationsOn(e.target.checked) }), "Animated overlays"),
+    h("label", { class: "animtoggle", title: "Off: the guide's area keys (A1, A2…) stay in the map file and editor but don't come into Owlbear" },
+      h("input", { type: "checkbox", checked: getAreaKeysOn(), onchange: (e) => setAreaKeysOn(e.target.checked) }), "Area key labels in scenes"),
     h("div", { id: "status", class: "status", hidden: true }, h("div", { class: "bar" }), h("p", {})),
     h("div", { id: "list" }),
     h("footer", { id: "foot" }));
@@ -142,8 +144,8 @@ function updateFog() {
   document.querySelectorAll(".fogsys button").forEach((b) => b.classList.toggle("on", b.dataset.fog === fog));
   const foot = $("#foot");
   foot.innerHTML = "";
-  if (fog === "smoke") foot.append("Walls, doors and windows come in as ", h("b", {}, "Smoke & Spectre"), " vision lines. Lights come in as hidden markers: right-click one and choose Create Torchlight. For lights made automatically, use ⋯ → Download .dd2vtt and Smoke's Import instead. Keys, markers and hazards are hidden, so only the GM sees them.");
-  else foot.append("Walls, doors and lights need Owlbear's ", h("b", {}, "Dynamic Fog"), " extension. Keys, markers and hazards come in hidden, so only the GM sees them.");
+  if (fog === "smoke") foot.append("Walls, doors and windows come in as ", h("b", {}, "Smoke & Spectre"), " vision lines. Lights come in as hidden markers: right-click one and choose Create Torchlight. For lights made automatically, use ⋯ → Download .dd2vtt and Smoke's Import instead. Markers and hazards are hidden, so only the GM sees them; area keys stay out of the scene unless switched on above.");
+  else foot.append("Walls, doors and lights need Owlbear's ", h("b", {}, "Dynamic Fog"), " extension. Markers and hazards come in hidden, so only the GM sees them; area keys stay out of the scene unless switched on above.");
 }
 
 OBR.onReady(async () => {

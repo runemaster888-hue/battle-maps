@@ -9,7 +9,8 @@ Owlbear Rodeo extension that imports a map as a ready-to-play scene:
 - live animation in Owlbear: flickering flames and sparks, shimmering water, crawling lava,
   pulsing crystals (room-wide on/off switch in the popover)
 - Universal VTT (.dd2vtt) export, which Smoke & Spectre's own Import turns into a scene with torchlights
-- GM-only area keys, enemy markers and hazards (hidden from players)
+- GM-only enemy markers and hazards (hidden from players); area keys stay in the map file and
+  editor and only come into Owlbear if you switch them on in the popover
 - the same file can be written by Claude from a session guide, tweaked in the editor, and re-imported
 - **Battle Tokens**, a companion extension: enemy and NPC tokens (generated top-down or
   portrait art, or your own pictures) that arrive as complete Forge! units (stats, senses,

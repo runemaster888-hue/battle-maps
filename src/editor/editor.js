@@ -999,7 +999,7 @@ function renderToolOptions() {
         field("Colour", h("input", { type: "color", value: o.light.color, onchange: (e) => { o.light.color = e.target.value; } })));
       break;
     case "area":
-      add(box, ...title("Area key", "Numbered keys that match your guide (A1, A2…). GM-only: hidden from players in Owlbear and left off the player image."),
+      add(box, ...title("Area key", "Numbered keys that match your guide (A1, A2…). GM-only: shown here and on GM exports, left off the player image, and not brought into Owlbear (unless you switch that on in the Battle Maps popover)."),
         field("Prefix", h("input", { value: o.area.prefix, oninput: (e) => { o.area.prefix = e.target.value; $("#nextkey").textContent = nextKey(); } })),
         h("p", { class: "help" }, "Next key: ", h("b", { id: "nextkey" }, nextKey())));
       break;

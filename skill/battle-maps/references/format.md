@@ -138,7 +138,8 @@ character with vision has line of sight to it. They also tint the rendered map a
 
 ## GM-only layer
 
-Never drawn on the player image; in Owlbear they are hidden items only the GM sees.
+Never drawn on the player image. In Owlbear, markers and hazards are hidden items only the GM
+sees; area keys are left out of the scene unless the GM switches them on.
 
 ```json
 "areas":   [{ "key": "A2", "label": "Hall of Ash", "x": 14, "y": 9, "notes": "optional" }],
@@ -146,7 +147,8 @@ Never drawn on the player image; in Owlbear they are hidden items only the GM se
 "hazards": [{ "label": "Pressure plate (DC 13)", "kind": "hazard", "shape": "rect", "x": 9, "y": 10, "w": 1, "h": 2 }]
 ```
 
-- `areas` are optional and Matt usually wants none (see SKILL.md); when used, `key` must match the guide's keys exactly.
+- `areas.key` must match the guide's keys exactly. Keys show in the editor and GM exports but
+  are not brought into the Owlbear scene (a popover switch can turn that on).
 - Marker colours: red, orange, yellow, green, blue, purple, white, black (or `#hex`). `size` 2+ for Large creatures.
 - Hazard kinds: `difficult`, `hazard`, `cover`, `elevation`. Any shape works, `path` included.
 - A marker can name a token: `"token": "cultist", "count": 3` (see Tokens). Battle Tokens then
@@ -236,7 +238,8 @@ wants) with stats filled in. Each token's picture is uploaded to Owlbear once.
 
 "New scene" renders the map at 150 px per square (smaller for huge maps), uploads it as the
 scene's base map on a 5 ft grid with fog fill on, and adds an invisible animation item, hidden
-GM items (keys, markers, hazards) plus walls/doors/lights for the fog extension chosen in the popover:
+GM items (markers and hazards; area keys only if switched on) plus walls/doors/lights for the
+fog extension chosen in the popover:
 
 - **Smoke & Spectre** (Matt's default): every wall is a Smoke vision line; each door is its own
   door line (secret doors too); windows, portcullises, bars and see-through walls (fence, iron,
