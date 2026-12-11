@@ -85,6 +85,13 @@ and run `check --assets` before delivering. Never ask for or handle the images t
 browser loads them from his folder. The list is his private inventory: don't paste it in full
 or put it in his public repo.
 
+## Built-in 2-Minute Tabletop tokens
+
+104 free tokens ship with the extensions (names start `2MT_`: adventurers, townsfolk, sea
+monsters, undead). They work for everyone without his folder; find them with
+`node battlemap.mjs assets 2mt <words>`. Use his FA art first when it fits; use 2MT where
+it has the better match (sea creatures, friendly NPCs). Details in `references/format.md`.
+
 ## Setup (once per session)
 
 The scripts need Node. Rendering also needs `@napi-rs/canvas`:
