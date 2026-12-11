@@ -1,6 +1,14 @@
+import { readFileSync } from "node:fs";
 // Build the extension into docs/ (served by GitHub Pages).
 import { build } from "esbuild";
 import { cpSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+
+// Owlbear rejects extension descriptions over 128 characters
+for (const f of ["public/manifest.json", "public/tokens/manifest.json"]) {
+  const d = JSON.parse(readFileSync(f, "utf8")).description || "";
+  if (d.length > 128) { console.error(`${f}: description is ${d.length} characters (Owlbear's limit is 128)`); process.exit(1); }
+}
+
 
 const out = "docs";
 rmSync(out, { recursive: true, force: true });

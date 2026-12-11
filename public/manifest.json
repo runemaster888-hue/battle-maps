@@ -1,8 +1,8 @@
 {
   "manifest_version": 1,
   "name": "Battle Maps",
-  "version": "1.2.0",
-  "description": "Full-colour battle maps from a simple map file: edit them, then import them as scenes with Smoke & Spectre or Dynamic Fog walls, doors and lights, plus animated flames, water and lava.",
+  "version": "1.2.1",
+  "description": "Battle maps with Smoke & Spectre or Dynamic Fog walls, doors and lights, plus animated fire and water. Includes an editor.",
   "author": "Matt",
   "icon": "/battle-maps/icon.svg",
   "homepage_url": "https://runemaster888-hue.github.io/battle-maps/",
