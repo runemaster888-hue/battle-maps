@@ -6,6 +6,20 @@ MAP['tokens'] = [
   {"id": "cultist", "preset": "cultist", "name": "Cultist", "stats": {"hp": 9, "ac": 12, "speed": 30, "cr": "1/8", "str": 11, "dex": 12, "con": 10, "int": 10, "wis": 11, "cha": 10}, "info": {"species": "Humanoid", "senses": "Passive Perception 10", "languages": "Common"}, "lists": {"actions": [{"name": "Ritual Sickle", "description": "Melee Attack: [1d20+3] to hit. Hit: [1d4+1] slashing."}]}},
   {"id": "young-dragon", "preset": "young_dragon", "name": "Young red dragon", "style": "portrait", "stats": {"hp": 178, "ac": 18, "speed": 40}},
 ]
+async def link_all(pg, fr):
+    # new flow: upload everything unlinked in one go, then pick each uploaded picture
+    if await fr.locator('#link button', has_text='Upload all').count():
+        await fr.locator('#link button', has_text='Upload all').click()
+    elif await fr.locator('#link button', has_text='Upload').count():
+        await fr.locator('#link button', has_text='Upload').first.click()
+    for i in range(10):
+        await pg.wait_for_timeout(700)
+        btn = fr.locator('#link button', has_text='Pick uploaded')
+        if await btn.count():
+            await btn.first.click(); await pg.wait_for_timeout(500)
+        elif await fr.locator('#link').is_hidden():
+            break
+
 async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
@@ -22,7 +36,8 @@ async def main():
         print('status:', await fr.locator('#status p').inner_text())
         print('encounter:', await fr.locator('#enc').inner_text())
         await pg.screenshot(path='/tmp/tpop1.png')
-        await fr.locator('#enc button').click()
+        await fr.locator('#enc button').click(); await pg.wait_for_timeout(500)
+        await link_all(pg, fr)
         for i in range(20):
             await pg.wait_for_timeout(500)
             if await pg.evaluate('window.__added.length'): break

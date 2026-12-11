@@ -5,7 +5,7 @@ import OBR from "@owlbear-rodeo/sdk";
 import { ALLEGIANCE, SIZES, BODIES, CHOICES, LOOK_FIELDS, PALETTES, PRESETS } from "./catalog.js";
 import { normalizeToken, normalizePack, newToken, randomize, PACK_FORMAT } from "./spec.js";
 import * as tlib from "./library.js";
-import { drawToken, loadImage, placeAtView, uploadTokens, pickUploaded, needsUpload } from "./obr.js";
+import { drawToken, loadImage, placeAtView, uploadTokens, pickExisting, unlinked } from "./obr.js";
 import { toForgeTemplate } from "./forge.js";
 import * as assets from "../assets/library.js";
 import { slugify } from "../spec.js";
@@ -469,20 +469,23 @@ async function downloadPngs() {
   }
 }
 
-const sentUp = new Set(); // uploads started from this editor, waiting to be picked
+// Placing needs the token linked to an image in the GM's Owlbear library: pick one they
+// already have, or upload this token's picture and then pick it. Nothing uploads by itself.
 async function addToScene() {
   await save();
   const t = S.token;
-  const key = `${t.id}:${tlib.renderHash(t)}`;
   try {
-    if (needsUpload([t]).length) {
-      if (!sentUp.has(key)) {
-        const done = await uploadTokens([t], () => {});
-        sentUp.add(key);
-        if (!done) return toast("Finish Owlbear's upload dialog, then click Add to scene again and pick the token.");
+    if (unlinked([t]).length) {
+      const choice = await new Promise((res) => dialog(`Owlbear art for ${t.name}`,
+        h("p", { class: "help" }, "Tokens are placed from an image in your Owlbear library. Pick one you already have, or upload this token's picture first (Owlbear asks for a folder), then pick it."),
+        [["Cancel", () => res(null)], ["Upload this picture", () => res("upload")], ["Pick from Owlbear", () => res("pick"), "primary"]]));
+      if (!choice) return;
+      if (choice === "upload") {
+        await uploadTokens([t], () => {});
+        toast("When Owlbear's upload finishes, click Add to scene again and pick the picture.");
+        return;
       }
-      const r = await pickUploaded([t]);
-      if (!r.matched) return toast(`Pick “${t.name}” in Owlbear's image picker.`, "warn");
+      if (!(await pickExisting(t))) return toast("Nothing picked.", "warn");
     }
     const n = await placeAtView(t, t.count, { hideEnemies: false });
     toast(`Added ${n} × ${t.name} to the middle of the view.`);

@@ -97,16 +97,28 @@ export function renderHash(token) {
   for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
   return (h >>> 0).toString(36);
 }
+// Each token remembers the Owlbear image it's linked to (uploaded or picked from the GM's
+// Owlbear library). The link stays when the token's look changes; artChanged() says so.
 export function getOwlbearImage(token) {
-  return read(IMG_KEY)[`${token.id}:${renderHash(token)}`] || null;
+  const m = read(IMG_KEY);
+  if (m[token.id]) return m[token.id];
+  // links saved by older versions were keyed "id:hash"
+  const old = Object.keys(m).find((k) => k.startsWith(`${token.id}:`));
+  return old ? { ...m[old], hash: old.slice(token.id.length + 1) } : null;
 }
 export function setOwlbearImage(token, img) {
   const m = read(IMG_KEY);
-  m[`${token.id}:${renderHash(token)}`] = img;
+  for (const k of Object.keys(m)) if (k.startsWith(`${token.id}:`)) delete m[k];
+  m[token.id] = { image: img.image, grid: img.grid, name: img.name || "", hash: renderHash(token), at: Date.now() };
   write(m, IMG_KEY);
+}
+export function artChanged(token) {
+  const l = getOwlbearImage(token);
+  return !!(l && l.hash && l.hash !== renderHash(token));
 }
 export function forgetOwlbearImage(token) {
   const m = read(IMG_KEY);
+  delete m[token.id];
   for (const k of Object.keys(m)) if (k.startsWith(`${token.id}:`)) delete m[k];
   write(m, IMG_KEY);
 }

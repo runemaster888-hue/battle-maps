@@ -73,21 +73,20 @@ export async function uploadTokens(tokens, onProgress = () => {}) {
   return upload(() => OBR.assets.uploadImages(uploads, "CHARACTER"));
 }
 
-// Step 2: the GM picks the uploaded pictures once; their Owlbear URLs are remembered.
-export async function pickUploaded(tokens) {
-  const search = tokens.length === 1 ? tokens[0].name : "";
-  const picked = await OBR.assets.downloadImages(true, search, "CHARACTER");
-  let matched = 0;
-  for (const t of tokens) {
-    const d = picked.find((p) => p.description === descOf(t)) || picked.find((p) => p.name === t.name) || (tokens.length === 1 && picked.length === 1 ? picked[0] : null);
-    if (!d) continue;
-    setOwlbearImage(t, { image: d.image, grid: d.grid });
-    matched++;
-  }
-  return { matched, picked: picked.length };
+// Link a token to an image in the GM's Owlbear library (one they uploaded just now, or any
+// art they already have there). Opens Owlbear's image picker searching for the token's name.
+export async function pickExisting(token) {
+  let picked = [];
+  try { picked = (await OBR.assets.downloadImages(false, token.name, "CHARACTER")) || []; } catch { picked = []; }
+  const d = picked.find((p) => p.description === descOf(token)) || picked[0];
+  if (!d) return false;
+  setOwlbearImage(token, { image: d.image, grid: d.grid, name: d.name });
+  return true;
 }
 
-export const needsUpload = (tokens) => tokens.filter((t) => !getOwlbearImage(t));
+// Tokens that don't have Owlbear art linked yet
+export const unlinked = (tokens) => tokens.filter((t) => !getOwlbearImage(t));
+export const needsUpload = unlinked;
 
 // The token's whole Forge! unit sheet (name, stats, senses, actions…), in Forge's own
 // metadata keys, so Forge treats each placed token as a ready-made unit
@@ -108,8 +107,10 @@ export function buildTokenItems(placements, { sceneDpi, hideEnemies = true } = {
   const items = [];
   for (const { token: t, count = 1, center, unit = sceneDpi, startAt = 1 } of placements) {
     const img = getOwlbearImage(t);
-    if (!img) throw new Error(`${t.name} isn't uploaded to Owlbear yet.`);
+    if (!img) throw new Error(`${t.name} has no Owlbear art linked yet.`);
     const sq = squaresOf(t);
+    // size from the token, whatever grid the picked image was saved with
+    const grid = { dpi: img.image.width / Math.max(sq, 0.25), offset: { x: img.image.width / 2, y: img.image.height / 2 } };
     const even = sq >= 2 && sq % 2 === 0;
     const step = Math.max(sq, 0.5) * unit;
     const scale = unit / sceneDpi;
@@ -118,7 +119,7 @@ export function buildTokenItems(placements, { sceneDpi, hideEnemies = true } = {
       const label = count > 1 || startAt > 1 ? `${t.name} ${n}` : t.name;
       const pos = { x: center.x + i * step + (even ? unit / 2 : 0), y: center.y + j * step + (even ? unit / 2 : 0) };
       items.push(
-        buildImage(img.image, img.grid)
+        buildImage(img.image, grid)
           .name(label).plainText(label).textItemType("LABEL")
           .layer("CHARACTER").position(pos).scale({ x: scale, y: scale })
           .visible(!(hideEnemies && t.allegiance === "enemy"))

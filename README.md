@@ -99,9 +99,12 @@ picture** frames your own art instead (drag to move, scroll to zoom).
   Forge! unit with the whole stat block in Forge's own fields (the same ones the D&D Beyond
   bridge uses for HP and AC). Enemies arrive hidden if
   **Place enemies hidden** is on. **Add** on any token puts copies in the middle of your view.
-- **First time for each token:** Owlbear asks for an upload folder, then shows its image
-  picker; select the new picture(s). That links them, so later placements are instant. If you
-  change how a token looks, it uploads the new picture the next time.
+- **Owlbear art, once per token:** tokens are placed from an image in your Owlbear library.
+  The first time, Battle Tokens lists the tokens that still need art: **Pick from Owlbear**
+  links any image you already have (an FA token you uploaded before, say), or **Upload** sends
+  the token's picture to your Owlbear images (Owlbear asks for a folder) and then **Pick
+  uploaded** links it. Nothing uploads by itself. The link stays when you change the token's
+  look (the card says so; **⋯ → Upload picture again** if you want the new look in Owlbear).
 - **Anywhere else:** the editor works on its own at
   `https://runemaster888-hue.github.io/battle-maps/tokens/editor.html`, and **Download PNG**
   saves the token (a group downloads numbered copies) for any VTT.

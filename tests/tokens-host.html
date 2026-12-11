@@ -5,7 +5,8 @@
 // Fake Owlbear host for the Battle Tokens popover
 const origin = location.origin;
 const f = document.getElementById("f");
-window.__log = []; window.__uploads = []; window.__added = []; window.__modal = null; window.__picks = 0;
+window.__log = []; window.__uploads = [];
+window.__library = [{ name: "Cultist_Bully_A2_Sword_01", description: "", image: { url: "https://files.owlbear.rodeo/fake/fa-cultist.webp", mime: "image/webp", width: 400, height: 400 }, grid: { dpi: 140, offset: { x: 200, y: 200 } } }]; window.__added = []; window.__modal = null; window.__picks = 0;
 const log = (s) => { window.__log.push(s); document.getElementById("log").textContent = window.__log.slice(-40).join("\n"); };
 const P = "io.github.runemaster888-hue.battle-maps";
 const marker = (id, x, y, token, count) => ({ id, type: "SHAPE", shapeType: "CIRCLE", name: "Battle map marker", position: { x, y }, rotation: 0, scale: { x: 1, y: 1 },
@@ -28,10 +29,21 @@ window.addEventListener("message", (e) => {
     case "OBR_SCENE_GRID_SNAP_POSITION": data = { position: { x: 975, y: 675 } }; break;
     case "OBR_SCENE_ITEMS_ADD_ITEMS": window.__added.push(...m.data.items); break;
     case "OBR_ASSETS_UPLOAD_IMAGES": window.__uploads.push(...m.data.images); break;
-    case "OBR_ASSETS_DOWNLOAD_IMAGES":
+    case "OBR_ASSETS_DOWNLOAD_IMAGES": {
+      // like Owlbear's picker: the GM's whole library, searched by name; the test decides what is picked
       window.__picks++;
-      data = { images: window.__uploads.map((u, i) => ({ name: u.name, description: u.description, image: { url: `https://files.owlbear.rodeo/fake/${i}.png`, mime: "image/png", width: 512, height: 512 }, grid: u.grid, text: u.text, textItemType: "LABEL", visible: true, locked: false, rotation: 0, scale: { x: 1, y: 1 }, type: "CHARACTER" })) };
+      window.__pickArgs = m.data;
+      const lib = [
+        ...(window.__library || []),
+        ...window.__uploads.map((u, i) => ({ name: u.name, description: u.description, image: { url: `https://files.owlbear.rodeo/fake/up${i}.png`, mime: "image/png", width: u.grid.dpi * 1, height: u.grid.dpi * 1 }, grid: u.grid })),
+      ];
+      const q = (m.data.defaultSearch || "").toLowerCase();
+      const hits = lib.filter((x) => !q || x.name.toLowerCase().includes(q));
+      const chosen = window.__pickChoice ? lib.filter((x) => x.name === window.__pickChoice) : hits;
+      data = { images: (m.data.multiple ? chosen : chosen.slice(0, 1)).map((x) => ({ ...x, text: "", textItemType: "LABEL", visible: true, locked: false, rotation: 0, scale: { x: 1, y: 1 }, type: "CHARACTER" })) };
+      window.__pickChoice = null;
       break;
+    }
     case "OBR_MODAL_OPEN": window.__modal = m.data; break;
   }
   log(m.id);
