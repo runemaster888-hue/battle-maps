@@ -244,6 +244,12 @@ How his FA collection is laid out (names are unique, so the name alone is enough
   instead of the built-in texture; `material`/`floor` still decides edges, walls and animation,
   so pick the matching one. `textureScale`: squares one copy covers (default from the name or
   its pixel size).
+- Built-in packs (no folder needed, work for everyone): **2-Minute Tabletop** tokens, 104
+  names starting `2MT_` (`2MT_Hero_…`/`2MT_Sketch_…` adventurers and townsfolk,
+  `2MT_Sea_…` sea monsters, `2MT_Halloween_…` undead and spooks). Find them with
+  `node battlemap.mjs assets 2mt <words>`; use them like his FA tokens. Prefer his FA art when
+  it fits as well; reach for 2MT for their creatures (sahuagin, sharks, kraken, sea hag,
+  aboleth, chuul…) and friendly NPC townsfolk. CC BY-NC: fine for his games.
 - Tokens: `"art": "asset", "asset": "Cultist_Red_Robe_A1"` uses his FA token; keep a `preset`
   (and `look`) as the stand-in.
 - The command-line renders draw pictures as labelled boxes (stand-ins for objects with a

@@ -36,6 +36,7 @@ const del = (store, key) => idb(store, "readwrite", (s) => s.delete(key));
 // ---- state
 
 const S = {
+  builtin: null,        // built-in packs shipped with the extension (public/packs/): same shape as index, entries carry .url
   index: null,          // { root, files: [{ path, key, cat, w: words }], byKey: Map }
   live: null,           // { kind: "handle", root, handles: Map } | { kind: "files", files: Map }
   stored: null,         // remembered folder handle from an earlier session (needs a click to re-allow)
@@ -60,6 +61,8 @@ export function setPixelsPerSquare(v) {
 
 export function status() {
   return {
+    builtin: S.builtin?.files.length || 0,
+    credits: S.builtin?.credits || [],
     indexed: S.index?.files.length || 0,
     root: S.index?.root || "",
     connected: !!S.live,
@@ -84,8 +87,42 @@ function buildIndex(root, paths) {
   return { root, files, byKey };
 }
 
+// ---- built-in packs (public/packs/packs.json): free art that ships with the extension
+// and works without a folder. A user's own picture with the same name wins.
+
+function packBase() {
+  let base = new URL("./", import.meta.url);
+  if (/\/tokens\/$/.test(base.pathname)) base = new URL("../", base);
+  return base;
+}
+let builtinP = null;
+function loadBuiltin() {
+  if (!builtinP) builtinP = (async () => {
+    try {
+      const base = packBase();
+      const packs = await (await fetch(new URL("packs/packs.json", base))).json();
+      const files = [], byKey = new Map(), credits = [];
+      for (const pack of packs) {
+        credits.push({ name: pack.name, credit: pack.credit, license: pack.license });
+        for (const rel of pack.files) {
+          const path = `${pack.name}/${rel}`;
+          const key = assetKey(path);
+          if (byKey.has(key)) continue;
+          const e = { path, key, name: assetName(path), cat: category(path), w: words(path), url: new URL(pack.folder + rel, base).href, pack: pack.name };
+          byKey.set(key, e);
+          files.push(e);
+        }
+      }
+      S.builtin = { files, byKey, credits };
+    } catch (e) { S.builtin = { files: [], byKey: new Map(), credits: [] }; }
+    emit();
+  })();
+  return builtinP;
+}
+
 // Restore the last index (names only) and any remembered folder handle
 export async function init() {
+  if (typeof window !== "undefined") await loadBuiltin();
   if (S.index) return status();
   try {
     const saved = await get("meta", "index");
@@ -174,6 +211,18 @@ export async function forgetFolder() {
 }
 
 async function fileFor(key) {
+  const own = await ownFileFor(key);
+  if (own) return own;
+  const b = S.builtin?.byKey.get(key);
+  if (!b) return null;
+  try {
+    const r = await fetch(b.url);
+    if (!r.ok) return null;
+    return new File([await r.blob()], b.path.split("/").pop(), { type: r.headers.get("content-type") || "image/png" });
+  } catch { return null; }
+}
+
+async function ownFileFor(key) {
   const L = S.live;
   if (!L) return null;
   if (L.kind === "files") return L.files.get(key) || null;
@@ -194,16 +243,24 @@ async function fileFor(key) {
 
 // ---- search & thumbnails
 
+function allFiles() {
+  const own = S.index?.files || [];
+  const b = S.builtin?.files || [];
+  if (!b.length) return own;
+  return [...own, ...b.filter((f) => !S.index?.byKey.has(f.key))];
+}
+
 export function search(q = "", cat = "", limit = 240) {
-  if (!S.index) return [];
+  const files = allFiles();
+  if (!files.length) return [];
   const terms = q.toLowerCase().split(/\s+/).filter(Boolean);
   if (!terms.length) {
     const out = [];
-    for (const f of S.index.files) { if (cat ? f.cat === cat : f.cat !== "path") out.push(f); if (out.length >= limit) break; }
+    for (const f of files) { if (cat ? f.cat === cat : f.cat !== "path") out.push(f); if (out.length >= limit) break; }
     return out;
   }
   const hits = [];
-  for (const f of S.index.files) {
+  for (const f of files) {
     if (cat ? f.cat !== cat : f.cat === "path") continue;
     if (!terms.every((t) => f.w.includes(t))) continue;
     hits.push([matchScore(f.name, f.path, terms), f]);
@@ -211,8 +268,8 @@ export function search(q = "", cat = "", limit = 240) {
   hits.sort((a, b) => b[0] - a[0] || a[1].name.length - b[1].name.length || a[1].path.localeCompare(b[1].path));
   return hits.slice(0, limit).map((x) => x[1]);
 }
-export const has = (ref) => !!S.index?.byKey.has(assetKey(ref));
-export const entry = (ref) => S.index?.byKey.get(assetKey(ref)) || null;
+export const has = (ref) => !!(S.index?.byKey.has(assetKey(ref)) || S.builtin?.byKey.has(assetKey(ref)));
+export const entry = (ref) => S.index?.byKey.get(assetKey(ref)) || S.builtin?.byKey.get(assetKey(ref)) || null;
 
 const thumbs = new Map();
 export async function thumbnail(ref, size = 96) {

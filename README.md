@@ -73,6 +73,19 @@ into slabs. Water, deep water, marsh and lava keep their painted look because th
 map back to the original drawn textures. `python3 tools/fetch-textures.py` rebuilds the pack
 from `tools/textures.json` (which photo each material uses, its real size and colour tweaks).
 
+## Built-in tokens: 2-Minute Tabletop
+
+104 hand-drawn tokens from [2-Minute Tabletop](https://2minutetabletop.com/)'s free packs
+(Hero Tokens 1–3, Sea Monster Tokens, Halloween Monster Tokens) ship with the extension in
+`public/packs/2mt/` (CC BY-NC 4.0; credits and the full name list in its `CREDITS.md`). They
+appear alongside your own assets everywhere (token **Picture → My assets**, the map editor's
+asset browser) and work without a folder: search "2MT". Built-in packs are listed in
+`public/packs/packs.json`; a picture of yours with the same name wins.
+
+Permission to host them here has been asked of 2-Minute Tabletop. If the answer is no,
+delete `public/packs/2mt/` and its entry in `packs.json` (or go back to the `before-2mt`
+branch); tokens that used them fall back to their generated look.
+
 ## Your own assets (e.g. Forgotten Adventures)
 
 Point the editor at your asset folder (**Object tool → My assets → Choose asset folder**, or

@@ -10536,7 +10536,21 @@ function resolveMonsters(tokens) {
   });
   return { tokens: out2, notes };
 }
+function builtinRows() {
+  const here = dirname2(fileURLToPath2(import.meta.url));
+  for (const p of [join2(here, "../references/packs.json"), join2(here, "../public/packs/packs.json"), join2(here, "../skill/battle-maps/references/packs.json")]) {
+    if (!existsSync2(p)) continue;
+    const rows = [];
+    for (const pack of JSON.parse(readFileSync2(p, "utf8"))) for (const rel of pack.files) {
+      const path = `${pack.name}/${rel}`;
+      rows.push({ path, cat: category(path), key: assetKey(path), name: assetName(path), w: words(path) });
+    }
+    return rows;
+  }
+  return [];
+}
 function readAssetList(path) {
+  if (!path) return builtinRows();
   const buf = readFileSync2(path);
   const text = /\.gz$/i.test(path) ? gunzipSync(buf).toString("utf8") : buf.toString("utf8");
   const rows = [];
@@ -10546,7 +10560,8 @@ function readAssetList(path) {
     const p = line3.split("	").pop();
     rows.push({ path: p, cat: category(p), key: assetKey(p), name: assetName(p), w: words(p) });
   }
-  return rows;
+  const own = new Set(rows.map((r) => r.key));
+  return [...rows, ...builtinRows().filter((r) => !own.has(r.key))];
 }
 function nearest(rows, ref, n = 3) {
   const terms = words(assetName(ref)).split(" ").filter((t) => t.length > 1);
@@ -10577,10 +10592,7 @@ if (cmd === "token-catalog") {
 if (cmd === "assets") {
   const explicit = file && /\.(txt|gz)$/i.test(file) && existsSync2(file);
   const listFile = explicit ? file : defaultAssetList();
-  if (!listFile) {
-    console.error("No asset list: pass asset-list.txt (Matt exports it from the editor).");
-    process.exit(1);
-  }
+  if (!listFile) console.error("(no asset list: searching only the built-in packs; Matt exports asset-list.txt from the editor)");
   const rows = readAssetList(listFile);
   const args = explicit ? rest : [file, ...rest].filter(Boolean);
   const terms = args.filter((r, i) => !r.startsWith("--") && !(args[i - 1] || "").startsWith("--")).map((t) => t.toLowerCase());

@@ -337,7 +337,9 @@ function renderInspector() {
     t.art === "asset" ? h("div", { class: "asset-row" },
       h("span", { class: "asset-name", title: t.asset }, t.asset),
       h("button", { onclick: assetDialog }, "Change…"),
-      h("p", { class: "help" }, "From your asset folder (read on this computer only). Where the folder isn't connected, the generated look below stands in.")) : null,
+      h("p", { class: "help" }, assets.entry(t.asset)?.url
+        ? `Built-in picture: ${(assets.status().credits.find((c) => c.name === assets.entry(t.asset).pack) || {}).credit || assets.entry(t.asset).pack}. Works without a folder.`
+        : "From your asset folder (read on this computer only). Where the folder isn't connected, the generated look below stands in.")) : null,
     t.art === "generated" ? field("Style", seg([["topdown", "Top-down"], ["portrait", "Portrait"]], t.style, (v) => edit((x) => { x.style = v; }, { panels: true }))) : null,
     t.art === "image" ? h("div", {},
       h("div", { class: "btns" }, h("button", { onclick: () => $("#pic").click() }, "Choose another picture"), h("button", { onclick: () => edit((x) => { x.image.x = 0; x.image.y = 0; x.image.zoom = 1; }, { panels: true }) }, "Reset framing")),
@@ -465,13 +467,13 @@ async function assetDialog() {
     body.innerHTML = "";
     const st = assets.status();
     if (!st.indexed || !st.connected) {
-      body.append(h("p", { class: "help" }, st.indexed ? `“${st.root}” (${st.indexed.toLocaleString()} images) is remembered; ${st.canReconnect ? "reconnect" : "choose"} it to browse.` : "Point Battle Tokens at your own asset folder (e.g. your Forgotten Adventures tokens). The pictures stay on this computer."),
+      body.append(h("p", { class: "help" }, st.indexed ? `“${st.root}” (${st.indexed.toLocaleString()} images) is remembered; ${st.canReconnect ? "reconnect" : "choose"} it to browse.` : `Point Battle Tokens at your own asset folder (e.g. your Forgotten Adventures tokens). The pictures stay on this computer.${st.builtin ? ` The ${st.builtin} built-in tokens below work without a folder.` : ""}`),
         h("div", { class: "btns" },
           st.canReconnect ? h("button", { class: "primary", onclick: async () => { await assets.reconnect(); draw(); } }, "Reconnect folder") : null,
           h("button", { class: st.canReconnect ? "" : "primary", onclick: async () => { toast("Reading your folder…"); await assets.chooseFolder(); draw(); } }, "Choose asset folder…")));
-      if (!st.indexed) return;
+      if (!st.indexed && !st.builtin) return;
     }
-    const q = h("input", { placeholder: "Search (e.g. cultist, wolf)", value: S.assetQ ?? S.token.name });
+    const q = h("input", { placeholder: "Search (e.g. cultist, wolf, 2MT)", value: S.assetQ ?? S.token.name });
     const cat = h("select", {}, ...[["token", "Tokens"], ["", "All"]].map(([v, l]) => h("option", { value: v, selected: v === (S.assetCat ?? "token") }, l)));
     const grid = h("div", { class: "asset-grid" });
     const fill = () => {
@@ -488,6 +490,7 @@ async function assetDialog() {
     q.addEventListener("input", () => { clearTimeout(tm); tm = setTimeout(fill, 180); });
     cat.addEventListener("change", fill);
     body.append(h("div", { class: "row-search" }, q, cat), grid);
+    for (const c of st.credits || []) body.append(h("p", { class: "help credit" }, `Built-in: ${c.credit}, ${c.license}. Search "2MT" to see them all.`));
     fill();
   };
   draw();
