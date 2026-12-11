@@ -3,6 +3,7 @@
 
 import OBR, { buildSceneUpload, buildImageUpload, buildCurve, buildText, buildShape, isImage } from "@owlbear-rodeo/sdk";
 import { renderMap, collectLights } from "../render.js";
+import { browserTexturePack } from "../photos.js";
 import { fogWalls, smokeLines, shapePolygon } from "../geometry.js";
 import { buildUvtt } from "../uvtt.js";
 import { markerColor } from "../spec.js";
@@ -36,6 +37,7 @@ const MAX_BYTES = 9.5 * 1024 * 1024;
 export const browserEnv = {
   createCanvas(w, h) { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; },
   yield: () => new Promise((r) => setTimeout(r, 0)),
+  loadTexturePack: browserTexturePack,
 };
 
 const toBlob = (canvas, type, q) => new Promise((res) => canvas.toBlob(res, type, q));

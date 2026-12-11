@@ -21,6 +21,7 @@ only; real files are plain JSON.
   "base": "grass",                    // ground material under everything
   "lighting": "day",                  // day | dusk | night | dark
   "animate": true,                    // live animated overlays in Owlbear (default true)
+  "textures": "photo",                // ground look: "photo" (default) or "painted"
   "terrain": [], "rooms": [], "walls": [], "doors": [],
   "objects": [], "lights": [], "areas": [], "markers": [], "hazards": []
 }
@@ -56,6 +57,11 @@ Ground painted over `base`, in list order (later paints over earlier).
   Force it with `"layer": "over"` or `"layer": "under"`.
 - Paths can run off the map edge (use -1 or width+1) so roads and rivers exit cleanly.
 - Water, deep water and marsh get wet banks and foam; lava glows; rock gets a shadowed foot.
+- Ground look: by default most materials use free CC0 photo textures (Poly Haven / ambientCG,
+  in the repo's `public/textures/`); water, deep water, marsh and lava stay painted because
+  they animate. `"textures": "painted"` on the map switches everything back to the drawn
+  look (only if Matt asks, or a map should match older painted ones). The CLI loads the
+  photos from GitHub, so renders may come out painted when offline; that's only the preview.
 
 ## rooms
 

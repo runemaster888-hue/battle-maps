@@ -1,6 +1,6 @@
 // tools/cli.mjs
-import { readFileSync, writeFileSync, existsSync } from "node:fs";
-import { basename, dirname, join } from "node:path";
+import { readFileSync as readFileSync2, writeFileSync, existsSync as existsSync2 } from "node:fs";
+import { basename, dirname as dirname2, join as join2 } from "node:path";
 
 // src/tokens/catalog.js
 var ALLEGIANCE = {
@@ -749,6 +749,8 @@ function normalize(raw) {
     lighting: LIGHTING[src.lighting] ? src.lighting : (src.lighting && warn(`lighting: unknown "${src.lighting}", using day`), "day"),
     animate: src.animate !== false
   };
+  if (src.textures === "painted") map2.textures = "painted";
+  else if (src.textures != null && src.textures !== "photo") warn(`textures: expected "photo" or "painted", got "${src.textures}"`);
   if (src.baseTexture) {
     map2.baseTexture = String(src.baseTexture).trim();
     const sc = num2(src.baseTextureScale, null);
@@ -1310,11 +1312,32 @@ function lintMap(map2) {
   return issues2;
 }
 
+// src/photos.js
+var PHOTOS = /* @__PURE__ */ new Map();
+var loading = null;
+function loadPhotos(env) {
+  if (!env?.loadTexturePack) return Promise.resolve(PHOTOS);
+  if (!loading) {
+    loading = Promise.resolve().then(() => env.loadTexturePack()).then((m) => {
+      for (const [k, v] of m || []) PHOTOS.set(k, v);
+      return PHOTOS;
+    }).catch(() => PHOTOS);
+  }
+  return loading;
+}
+
 // src/textures.js
 var cache = /* @__PURE__ */ new Map();
-function getTexture(env, material, ppc2, seed) {
-  const k = `${material}|${ppc2}|${seed}`;
+function getTexture(env, material, ppc2, seed, photo = true) {
+  const p = photo ? PHOTOS.get(material) : null;
+  const k = `${material}|${ppc2}|${seed}|${p ? "photo" : "paint"}`;
   if (cache.has(k)) return cache.get(k);
+  if (p) {
+    const canvas3 = photoTile(env, p, ppc2, rngFor(seed, "photo", material));
+    cache.set(k, canvas3);
+    if (cache.size > 80) cache.delete(cache.keys().next().value);
+    return canvas3;
+  }
   const cells = MATERIALS[material]?.tile || 4;
   const S4 = Math.max(8, Math.round(cells * ppc2));
   const canvas2 = env.createCanvas(S4, S4);
@@ -1323,6 +1346,86 @@ function getTexture(env, material, ppc2, seed) {
   (BUILDERS[material] || BUILDERS.dirt)(ctx, { S: S4, ppc: ppc2, cells, rng, env });
   cache.set(k, canvas2);
   if (cache.size > 80) cache.delete(cache.keys().next().value);
+  return canvas2;
+}
+function photoScaled(env, p, ppc2) {
+  const P = Math.max(8, Math.round(p.cells * ppc2));
+  const c = env.createCanvas(P, P);
+  const x = c.getContext("2d");
+  x.imageSmoothingEnabled = true;
+  try {
+    x.imageSmoothingQuality = "high";
+  } catch {
+  }
+  x.drawImage(p.img, 0, 0, P, P);
+  return c;
+}
+function wrappedWindow(env, src, sx, sy, size) {
+  const P = src.width;
+  const c = env.createCanvas(size, size);
+  const x = c.getContext("2d");
+  sx = (Math.floor(sx) % P + P) % P;
+  sy = (Math.floor(sy) % P + P) % P;
+  for (let oy = -sy; oy < size; oy += P) for (let ox = -sx; ox < size; ox += P) x.drawImage(src, ox, oy);
+  return c;
+}
+function photoTile(env, p, ppc2, rng) {
+  const src = photoScaled(env, p, ppc2);
+  const P = src.width;
+  if (p.mode === "slabs") {
+    const slab = Math.max(0.5, +p.slab || 1);
+    const n = Math.max(2, Math.round(4 / slab));
+    const L = Math.round(slab * ppc2), S5 = L * n;
+    const canvas3 = env.createCanvas(S5, S5);
+    const ctx2 = canvas3.getContext("2d");
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+      ctx2.drawImage(wrappedWindow(env, src, rng() * P, rng() * P, L), i * L, j * L);
+      const v = rand(rng, -0.07, 0.07);
+      ctx2.fillStyle = v > 0 ? `rgba(255,255,255,${v})` : `rgba(0,0,0,${-v})`;
+      ctx2.fillRect(i * L, j * L, L, L);
+    }
+    const lw = Math.max(1, ppc2 * 0.02);
+    ctx2.fillStyle = "rgba(25,22,20,0.45)";
+    for (let i = 0; i < n; i++) {
+      ctx2.fillRect(i * L, 0, lw, S5);
+      ctx2.fillRect(0, i * L, S5, lw);
+    }
+    ctx2.fillStyle = "rgba(255,255,255,0.12)";
+    for (let i = 0; i < n; i++) {
+      ctx2.fillRect(i * L + lw, 0, lw * 0.6, S5);
+      ctx2.fillRect(0, i * L + lw, S5, lw * 0.6);
+    }
+    return canvas3;
+  }
+  if (p.mode !== "scatter") return src;
+  const k = Math.max(2, Math.min(4, Math.ceil(5 / p.cells)));
+  const S4 = P * k;
+  if (S4 > 2600) return src;
+  const canvas2 = env.createCanvas(S4, S4);
+  const ctx = canvas2.getContext("2d");
+  ctx.fillStyle = ctx.createPattern(src, "repeat");
+  ctx.fillRect(0, 0, S4, S4);
+  const r = Math.round(P * 0.42), D = r * 2;
+  const mask = env.createCanvas(D, D);
+  const mctx = mask.getContext("2d");
+  const g = mctx.createRadialGradient(r, r, 0, r, r, r);
+  g.addColorStop(0, "rgba(0,0,0,1)");
+  g.addColorStop(0.55, "rgba(0,0,0,0.9)");
+  g.addColorStop(1, "rgba(0,0,0,0)");
+  mctx.fillStyle = g;
+  mctx.fillRect(0, 0, D, D);
+  const count = Math.round(k * k * 4.5);
+  for (let i = 0; i < count; i++) {
+    const patch = wrappedWindow(env, src, rng() * P, rng() * P, D);
+    const pc = patch.getContext("2d");
+    pc.globalCompositeOperation = "destination-in";
+    pc.drawImage(mask, 0, 0);
+    const x = rng() * S4 - r, y = rng() * S4 - r;
+    for (const dx of [0, -S4, S4]) for (const dy of [0, -S4, S4]) {
+      if (x + dx > S4 || x + dx + D < 0 || y + dy > S4 || y + dy + D < 0) continue;
+      ctx.drawImage(patch, x + dx, y + dy);
+    }
+  }
   return canvas2;
 }
 function fieldToCtx(ctx, S4, fn) {
@@ -3404,7 +3507,9 @@ async function renderMap(input, env, opts = {}) {
     }
     return c.createPattern(t, "repeat");
   };
-  const pattern = (c, mat) => typeof mat === "object" ? texPattern(c, mat) : c.createPattern(getTexture(env, mat, s, seed), "repeat");
+  const photo = map2.textures !== "painted";
+  if (photo) await loadPhotos(env);
+  const pattern = (c, mat) => typeof mat === "object" ? texPattern(c, mat) : c.createPattern(getTexture(env, mat, s, seed, photo), "repeat");
   const fillFor = (el, mat, tex = el.texture, scale = el.textureScale) => tex && assetImage(tex) ? { tex, scale } : mat;
   progress("ground", 0.05);
   ctx.fillStyle = pattern(ctx, fillFor(map2, map2.base, map2.baseTexture, map2.baseTextureScale));
@@ -10354,19 +10459,58 @@ function applyMonster(token, m, { look = true, size = true } = {}) {
 }
 
 // tools/cli.mjs
+import { fileURLToPath as fileURLToPath2 } from "node:url";
+
+// tools/photos-node.mjs
+import { existsSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+var REMOTE = "https://raw.githubusercontent.com/runemaster888-hue/battle-maps/main/public/textures/";
+function nodeTexturePack(loadImage2) {
+  return async () => {
+    const here = dirname(fileURLToPath(import.meta.url));
+    const dirs = [process.env.BATTLEMAP_TEXTURES, join(here, "../textures"), join(here, "../public/textures"), join(here, "../../public/textures"), "public/textures"].filter(Boolean);
+    const out2 = /* @__PURE__ */ new Map();
+    const dir = dirs.find((d) => existsSync(join(d, "textures.json")));
+    if (dir) {
+      const man = JSON.parse(readFileSync(join(dir, "textures.json"), "utf8"));
+      for (const [mat, e] of Object.entries(man)) {
+        try {
+          out2.set(mat, { ...e, img: await loadImage2(readFileSync(join(dir, e.file))), cells: +e.cells || 2 });
+        } catch {
+        }
+      }
+      return out2;
+    }
+    if (process.env.BATTLEMAP_TEXTURES === "none") return out2;
+    try {
+      const man = await (await fetch(REMOTE + "textures.json", { signal: AbortSignal.timeout(15e3) })).json();
+      await Promise.all(Object.entries(man).map(async ([mat, e]) => {
+        try {
+          const buf = Buffer.from(await (await fetch(REMOTE + e.file, { signal: AbortSignal.timeout(3e4) })).arrayBuffer());
+          out2.set(mat, { ...e, img: await loadImage2(buf), cells: +e.cells || 2 });
+        } catch {
+        }
+      }));
+    } catch {
+    }
+    return out2;
+  };
+}
+
+// tools/cli.mjs
 function defaultAssetList() {
-  const here = dirname(fileURLToPath(import.meta.url));
-  for (const p of [join(here, "../references/asset-list.txt.gz"), join(here, "../references/asset-list.txt"), join(here, "../skill/battle-maps/references/asset-list.txt.gz"), "asset-list.txt"]) if (existsSync(p)) return p;
+  const here = dirname2(fileURLToPath2(import.meta.url));
+  for (const p of [join2(here, "../references/asset-list.txt.gz"), join2(here, "../references/asset-list.txt"), join2(here, "../skill/battle-maps/references/asset-list.txt.gz"), "asset-list.txt"]) if (existsSync2(p)) return p;
   return null;
 }
 var rulesCache = {};
 function loadRules(book) {
   if (rulesCache[book]) return rulesCache[book];
-  const here = dirname(fileURLToPath(import.meta.url));
-  for (const p of [join(here, `../references/${book}.json.gz`), join(here, `../public/content/${book}.json`), join(here, `../skill/battle-maps/references/${book}.json.gz`)]) {
-    if (!existsSync(p)) continue;
-    const buf = readFileSync(p);
+  const here = dirname2(fileURLToPath2(import.meta.url));
+  for (const p of [join2(here, `../references/${book}.json.gz`), join2(here, `../public/content/${book}.json`), join2(here, `../skill/battle-maps/references/${book}.json.gz`)]) {
+    if (!existsSync2(p)) continue;
+    const buf = readFileSync2(p);
     return rulesCache[book] = JSON.parse(/\.gz$/.test(p) ? gunzipSync(buf).toString("utf8") : buf.toString("utf8"));
   }
   return null;
@@ -10393,7 +10537,7 @@ function resolveMonsters(tokens) {
   return { tokens: out2, notes };
 }
 function readAssetList(path) {
-  const buf = readFileSync(path);
+  const buf = readFileSync2(path);
   const text = /\.gz$/i.test(path) ? gunzipSync(buf).toString("utf8") : buf.toString("utf8");
   const rows = [];
   for (const raw of text.split(/\r?\n/)) {
@@ -10431,7 +10575,7 @@ if (cmd === "token-catalog") {
   process.exit(0);
 }
 if (cmd === "assets") {
-  const explicit = file && /\.(txt|gz)$/i.test(file) && existsSync(file);
+  const explicit = file && /\.(txt|gz)$/i.test(file) && existsSync2(file);
   const listFile = explicit ? file : defaultAssetList();
   if (!listFile) {
     console.error("No asset list: pass asset-list.txt (Matt exports it from the editor).");
@@ -10486,7 +10630,7 @@ if (cmd === "monsters" || cmd === "monster") {
   process.exit(n ? 0 : 1);
 }
 if (cmd === "forge" && file) {
-  const raw = JSON.parse(readFileSync(file, "utf8"));
+  const raw = JSON.parse(readFileSync2(file, "utf8"));
   const { pack } = normalizePack(raw?.format === "battlemap/1" ? raw.tokens || [] : raw);
   pack.tokens = resolveMonsters(pack.tokens).tokens;
   const want = rest.find((r) => !r.startsWith("--"));
@@ -10499,7 +10643,7 @@ if (cmd === "forge" && file) {
   process.exit(0);
 }
 if (cmd === "tokens" && file) {
-  const raw = JSON.parse(readFileSync(file, "utf8"));
+  const raw = JSON.parse(readFileSync2(file, "utf8"));
   const src = raw?.format === "battlemap/1" ? raw.tokens || [] : raw;
   const { pack, warnings: tw } = normalizePack(src);
   for (const w of tw) console.log("warning:", w);
@@ -10551,7 +10695,7 @@ if (!["check", "render", "uvtt"].includes(cmd) || !file) {
   console.error("usage: node battlemap.mjs check|render|uvtt map.json [--out file] [--ppc 60] [--gm] [--grid]\n       node battlemap.mjs tokens map-or-pack.json [--out sheet.png] [--png-dir dir]\n       node battlemap.mjs catalog | token-catalog");
   process.exit(1);
 }
-var { map, warnings } = normalize(JSON.parse(readFileSync(file, "utf8")));
+var { map, warnings } = normalize(JSON.parse(readFileSync2(file, "utf8")));
 var issues = lintMap(map);
 var listPath = typeof opt("assets") === "string" ? opt("assets") : opt("assets") === true ? defaultAssetList() : null;
 var refs = [...map.objects.filter((o) => o.asset).map((o) => o.asset), ...[...map.terrain, ...map.rooms].filter((r) => r.texture).map((r) => r.texture), ...map.baseTexture ? [map.baseTexture] : [], ...(map.tokens || []).filter((t) => t.art === "asset").map((t) => t.asset)];
@@ -10569,14 +10713,15 @@ var fog = fogWalls(map);
 console.log(`${map.title}: ${map.width}x${map.height} squares | ${map.terrain.length} terrain, ${map.rooms.length} rooms, ${map.walls.length} walls, ${map.doors.length} doors, ${map.objects.length} objects, ${map.lights.length} lights | ${map.areas.length} keys: ${map.areas.map((a) => a.key).join(", ")} | fog: ${fog.length} wall lines, ${fog.reduce((n, l) => n + (l.doors?.length || 0), 0)} doors`);
 if (cmd === "check") process.exit(warnings.length || issues.length ? 2 : 0);
 var createCanvas;
+var loadImage;
 try {
-  ({ createCanvas } = await import("@napi-rs/canvas"));
+  ({ createCanvas, loadImage } = await import("@napi-rs/canvas"));
 } catch {
   console.error("Rendering needs @napi-rs/canvas: run `npm install @napi-rs/canvas` next to this script (or use preview.py for a quick schematic).");
   process.exit(3);
 }
 if (cmd === "uvtt") {
-  const data = await buildUvtt(map, { createCanvas }, async (c) => (await c.encode("png")).toString("base64"));
+  const data = await buildUvtt(map, { createCanvas, loadTexturePack: nodeTexturePack(loadImage) }, async (c) => (await c.encode("png")).toString("base64"));
   const outU = typeof opt("out") === "string" ? opt("out") : basename(file).replace(/(\.battlemap)?\.json$/i, "") + ".dd2vtt";
   writeFileSync(outU, JSON.stringify(data));
   console.log(`wrote ${outU} (${data.line_of_sight.length} walls, ${data.portals.length} doors, ${data.lights.length} lights, ${data.resolution.pixels_per_grid}px per square)`);
@@ -10586,7 +10731,7 @@ var ppc = +opt("ppc", 60);
 var gm = !!opt("gm", false);
 var grid = !!opt("grid", false);
 var out = typeof opt("out") === "string" ? opt("out") : basename(file).replace(/(\.battlemap)?\.json$/i, "") + (gm ? "-gm" : "") + ".png";
-var canvas = await renderMap(map, { createCanvas }, { ppc, gm, grid });
+var canvas = await renderMap(map, { createCanvas, loadTexturePack: nodeTexturePack(loadImage) }, { ppc, gm, grid });
 var fmt = out.endsWith(".webp") ? "webp" : out.endsWith(".jpg") ? "jpeg" : "png";
 writeFileSync(out, await canvas.encode(fmt, fmt === "png" ? void 0 : 88));
 console.log(`wrote ${out} (${canvas.width}x${canvas.height})`);

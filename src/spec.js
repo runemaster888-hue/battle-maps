@@ -83,6 +83,9 @@ export function normalize(raw) {
     lighting: LIGHTING[src.lighting] ? src.lighting : (src.lighting && warn(`lighting: unknown "${src.lighting}", using day`), "day"),
     animate: src.animate !== false,
   };
+  // ground look: "photo" (CC0 photo pack, the default) or "painted" (procedural)
+  if (src.textures === "painted") map.textures = "painted";
+  else if (src.textures != null && src.textures !== "photo") warn(`textures: expected "photo" or "painted", got "${src.textures}"`);
   if (src.baseTexture) { map.baseTexture = String(src.baseTexture).trim(); const sc = num(src.baseTextureScale, null); if (sc > 0) map.baseTextureScale = sc; }
   if (src.format && src.format !== FORMAT) warn(`format: expected "${FORMAT}", got "${src.format}"`);
 

@@ -7,6 +7,7 @@ import { MATERIALS, WALLS, DOORS, PROPS, LIGHTING, MARKER_COLORS, materialGroups
 import { renderMap, drawGmOverlay } from "../render.js";
 import { drawProp } from "../props.js";
 import { getTexture } from "../textures.js";
+import { loadPhotos } from "../photos.js";
 import { shapeBounds, shapeContains, roomPolygon, distToPolyline, distToSeg, rawSegments, lintMap, tracePoly, traceShape, shapePolygon } from "../geometry.js";
 import { rngFor } from "../noise.js";
 import * as lib from "../library.js";
@@ -1172,6 +1173,8 @@ function renderMapSettings(box) {
     field("Base ground", selectEl(matOptions(), m.base, (v) => setMap("base", v))),
     textureFields(m, { key: "baseTexture", scaleKey: "baseTextureScale", label: "Base ground picture" }),
     field("Lighting", selectEl(Object.entries(LIGHTING).map(([k, v]) => [k, v.label]), m.lighting, (v) => setMap("lighting", v))),
+    field("Ground look", selectEl([["photo", "Photo textures"], ["painted", "Painted"]], m.textures === "painted" ? "painted" : "photo", (v) => setMap("textures", v)),
+      "Photo: free CC0 photo textures for floors and ground. Painted: the original drawn look."),
     h("label", { class: "check", title: "Flames, water, lava, crystals and glowing mushrooms animate in Owlbear" }, h("input", { type: "checkbox", checked: m.animate !== false, onchange: (e) => setMap("animate", e.target.checked) }), "Animated overlays in Owlbear"),
     h("div", { class: "row-color" }, field("Seed", h("input", { type: "number", value: m.seed, onchange: (e) => setMap("seed", +e.target.value) })),
       h("button", { title: "New random look for textures and props", onclick: () => setMap("seed", Math.floor(Math.random() * 1e9)) }, "Reroll")),
@@ -1515,6 +1518,8 @@ function buildUi() {
 async function boot() {
   buildUi();
   assets.init().then(() => { refreshPanels(); renderToolOptions(); }).catch(() => {});
+  // photo ground textures: swatches show them once loaded
+  loadPhotos(browserEnv).then(() => { for (const k of [...iconCache.keys()]) if (k.startsWith("sw|")) iconCache.delete(k); refreshPanels(); renderToolOptions(); }).catch(() => {});
   view = $("#view");
   vctx = view.getContext("2d");
   view.addEventListener("pointerdown", onPointerDown);

@@ -24,14 +24,15 @@ for (const w of issues) console.log("warning:", w);
 console.log(`${map.title}: ${map.width}x${map.height} squares, ${map.terrain.length} terrain, ${map.rooms.length} rooms, ${map.walls.length} walls, ${map.doors.length} doors, ${map.objects.length} objects, ${map.areas.length} keyed areas`);
 if (opt("check", false)) process.exit(warnings.length || issues.length ? 2 : 0);
 
-const { createCanvas } = await import("@napi-rs/canvas");
+const { createCanvas, loadImage } = await import("@napi-rs/canvas");
+const { nodeTexturePack } = await import("./photos-node.mjs");
 const { renderMap } = await import("../src/render.js");
 const ppc = +opt("ppc", 150);
 const gm = !!opt("gm", false);
 const grid = !!opt("grid", false);
 const out = typeof opt("out", "") === "string" && opt("out", "") ? opt("out") : basename(file).replace(/\.json$/i, "") + (gm ? "-gm" : "") + ".png";
 const t0 = Date.now();
-const canvas = await renderMap(map, { createCanvas }, { ppc, gm, grid });
+const canvas = await renderMap(map, { createCanvas, loadTexturePack: nodeTexturePack(loadImage) }, { ppc, gm, grid });
 const fmt = out.toLowerCase().endsWith(".webp") ? "webp" : out.toLowerCase().endsWith(".jpg") ? "jpeg" : "png";
 const buf = await canvas.encode(fmt, fmt === "png" ? undefined : 88);
 writeFileSync(out, buf);

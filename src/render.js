@@ -6,6 +6,7 @@ import { MATERIALS, WALLS, DOORS, PROPS } from "./catalog.js";
 import { normalize, markerColor } from "./spec.js";
 import { shapeBounds, roomPolygon, traceShape, tracePoly, renderWalls, doorHost, shapePolygon, pointInPoly } from "./geometry.js";
 import { getTexture } from "./textures.js";
+import { loadPhotos } from "./photos.js";
 import { drawProp, assetImage } from "./props.js";
 import { rngFor, makeFbm, blurField, smoothstep, clamp, rand, pick, shade, hexToRgb } from "./noise.js";
 
@@ -63,7 +64,9 @@ export async function renderMap(input, env, opts = {}) {
     }
     return c.createPattern(t, "repeat");
   };
-  const pattern = (c, mat) => (typeof mat === "object" ? texPattern(c, mat) : c.createPattern(getTexture(env, mat, s, seed), "repeat"));
+  const photo = map.textures !== "painted";
+  if (photo) await loadPhotos(env);
+  const pattern = (c, mat) => (typeof mat === "object" ? texPattern(c, mat) : c.createPattern(getTexture(env, mat, s, seed, photo), "repeat"));
   const fillFor = (el, mat, tex = el.texture, scale = el.textureScale) => (tex && assetImage(tex) ? { tex, scale } : mat);
 
   // ---- 1. base ground

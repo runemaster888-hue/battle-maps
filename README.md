@@ -61,6 +61,18 @@ Alt turns snapping off. Ctrl+Z / Ctrl+Shift+Z undo/redo, Ctrl+D duplicate, Delet
 arrows nudge, G toggles the grid, 0 fits the map. Maps autosave in the browser; **Save file**
 downloads the JSON, **Export image** saves a player or GM PNG.
 
+## Photo ground textures
+
+Grass, dirt, mud, sand, snow, gravel, ash, cave floor, rock, cobblestone, flagstone, stone
+slabs, tile, marble, wood planks and ice use seamless photo textures from
+[Poly Haven](https://polyhaven.com) and [ambientCG](https://ambientcg.com). They are CC0
+(public domain), so they live in this repo (`public/textures/`, credits in its
+`CREDITS.md`). Organic ground is re-sampled so the repeat doesn't show, and marble is cut
+into slabs. Water, deep water, marsh and lava keep their painted look because they animate.
+**Map settings → Ground look → Painted** (or `"textures": "painted"` in the file) switches a
+map back to the original drawn textures. `python3 tools/fetch-textures.py` rebuilds the pack
+from `tools/textures.json` (which photo each material uses, its real size and colour tweaks).
+
 ## Your own assets (e.g. Forgotten Adventures)
 
 Point the editor at your asset folder (**Object tool → My assets → Choose asset folder**, or
@@ -150,13 +162,15 @@ publisher's licence (OGL 1.0a or CC-BY-4.0), shown in the editor's **Credits**.
 npm install
 node build.mjs                                   # builds docs/ (what GitHub Pages serves)
 node tools/render.mjs examples/cult-cellar.json --gm --ppc 60   # render from the command line
-node tests/swatches.mjs && node tests/stands.mjs # texture and prop sheets in /tmp
+node tests/swatches.mjs && node tests/stands.mjs # texture and prop sheets in /tmp (swatches.mjs painted: the drawn ones)
+npx esbuild tools/cli.mjs --bundle --platform=node --format=esm --external:@napi-rs/canvas --outfile=skill/battle-maps/scripts/battlemap.mjs   # the skill's CLI
 ```
 
 - `src/catalog.js`: materials, walls, doors, props (start here to add things)
 - `src/spec.js`: the battlemap/1 format, defaults and validation
 - `src/geometry.js`: shapes, cave edges, wall network, fog walls and door markers
-- `src/textures.js`, `src/props.js`, `src/render.js`: the renderer (browser and Node)
+- `src/textures.js`, `src/props.js`, `src/render.js`: the renderer (browser and Node);
+  `src/photos.js` loads the photo texture pack (`tools/photos-node.mjs` in Node)
 - `src/anim.js`: the animated overlays (map → compact spec → SkSL shader)
 - `src/editor/`: the editor; `src/obr/`: the Owlbear popover, scene import and the background
   script that runs the animations on every player's screen

@@ -3,13 +3,22 @@
 // variation is added later over the whole map so the repeat doesn't show.
 
 import { MATERIALS } from "./catalog.js";
+import { PHOTOS } from "./photos.js";
 import { rngFor, rand, randInt, pick, tileField, makeFbm, ramp, clamp, smoothstep } from "./noise.js";
 
 const cache = new Map();
 
-export function getTexture(env, material, ppc, seed) {
-  const k = `${material}|${ppc}|${seed}`;
+// photo = use the photo pack (src/photos.js) when it has this material
+export function getTexture(env, material, ppc, seed, photo = true) {
+  const p = photo ? PHOTOS.get(material) : null;
+  const k = `${material}|${ppc}|${seed}|${p ? "photo" : "paint"}`;
   if (cache.has(k)) return cache.get(k);
+  if (p) {
+    const canvas = photoTile(env, p, ppc, rngFor(seed, "photo", material));
+    cache.set(k, canvas);
+    if (cache.size > 80) cache.delete(cache.keys().next().value);
+    return canvas;
+  }
   const cells = MATERIALS[material]?.tile || 4;
   const S = Math.max(8, Math.round(cells * ppc));
   const canvas = env.createCanvas(S, S);
@@ -22,6 +31,85 @@ export function getTexture(env, material, ppc, seed) {
 }
 
 export function clearTextureCache() { cache.clear(); }
+
+// ---- photo tiles -------------------------------------------------------------
+// The photo itself repeats every p.cells squares, which shows on a big map. So:
+//   scatter: a tile several repeats wide, re-sampled with soft patches taken from
+//            random spots of the (seamless) photo, so the repeat gets lost
+//   slabs:   square slabs of p.slab squares, each cut from a random spot, with seams
+//   plain:   the photo as is (patterns with a grid of their own: planks, tiles)
+
+function photoScaled(env, p, ppc) {
+  const P = Math.max(8, Math.round(p.cells * ppc));
+  const c = env.createCanvas(P, P);
+  const x = c.getContext("2d");
+  x.imageSmoothingEnabled = true;
+  try { x.imageSmoothingQuality = "high"; } catch {}
+  x.drawImage(p.img, 0, 0, P, P);
+  return c;
+}
+
+// copy a size×size window starting at (sx, sy) of a seamless tile, wrapping around
+function wrappedWindow(env, src, sx, sy, size) {
+  const P = src.width;
+  const c = env.createCanvas(size, size);
+  const x = c.getContext("2d");
+  sx = ((Math.floor(sx) % P) + P) % P; sy = ((Math.floor(sy) % P) + P) % P;
+  for (let oy = -sy; oy < size; oy += P) for (let ox = -sx; ox < size; ox += P) x.drawImage(src, ox, oy);
+  return c;
+}
+
+function photoTile(env, p, ppc, rng) {
+  const src = photoScaled(env, p, ppc);
+  const P = src.width;
+  if (p.mode === "slabs") {
+    const slab = Math.max(0.5, +p.slab || 1);
+    const n = Math.max(2, Math.round(4 / slab));
+    const L = Math.round(slab * ppc), S = L * n;
+    const canvas = env.createCanvas(S, S);
+    const ctx = canvas.getContext("2d");
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+      ctx.drawImage(wrappedWindow(env, src, rng() * P, rng() * P, L), i * L, j * L);
+      const v = rand(rng, -0.07, 0.07);
+      ctx.fillStyle = v > 0 ? `rgba(255,255,255,${v})` : `rgba(0,0,0,${-v})`;
+      ctx.fillRect(i * L, j * L, L, L);
+    }
+    const lw = Math.max(1, ppc * 0.02);
+    ctx.fillStyle = "rgba(25,22,20,0.45)";
+    for (let i = 0; i < n; i++) { ctx.fillRect(i * L, 0, lw, S); ctx.fillRect(0, i * L, S, lw); }
+    ctx.fillStyle = "rgba(255,255,255,0.12)";
+    for (let i = 0; i < n; i++) { ctx.fillRect(i * L + lw, 0, lw * 0.6, S); ctx.fillRect(0, i * L + lw, S, lw * 0.6); }
+    return canvas;
+  }
+  if (p.mode !== "scatter") return src;
+  // tile of k repeats, at least ~5 squares across, capped so huge ppc stays cheap
+  const k = Math.max(2, Math.min(4, Math.ceil(5 / p.cells)));
+  const S = P * k;
+  if (S > 2600) return src;
+  const canvas = env.createCanvas(S, S);
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = ctx.createPattern(src, "repeat");
+  ctx.fillRect(0, 0, S, S);
+  const r = Math.round(P * 0.42), D = r * 2;
+  const mask = env.createCanvas(D, D);
+  const mctx = mask.getContext("2d");
+  const g = mctx.createRadialGradient(r, r, 0, r, r, r);
+  g.addColorStop(0, "rgba(0,0,0,1)"); g.addColorStop(0.55, "rgba(0,0,0,0.9)"); g.addColorStop(1, "rgba(0,0,0,0)");
+  mctx.fillStyle = g; mctx.fillRect(0, 0, D, D);
+  const count = Math.round(k * k * 4.5);
+  for (let i = 0; i < count; i++) {
+    const patch = wrappedWindow(env, src, rng() * P, rng() * P, D);
+    const pc = patch.getContext("2d");
+    pc.globalCompositeOperation = "destination-in";
+    pc.drawImage(mask, 0, 0);
+    const x = rng() * S - r, y = rng() * S - r;
+    for (const dx of [0, -S, S]) for (const dy of [0, -S, S]) {
+      if (x + dx > S || x + dx + D < 0 || y + dy > S || y + dy + D < 0) continue;
+      ctx.drawImage(patch, x + dx, y + dy);
+    }
+  }
+  return canvas;
+}
 
 // ---- helpers ---------------------------------------------------------------
 

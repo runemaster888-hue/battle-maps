@@ -1,0 +1,131 @@
+{
+ "ash": {
+  "file": "ash.jpg",
+  "cells": 1.312,
+  "mode": "scatter",
+  "source": "polyhaven",
+  "id": "burned_ground_01",
+  "page": "https://polyhaven.com/a/burned_ground_01"
+ },
+ "cave": {
+  "file": "cave.jpg",
+  "cells": 1.476,
+  "mode": "scatter",
+  "source": "polyhaven",
+  "id": "rock_ground",
+  "page": "https://polyhaven.com/a/rock_ground"
+ },
+ "cobble": {
+  "file": "cobble.jpg",
+  "cells": 2.835,
+  "mode": "plain",
+  "source": "polyhaven",
+  "id": "cobblestone_05",
+  "page": "https://polyhaven.com/a/cobblestone_05"
+ },
+ "dirt": {
+  "file": "dirt.jpg",
+  "cells": 2.067,
+  "mode": "scatter",
+  "source": "polyhaven",
+  "id": "forest_ground_04",
+  "page": "https://polyhaven.com/a/forest_ground_04"
+ },
+ "flagstone": {
+  "file": "flagstone.jpg",
+  "cells": 3.071,
+  "mode": "plain",
+  "source": "polyhaven",
+  "id": "monastery_stone_floor",
+  "page": "https://polyhaven.com/a/monastery_stone_floor"
+ },
+ "grass": {
+  "file": "grass.jpg",
+  "cells": 1.969,
+  "mode": "scatter",
+  "source": "ambientcg",
+  "id": "Grass001",
+  "page": "https://ambientcg.com/view?id=Grass001"
+ },
+ "gravel": {
+  "file": "gravel.jpg",
+  "cells": 1.837,
+  "mode": "scatter",
+  "source": "ambientcg",
+  "id": "Gravel041",
+  "page": "https://ambientcg.com/view?id=Gravel041"
+ },
+ "ice": {
+  "file": "ice.jpg",
+  "cells": 4.003,
+  "mode": "scatter",
+  "source": "ambientcg",
+  "id": "Ice003",
+  "page": "https://ambientcg.com/view?id=Ice003"
+ },
+ "marble": {
+  "file": "marble.jpg",
+  "cells": 1.969,
+  "mode": "slabs",
+  "slab": 1,
+  "source": "ambientcg",
+  "id": "Marble012",
+  "page": "https://ambientcg.com/view?id=Marble012"
+ },
+ "mud": {
+  "file": "mud.jpg",
+  "cells": 1.365,
+  "mode": "scatter",
+  "source": "polyhaven",
+  "id": "brown_mud_02",
+  "page": "https://polyhaven.com/a/brown_mud_02"
+ },
+ "rock": {
+  "file": "rock.jpg",
+  "cells": 2.382,
+  "mode": "scatter",
+  "source": "polyhaven",
+  "id": "dark_rock",
+  "page": "https://polyhaven.com/a/dark_rock"
+ },
+ "sand": {
+  "file": "sand.jpg",
+  "cells": 1.575,
+  "mode": "scatter",
+  "source": "polyhaven",
+  "id": "sand_01",
+  "page": "https://polyhaven.com/a/sand_01"
+ },
+ "snow": {
+  "file": "snow.jpg",
+  "cells": 1.706,
+  "mode": "scatter",
+  "source": "polyhaven",
+  "id": "snow_02",
+  "page": "https://polyhaven.com/a/snow_02"
+ },
+ "stone": {
+  "file": "stone.jpg",
+  "cells": 2.001,
+  "mode": "plain",
+  "source": "polyhaven",
+  "id": "large_grey_tiles",
+  "page": "https://polyhaven.com/a/large_grey_tiles"
+ },
+ "tile": {
+  "file": "tile.jpg",
+  "cells": 2.001,
+  "mode": "plain",
+  "source": "ambientcg",
+  "id": "PavingStones136",
+  "page": "https://ambientcg.com/view?id=PavingStones136"
+ },
+ "wood": {
+  "file": "wood.jpg",
+  "cells": 1.969,
+  "mode": "plain",
+  "source": "polyhaven",
+  "id": "wood_floor_worn",
+  "page": "https://polyhaven.com/a/wood_floor_worn"
+ }
+}
