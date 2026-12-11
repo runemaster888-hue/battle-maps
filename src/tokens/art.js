@@ -814,16 +814,21 @@ export function backGear(ctx, k, L, rng = mulberry32(9)) {
 
 // ================================================================== portraits for the new animals
 
-function portraitCat(ctx, k, L, rng) {
+// The cat's head alone (front view), centred near (0, -0.02k); the portrait places and scales it
+export function catHead(ctx, k, L, rng) { portraitCat(ctx, k, L, rng, true); }
+
+function portraitCat(ctx, k, L, rng, headOnly = false) {
   const fur = L.fur, hy = -k * 0.02;
   const cream = "#f3ece0", stripe = "rgba(22,14,8,0.88)";
   const eyeCol = !L.eyes || L.eyes === "#4a7bb7" ? "#d9a22a" : L.eyes;
   // chest and shoulders
+  if (!headOnly) {
   ell(ctx, 0, k * 0.82, k * 0.72, k * 0.45); fillStroke(ctx, lin(ctx, 0, k * 0.4, 0, k, [[0, fur], [1, shade(fur, -0.4)]]), INK, OUT(k));
   ctx.save(); ell(ctx, 0, k * 0.82, k * 0.72, k * 0.45); ctx.clip();
   const g = ctx.createRadialGradient(0, k * 0.55, 0, 0, k * 0.6, k * 0.32); g.addColorStop(0, rgba(cream, 0.95)); g.addColorStop(1, rgba(cream, 0)); ctx.fillStyle = g; ctx.fillRect(-k, k * 0.3, k * 2, k);
   if (L.pattern === "stripes") { ctx.fillStyle = stripe; for (const sd of [-1, 1]) for (let i = 0; i < 4; i++) { taper(ctx, [sd * k * (0.7 - i * 0.04), k * (0.5 + i * 0.1)], [sd * k * (0.55 - i * 0.03), k * (0.52 + i * 0.1)], [sd * k * (0.45 - i * 0.03), k * (0.56 + i * 0.1)], [sd * k * (0.38 - i * 0.02), k * (0.6 + i * 0.1)], k * 0.03, k * 0.004, 8); ctx.fill(); } }
   ctx.restore();
+  }
   // the head a little larger than life
   ctx.save(); ctx.translate(0, hy); ctx.scale(1.12, 1.12); ctx.translate(0, -hy);
   if (L.pattern === "mane") {
@@ -885,45 +890,6 @@ function portraitCat(ctx, k, L, rng) {
   ctx.strokeStyle = "rgba(250,246,238,0.85)"; ctx.lineWidth = Math.max(0.7, k * 0.006);
   for (const sd of [-1, 1]) for (let i = -1; i <= 1; i++) { ctx.beginPath(); ctx.moveTo(sd * k * 0.1, hy + k * 0.15); ctx.quadraticCurveTo(sd * k * 0.3, hy + k * (0.13 + i * 0.04), sd * k * 0.5, hy + k * (0.1 + i * 0.07)); ctx.stroke(); }
   ctx.restore();
-}
-
-export function portraitQuadruped(ctx, k, L, rng) {
-  const t = L.beastType, fur = L.fur;
-  if (t === "cat") { portraitCat(ctx, k, L, rng); return true; }
-  if (t !== "ape" && t !== "horse" && t !== "deer") return false;
-  const hy = -k * 0.02;
-  ell(ctx, 0, k * 0.8, k * 0.7, k * 0.45); fillStroke(ctx, lin(ctx, 0, k * 0.35, 0, k, [[0, fur], [1, shade(fur, -0.4)]]), INK, OUT(k));
-  if (t === "ape") {
-    for (const s of [-1, 1]) { ell(ctx, s * k * 0.36, hy - k * 0.02, k * 0.07, k * 0.09); fillStroke(ctx, "#4a3a32", INK, OUT(k)); }
-    ell(ctx, 0, hy - k * 0.08, k * 0.36, k * 0.38); fillStroke(ctx, lit(ctx, 0, hy - k * 0.2, k * 0.45, fur, 0.25), INK, OUT(k) * 1.2);
-    ctx.save(); ell(ctx, 0, hy - k * 0.08, k * 0.36, k * 0.38); ctx.clip();
-    ctx.lineCap = "round"; for (let i = 0; i < 140; i++) { const a = rand(rng, 0, TAU), r = Math.sqrt(rng()) * k * 0.36; const x = Math.cos(a) * r, y = hy - k * 0.08 + Math.sin(a) * r; ctx.strokeStyle = rng() < 0.5 ? "rgba(255,255,255,0.12)" : "rgba(0,0,0,0.2)"; ctx.lineWidth = Math.max(0.6, k * 0.007); line(ctx, x, y, x + Math.cos(a) * k * 0.035, y + Math.sin(a) * k * 0.035); }
-    ctx.restore();
-    const face = "#4e403a";
-    ctx.beginPath(); ctx.moveTo(-k * 0.22, hy - k * 0.12); ctx.quadraticCurveTo(0, hy - k * 0.24, k * 0.22, hy - k * 0.12); ctx.quadraticCurveTo(k * 0.26, hy + k * 0.18, 0, hy + k * 0.28); ctx.quadraticCurveTo(-k * 0.26, hy + k * 0.18, -k * 0.22, hy - k * 0.12); ctx.closePath();
-    fillStroke(ctx, lit(ctx, 0, hy, k * 0.3, face, 0.25), INK, OUT(k));
-    ctx.strokeStyle = "rgba(0,0,0,0.5)"; ctx.lineWidth = k * 0.03; ctx.beginPath(); ctx.moveTo(-k * 0.2, hy - k * 0.1); ctx.quadraticCurveTo(0, hy - k * 0.17, k * 0.2, hy - k * 0.1); ctx.stroke();
-    for (const s of [-1, 1]) { ell(ctx, s * k * 0.09, hy - k * 0.05, k * 0.035, k * 0.024); ctx.fillStyle = "#1a1210"; ctx.fill(); circle(ctx, s * k * 0.09, hy - k * 0.05, k * 0.016); ctx.fillStyle = !L.eyes || L.eyes === "#4a7bb7" ? "#7a5230" : L.eyes; ctx.fill(); circle(ctx, s * k * 0.085, hy - k * 0.056, k * 0.005); ctx.fillStyle = "#fff"; ctx.fill(); }
-    ell(ctx, 0, hy + k * 0.12, k * 0.14, k * 0.1); fillStroke(ctx, lit(ctx, 0, hy + k * 0.1, k * 0.14, shade(face, 0.1), 0.2), "rgba(0,0,0,0.4)", OUT(k));
-    for (const s of [-1, 1]) { ell(ctx, s * k * 0.03, hy + k * 0.07, k * 0.016, k * 0.012); ctx.fillStyle = "#120c0a"; ctx.fill(); }
-    ctx.strokeStyle = "rgba(0,0,0,0.6)"; ctx.lineWidth = k * 0.012; ctx.beginPath(); ctx.moveTo(-k * 0.08, hy + k * 0.17); ctx.quadraticCurveTo(0, hy + k * 0.2, k * 0.08, hy + k * 0.17); ctx.stroke();
-    return true;
-  }
-  // horse / deer: a long head, seen three-quarter from the front
-  const deer = t === "deer";
-  if (deer) for (const s of [-1, 1]) { ctx.save(); ctx.translate(s * k * 0.12, hy - k * 0.36); ctx.scale(s, 1); ctx.lineCap = "round"; for (const pass of [0, 1]) { ctx.strokeStyle = pass ? "#8a6a4a" : INK; ctx.lineWidth = k * (pass ? 0.028 : 0.04); ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(k * 0.2, -k * 0.1, k * 0.3, -k * 0.42); ctx.stroke(); line(ctx, k * 0.12, -k * 0.06, k * 0.08, -k * 0.24); line(ctx, k * 0.23, -k * 0.2, k * 0.38, -k * 0.28); line(ctx, k * 0.27, -k * 0.33, k * 0.2, -k * 0.5); } ctx.restore(); }
-  for (const s of [-1, 1]) { ctx.save(); ctx.translate(s * k * 0.2, hy - k * 0.32); ctx.rotate(s * (deer ? 1.1 : 0.35)); ell(ctx, 0, -k * 0.06, k * (deer ? 0.07 : 0.045), k * (deer ? 0.11 : 0.1)); fillStroke(ctx, lit(ctx, 0, -k * 0.06, k * 0.1, shade(fur, -0.05), 0.2), INK, OUT(k)); ell(ctx, 0, -k * 0.05, k * (deer ? 0.04 : 0.022), k * 0.07); ctx.fillStyle = rgba(shade(fur, -0.5), 0.6); ctx.fill(); ctx.restore(); }
-  ctx.beginPath(); ctx.moveTo(-k * 0.24, hy - k * 0.32); ctx.quadraticCurveTo(0, hy - k * 0.44, k * 0.24, hy - k * 0.32); ctx.quadraticCurveTo(k * 0.26, hy, k * 0.16, hy + k * 0.32); ctx.quadraticCurveTo(k * 0.12, hy + k * 0.5, 0, hy + k * 0.5); ctx.quadraticCurveTo(-k * 0.12, hy + k * 0.5, -k * 0.16, hy + k * 0.32); ctx.quadraticCurveTo(-k * 0.26, hy, -k * 0.24, hy - k * 0.32); ctx.closePath();
-  fillStroke(ctx, lit(ctx, 0, hy - k * 0.1, k * 0.5, fur, 0.25), INK, OUT(k) * 1.2);
-  ctx.save(); ctx.clip();
-  ctx.lineCap = "round"; for (let i = 0; i < 120; i++) { const x = rand(rng, -0.24, 0.24) * k, y = hy + rand(rng, -0.4, 0.5) * k; ctx.strokeStyle = rng() < 0.5 ? "rgba(255,255,255,0.1)" : "rgba(0,0,0,0.15)"; ctx.lineWidth = Math.max(0.5, k * 0.006); line(ctx, x, y, x, y + k * 0.03); }
-  if (!deer) { ctx.beginPath(); ctx.moveTo(-k * 0.03, hy - k * 0.3); ctx.lineTo(k * 0.03, hy - k * 0.3); ctx.lineTo(k * 0.02, hy + k * 0.15); ctx.lineTo(-k * 0.02, hy + k * 0.15); ctx.closePath(); ctx.fillStyle = "rgba(245,240,230,0.85)"; ctx.fill(); }
-  ell(ctx, 0, hy + k * 0.42, k * 0.17, k * 0.12); ctx.fillStyle = rgba(deer ? "#2a2018" : shade(fur, -0.45), deer ? 0.9 : 0.6); ctx.fill();
-  ctx.restore();
-  for (const s of [-1, 1]) { ell(ctx, s * k * 0.06, hy + k * 0.42, k * 0.022, k * 0.035, s * 0.3); ctx.fillStyle = "#120c0a"; ctx.fill(); }
-  for (const s of [-1, 1]) { ell(ctx, s * k * 0.17, hy - k * 0.1, k * 0.045, k * 0.035, s * -0.3); ctx.fillStyle = "#15100c"; ctx.fill(); circle(ctx, s * k * 0.165, hy - k * 0.11, k * 0.008); ctx.fillStyle = "rgba(255,255,255,0.85)"; ctx.fill(); }
-  if (!deer) { ctx.lineCap = "round"; for (let i = 0; i < 26; i++) { const x = rand(rng, -0.08, 0.08) * k; ctx.strokeStyle = rng() < 0.3 ? rgba(shade(fur, -0.2), 0.9) : shade(fur, -0.6); ctx.lineWidth = k * rand(rng, 0.01, 0.018); ctx.beginPath(); ctx.moveTo(x * 0.5, hy - k * 0.38); ctx.quadraticCurveTo(x * 1.5, hy - k * 0.3, x * 2, hy - k * rand(rng, 0.16, 0.24)); ctx.stroke(); } }
-  return true;
 }
 
 // ================================================================== people (top-down body, arms, gear)
