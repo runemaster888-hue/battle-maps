@@ -1,7 +1,7 @@
 {
   "manifest_version": 1,
   "name": "Battle Tokens",
-  "version": "1.2.1",
+  "version": "1.2.2",
   "description": "Enemy and NPC tokens with full Forge! stat blocks, from SRD monsters or your guides, placed on Battle Maps encounter markers.",
   "author": "Matt",
   "icon": "/battle-maps/tokens/icon.svg",

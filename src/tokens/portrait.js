@@ -285,13 +285,22 @@ function shoulderGear(ctx, k, L) {
     // the hilt of a sword worn on the back, over the right shoulder
     // the guard rests just above the right shoulder, the grip rises up and out from it
     const trim = L.trim || "#c9a24a", big = L.weapon === "greatsword";
-    const gl = k * (big ? 0.21 : 0.15), th = 0.42, G = [k * 0.38, k * 0.455];
+    const gl = k * (big ? 0.34 : 0.25), gw = k * (big ? 0.034 : 0.03), gh = k * (big ? 0.19 : 0.16), th = 0.42, G = [k * 0.39, k * 0.455];
     ctx.save(); ctx.translate(G[0] + gl * Math.sin(th), G[1] - gl * Math.cos(th)); ctx.rotate(th);
-    ctx.beginPath(); ctx.rect(-k * 0.02, 0, k * 0.04, gl); ctx.fillStyle = lin(ctx, -k * 0.02, 0, k * 0.02, 0, [[0, "#6a4a32"], [1, "#2a1a10"]]); ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = OUT(k) * 0.7; ctx.stroke();
-    ctx.strokeStyle = "rgba(0,0,0,0.5)"; ctx.lineWidth = k * 0.005; for (let y = k * 0.012; y < gl; y += k * 0.018) line(ctx, -k * 0.02, y + k * 0.008, k * 0.02, y - k * 0.004);
-    circle(ctx, 0, -k * 0.018, k * 0.028); fillStroke(ctx, lit(ctx, 0, -k * 0.02, k * 0.028, trim, 0.55), INK, OUT(k) * 0.7);
-    ctx.beginPath(); ctx.moveTo(-k * 0.12, gl + k * 0.01); ctx.quadraticCurveTo(0, gl - k * 0.015, k * 0.12, gl + k * 0.01); ctx.lineTo(k * 0.12, gl + k * 0.035); ctx.quadraticCurveTo(0, gl + k * 0.01, -k * 0.12, gl + k * 0.035); ctx.closePath();
-    ctx.fillStyle = lin(ctx, 0, gl - k * 0.02, 0, gl + k * 0.04, [[0, mix(trim, "#ffffff", 0.4)], [1, mix(trim, "#000000", 0.4)]]); ctx.fill(); ctx.strokeStyle = INK; ctx.stroke();
+    // grip wrapped in leather, a ring where it meets the guard
+    ctx.beginPath(); ctx.rect(-gw, 0, gw * 2, gl); ctx.fillStyle = lin(ctx, -gw, 0, gw, 0, [[0, "#7a5638"], [0.45, "#4a2e1c"], [1, "#24160c"]]); ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = OUT(k) * 0.8; ctx.stroke();
+    ctx.strokeStyle = "rgba(0,0,0,0.55)"; ctx.lineWidth = k * 0.006; for (let y = k * 0.02; y < gl - k * 0.01; y += k * 0.026) line(ctx, -gw, y + k * 0.012, gw, y - k * 0.006);
+    ctx.strokeStyle = "rgba(255,230,200,0.2)"; ctx.lineWidth = k * 0.004; for (let y = k * 0.02; y < gl - k * 0.01; y += k * 0.026) line(ctx, -gw, y + k * 0.016, gw, y - k * 0.002);
+    for (const y of [k * 0.004, gl - k * 0.012]) { ctx.beginPath(); ctx.rect(-gw * 1.15, y, gw * 2.3, k * 0.014); ctx.fillStyle = lin(ctx, -gw, 0, gw, 0, [[0, mix(trim, "#ffffff", 0.4)], [1, mix(trim, "#000000", 0.4)]]); ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = OUT(k) * 0.6; ctx.stroke(); }
+    // pommel: a faceted disc with a cap
+    ctx.beginPath(); ctx.ellipse(0, -k * 0.03, gw * 1.75, gw * 1.45, 0, 0, TAU); fillStroke(ctx, lit(ctx, -gw * 0.5, -k * 0.04, gw * 1.8, trim, 0.55), INK, OUT(k) * 0.8);
+    ctx.beginPath(); ctx.ellipse(0, -k * 0.03, gw * 0.8, gw * 0.65, 0, 0, TAU); ctx.fillStyle = mix(trim, "#000000", 0.25); ctx.fill();
+    circle(ctx, -gw * 0.6, -k * 0.045, gw * 0.35); ctx.fillStyle = "rgba(255,255,255,0.6)"; ctx.fill();
+    // crossguard with curled ends and a central block
+    ctx.beginPath(); ctx.moveTo(-gh, gl + k * 0.012); ctx.quadraticCurveTo(0, gl - k * 0.022, gh, gl + k * 0.012); ctx.lineTo(gh, gl + k * 0.042); ctx.quadraticCurveTo(0, gl + k * 0.01, -gh, gl + k * 0.042); ctx.closePath();
+    ctx.fillStyle = lin(ctx, 0, gl - k * 0.025, 0, gl + k * 0.05, [[0, mix(trim, "#ffffff", 0.45)], [0.5, trim], [1, mix(trim, "#000000", 0.45)]]); ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = OUT(k) * 0.8; ctx.stroke();
+    for (const sd of [-1, 1]) { circle(ctx, sd * gh, gl + k * 0.027, k * 0.022); fillStroke(ctx, lit(ctx, sd * gh - k * 0.006, gl + k * 0.02, k * 0.022, trim, 0.55), INK, OUT(k) * 0.7); }
+    ctx.beginPath(); ctx.rect(-gw * 1.3, gl - k * 0.006, gw * 2.6, k * 0.05); ctx.fillStyle = lin(ctx, -gw, 0, gw, 0, [[0, mix(trim, "#ffffff", 0.35)], [1, mix(trim, "#000000", 0.45)]]); ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = OUT(k) * 0.7; ctx.stroke();
     ctx.restore();
   }
 }
