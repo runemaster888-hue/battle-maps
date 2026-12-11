@@ -2,3 +2,4 @@ node_modules/
 tests/build/
 *.png
 !public/*.png
+skill/battle-maps/references/asset-list.txt*

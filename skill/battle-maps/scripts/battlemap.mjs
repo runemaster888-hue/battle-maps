@@ -1,6 +1,6 @@
 // tools/cli.mjs
-import { readFileSync, writeFileSync } from "node:fs";
-import { basename } from "node:path";
+import { readFileSync, writeFileSync, existsSync } from "node:fs";
+import { basename, dirname, join } from "node:path";
 
 // src/tokens/catalog.js
 var ALLEGIANCE = {
@@ -629,8 +629,30 @@ function footprint(ref) {
   const w = +m[1], h = +m[2];
   return w > 0 && h > 0 && w <= 40 && h <= 40 ? [w, h] : null;
 }
+function category(path) {
+  const p = String(path).toLowerCase().replace(IMAGE_EXT, "");
+  if (/(^|\/)token[ _]?assets?\/|(^|\/)tokens?\//.test(p)) return "token";
+  if (/(^|\/|_)paths?\/|_path(_|$)/.test(p)) return "path";
+  if (/(^|\/)textures?\/|texture/.test(p)) return "texture";
+  if (/(^|\/)structures?\/|(^|\/)walls\//.test(p)) return "structure";
+  return "prop";
+}
 function words(path) {
   return String(path).replace(IMAGE_EXT, "").replace(/[\\/_\-.]+/g, " ").replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase();
+}
+function matchScore(name, path, terms) {
+  const nameWords = words(name).split(" ");
+  const pathText = words(path);
+  let score = 0;
+  for (const t of terms) {
+    if (nameWords.includes(t)) score += 6;
+    else if (nameWords.some((w) => w.startsWith(t))) score += 4;
+    else if (nameWords.some((w) => w.includes(t))) score += 2;
+    else if (pathText.includes(t)) score += 1;
+    else return 0;
+  }
+  if (terms.length && nameWords[0] && terms.some((t) => nameWords[0] === t || nameWords[0].startsWith(t))) score += 3;
+  return score;
 }
 
 // src/spec.js
@@ -5991,15 +6013,22 @@ function renderToken(token, env, { px = 512, number = 0, image = null } = {}) {
 }
 
 // tools/cli.mjs
+import { gunzipSync } from "node:zlib";
+import { fileURLToPath } from "node:url";
+function defaultAssetList() {
+  const here = dirname(fileURLToPath(import.meta.url));
+  for (const p of [join(here, "../references/asset-list.txt.gz"), join(here, "../references/asset-list.txt"), join(here, "../skill/battle-maps/references/asset-list.txt.gz"), "asset-list.txt"]) if (existsSync(p)) return p;
+  return null;
+}
 function readAssetList(path) {
-  const text = readFileSync(path, "utf8");
+  const buf = readFileSync(path);
+  const text = /\.gz$/i.test(path) ? gunzipSync(buf).toString("utf8") : buf.toString("utf8");
   const rows = [];
   for (const raw of text.split(/\r?\n/)) {
     const line3 = raw.trim();
     if (!line3 || line3.startsWith("#")) continue;
-    const parts = line3.split("	");
-    const p = parts.pop(), cat = parts[0] || "";
-    rows.push({ path: p, cat, key: assetKey(p), name: assetName(p), w: words(p) });
+    const p = line3.split("	").pop();
+    rows.push({ path: p, cat: category(p), key: assetKey(p), name: assetName(p), w: words(p) });
   }
   return rows;
 }
@@ -6028,12 +6057,19 @@ if (cmd === "token-catalog") {
   for (const [b, fields] of Object.entries(LOOK_FIELDS)) console.log(`LOOK ${b}:`, fields.map((f) => CHOICES[f] ? `${f}=${CHOICES[f].join("/")}` : f === "tusks" ? "tusks=true/false" : `${f}=#hex`).join(" "));
   process.exit(0);
 }
-if (cmd === "assets" && file) {
-  const rows = readAssetList(file);
-  const terms = rest.filter((r, i) => !r.startsWith("--") && !(rest[i - 1] || "").startsWith("--")).map((t) => t.toLowerCase());
+if (cmd === "assets") {
+  const explicit = file && /\.(txt|gz)$/i.test(file) && existsSync(file);
+  const listFile = explicit ? file : defaultAssetList();
+  if (!listFile) {
+    console.error("No asset list: pass asset-list.txt (Matt exports it from the editor).");
+    process.exit(1);
+  }
+  const rows = readAssetList(listFile);
+  const args = explicit ? rest : [file, ...rest].filter(Boolean);
+  const terms = args.filter((r, i) => !r.startsWith("--") && !(args[i - 1] || "").startsWith("--")).map((t) => t.toLowerCase());
   const cat = typeof opt("cat") === "string" ? opt("cat") : "";
   const limit = +opt("limit", 40);
-  const hits = rows.filter((r) => (!cat || r.cat === cat) && terms.every((t) => r.w.includes(t)));
+  const hits = rows.filter((r) => (cat ? r.cat === cat : r.cat !== "path") && terms.every((t) => r.w.includes(t))).map((r) => [matchScore(r.name, r.path, terms), r]).sort((a, b) => b[0] - a[0] || a[1].name.length - b[1].name.length || a[1].path.localeCompare(b[1].path)).map((x) => x[1]);
   for (const r of hits.slice(0, limit)) {
     const fp = footprint(r.name);
     console.log(`${r.cat || "?"}	${fp ? `${fp[0]}x${fp[1]}` : "?"}	${r.name}	(${r.path})`);
@@ -6102,7 +6138,7 @@ if (!["check", "render", "uvtt"].includes(cmd) || !file) {
 }
 var { map, warnings } = normalize(JSON.parse(readFileSync(file, "utf8")));
 var issues = lintMap(map);
-var listPath = typeof opt("assets") === "string" ? opt("assets") : null;
+var listPath = typeof opt("assets") === "string" ? opt("assets") : opt("assets") === true ? defaultAssetList() : null;
 var refs = [...map.objects.filter((o) => o.asset).map((o) => o.asset), ...[...map.terrain, ...map.rooms].filter((r) => r.texture).map((r) => r.texture), ...map.baseTexture ? [map.baseTexture] : [], ...(map.tokens || []).filter((t) => t.art === "asset").map((t) => t.asset)];
 if (refs.length) {
   if (listPath) {

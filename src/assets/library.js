@@ -3,11 +3,12 @@
 // a map actually uses are cached (downscaled) in this browser's IndexedDB so maps
 // still render when the folder isn't connected.
 
-import { assetKey, assetName, footprint, category, words, IMAGE_EXT } from "./names.js";
+import { assetKey, assetName, footprint, category, words, matchScore, IMAGE_EXT } from "./names.js";
 import { ASSET_IMAGES } from "../props.js";
 
 const DB = "battle-maps-assets", VER = 1;
 const PPI_KEY = "battle-maps:asset-ppi";
+const PPI_AUTO = "battle-maps:asset-ppi-auto"; // learned from pictures whose names give their size
 let dbp = null;
 function db() {
   if (!dbp) dbp = new Promise((res, rej) => {
@@ -43,8 +44,19 @@ const S = {
 const emit = () => { for (const fn of S.listeners) try { fn(status()); } catch {} };
 export function onAssetsChange(fn) { S.listeners.add(fn); return () => S.listeners.delete(fn); }
 
-export function pixelsPerSquare() { try { return Math.max(20, +localStorage.getItem(PPI_KEY) || 200); } catch { return 200; } }
-export function setPixelsPerSquare(v) { try { localStorage.setItem(PPI_KEY, String(Math.round(v))); } catch {} emit(); }
+export function pixelsPerSquare() {
+  try { return Math.max(20, +localStorage.getItem(PPI_KEY) || +localStorage.getItem(PPI_AUTO) || 200); } catch { return 200; }
+}
+function learnPixelsPerSquare(px, squares) {
+  const v = px / squares;
+  if (!(v >= 50 && v <= 600)) return;
+  try { if (!localStorage.getItem(PPI_AUTO)) localStorage.setItem(PPI_AUTO, String(Math.round(v))); } catch {}
+}
+export function setPixelsPerSquare(v) {
+  try { if (v > 0) localStorage.setItem(PPI_KEY, String(Math.round(v))); else localStorage.removeItem(PPI_KEY); } catch {}
+  for (const [k, a] of ASSET_IMAGES) if (!footprint(a.name || k)) ASSET_IMAGES.delete(k); // re-sized on next load
+  emit();
+}
 
 export function status() {
   return {
@@ -185,14 +197,19 @@ async function fileFor(key) {
 export function search(q = "", cat = "", limit = 240) {
   if (!S.index) return [];
   const terms = q.toLowerCase().split(/\s+/).filter(Boolean);
-  const out = [];
-  for (const f of S.index.files) {
-    if (cat && f.cat !== cat) continue;
-    if (terms.length && !terms.every((t) => f.w.includes(t))) continue;
-    out.push(f);
-    if (out.length >= limit) break;
+  if (!terms.length) {
+    const out = [];
+    for (const f of S.index.files) { if (cat ? f.cat === cat : f.cat !== "path") out.push(f); if (out.length >= limit) break; }
+    return out;
   }
-  return out;
+  const hits = [];
+  for (const f of S.index.files) {
+    if (cat ? f.cat !== cat : f.cat === "path") continue;
+    if (!terms.every((t) => f.w.includes(t))) continue;
+    hits.push([matchScore(f.name, f.path, terms), f]);
+  }
+  hits.sort((a, b) => b[0] - a[0] || a[1].name.length - b[1].name.length || a[1].path.localeCompare(b[1].path));
+  return hits.slice(0, limit).map((x) => x[1]);
 }
 export const has = (ref) => !!S.index?.byKey.has(assetKey(ref));
 export const entry = (ref) => S.index?.byKey.get(assetKey(ref)) || null;
@@ -251,14 +268,18 @@ export async function loadForMap(refs, { perSquare = 160, tag = "", maxSide = 0 
         const f = await fileFor(base);
         if (!f) { missing.push(ref); continue; }
         const full = await createImageBitmap(f);
+        const fp = footprint(f.name || ref);
+        if (fp) learnPixelsPerSquare(full.width, fp[0]);
         const [fw, fh] = sizeOf(f.name || ref, full.width, full.height);
         const blob = await shrink(full, maxSide || Math.min(2048, perSquare * Math.max(fw, fh, 1)));
+        rec = { blob, ow: full.width, oh: full.height, name: assetName(ref) };
         full.close?.();
-        rec = { blob, fw, fh, name: assetName(ref) };
         try { await put("images", key, rec); } catch {}
       }
       const img = await createImageBitmap(rec.blob);
-      ASSET_IMAGES.set(key, { img, fw: rec.fw, fh: rec.fh, name: rec.name });
+      // size in squares is worked out now, so a changed "pixels per square" applies to cached pictures too
+      const [fw, fh] = rec.ow ? sizeOf(rec.name || ref, rec.ow, rec.oh) : [rec.fw, rec.fh];
+      ASSET_IMAGES.set(key, { img, fw, fh, name: rec.name });
     } catch (e) { console.warn("asset", ref, e); missing.push(ref); }
   }
   return missing;

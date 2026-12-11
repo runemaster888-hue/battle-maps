@@ -9,8 +9,8 @@
 //   node battlemap.mjs assets asset-list.txt words… [--cat prop|texture|token|structure] [--limit 40]
 //                                         (search Matt's exported asset name list)
 //   node battlemap.mjs check map.json --assets asset-list.txt   (also checks asset names)
-import { readFileSync, writeFileSync } from "node:fs";
-import { basename } from "node:path";
+import { readFileSync, writeFileSync, existsSync } from "node:fs";
+import { basename, dirname, join } from "node:path";
 import { normalize } from "../src/spec.js";
 import { lintMap, fogWalls } from "../src/geometry.js";
 import { renderMap } from "../src/render.js";
@@ -20,17 +20,27 @@ import { normalizePack } from "../src/tokens/spec.js";
 import { renderToken } from "../src/tokens/render.js";
 import { PRESETS, BODIES, CHOICES, LOOK_FIELDS, SIZES, ALLEGIANCE } from "../src/tokens/catalog.js";
 import { toForgeTemplate, toForge, fitMetadata } from "../src/tokens/forge.js";
-import { parseAssetList, assetKey, assetName, footprint, words as assetWords } from "../src/assets/names.js";
+import { parseAssetList, assetKey, assetName, footprint, category as assetCategory, words as assetWords, matchScore } from "../src/assets/names.js";
+import { gunzipSync } from "node:zlib";
+import { fileURLToPath } from "node:url";
 
+
+// Matt's asset name list: the skill keeps a private copy next to this script
+// (references/asset-list.txt.gz); a path on the command line overrides it.
+function defaultAssetList() {
+  const here = dirname(fileURLToPath(import.meta.url));
+  for (const p of [join(here, "../references/asset-list.txt.gz"), join(here, "../references/asset-list.txt"), join(here, "../skill/battle-maps/references/asset-list.txt.gz"), "asset-list.txt"]) if (existsSync(p)) return p;
+  return null;
+}
 function readAssetList(path) {
-  const text = readFileSync(path, "utf8");
+  const buf = readFileSync(path);
+  const text = /\.gz$/i.test(path) ? gunzipSync(buf).toString("utf8") : buf.toString("utf8");
   const rows = [];
   for (const raw of text.split(/\r?\n/)) {
     const line = raw.trim();
     if (!line || line.startsWith("#")) continue;
-    const parts = line.split("\t");
-    const p = parts.pop(), cat = parts[0] || "";
-    rows.push({ path: p, cat, key: assetKey(p), name: assetName(p), w: assetWords(p) });
+    const p = line.split("\t").pop();
+    rows.push({ path: p, cat: assetCategory(p), key: assetKey(p), name: assetName(p), w: assetWords(p) });
   }
   return rows;
 }
@@ -58,12 +68,18 @@ if (cmd === "token-catalog") {
   for (const [b, fields] of Object.entries(LOOK_FIELDS)) console.log(`LOOK ${b}:`, fields.map((f) => CHOICES[f] ? `${f}=${CHOICES[f].join("/")}` : f === "tusks" ? "tusks=true/false" : `${f}=#hex`).join(" "));
   process.exit(0);
 }
-if (cmd === "assets" && file) {
-  const rows = readAssetList(file);
-  const terms = rest.filter((r, i) => !r.startsWith("--") && !(rest[i - 1] || "").startsWith("--")).map((t) => t.toLowerCase());
+if (cmd === "assets") {
+  const explicit = file && /\.(txt|gz)$/i.test(file) && existsSync(file);
+  const listFile = explicit ? file : defaultAssetList();
+  if (!listFile) { console.error("No asset list: pass asset-list.txt (Matt exports it from the editor)."); process.exit(1); }
+  const rows = readAssetList(listFile);
+  const args = explicit ? rest : [file, ...rest].filter(Boolean);
+  const terms = args.filter((r, i) => !r.startsWith("--") && !(args[i - 1] || "").startsWith("--")).map((t) => t.toLowerCase());
   const cat = typeof opt("cat") === "string" ? opt("cat") : "";
   const limit = +opt("limit", 40);
-  const hits = rows.filter((r) => (!cat || r.cat === cat) && terms.every((t) => r.w.includes(t)));
+  // paths (strips for drawing along a line) only when asked for
+  const hits = rows.filter((r) => (cat ? r.cat === cat : r.cat !== "path") && terms.every((t) => r.w.includes(t)))
+    .map((r) => [matchScore(r.name, r.path, terms), r]).sort((a, b) => b[0] - a[0] || a[1].name.length - b[1].name.length || a[1].path.localeCompare(b[1].path)).map((x) => x[1]);
   for (const r of hits.slice(0, limit)) { const fp = footprint(r.name); console.log(`${r.cat || "?"}\t${fp ? `${fp[0]}x${fp[1]}` : "?"}\t${r.name}\t(${r.path})`); }
   console.log(`${hits.length} match${hits.length === 1 ? "" : "es"} of ${rows.length}${hits.length > limit ? ` (showing ${limit}; add words or --limit)` : ""}`);
   process.exit(0);
@@ -118,7 +134,7 @@ if (!["check", "render", "uvtt"].includes(cmd) || !file) {
 }
 const { map, warnings } = normalize(JSON.parse(readFileSync(file, "utf8")));
 const issues = lintMap(map);
-const listPath = typeof opt("assets") === "string" ? opt("assets") : null;
+const listPath = typeof opt("assets") === "string" ? opt("assets") : opt("assets") === true ? defaultAssetList() : null;
 const refs = [...map.objects.filter((o) => o.asset).map((o) => o.asset), ...[...map.terrain, ...map.rooms].filter((r) => r.texture).map((r) => r.texture), ...(map.baseTexture ? [map.baseTexture] : []), ...(map.tokens || []).filter((t) => t.art === "asset").map((t) => t.asset)];
 if (refs.length) {
   if (listPath) {

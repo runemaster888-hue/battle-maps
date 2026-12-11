@@ -23,16 +23,35 @@ export function footprint(ref) {
 
 // Rough category from the folder path and name
 export function category(path) {
-  const p = String(path).toLowerCase();
-  if (/(^|\/)tokens?(\/|_|\s|$)|creatures?\/|npcs?\/|\btoken/.test(p)) return "token";
-  if (/texture|(^|\/)terrain(\/|$)|ground|floor_?tiles?|tileable|seamless/.test(p)) return "texture";
-  if (/(^|\/)walls?(\/|_|$)|_wall_|structures?\//.test(p)) return "structure";
+  const p = String(path).toLowerCase().replace(IMAGE_EXT, "");
+  if (/(^|\/)token[ _]?assets?\/|(^|\/)tokens?\//.test(p)) return "token";
+  // strips meant to be drawn along a line (Dungeondraft-style paths), not single pictures
+  if (/(^|\/|_)paths?\/|_path(_|$)/.test(p)) return "path";
+  if (/(^|\/)textures?\/|texture/.test(p)) return "texture";
+  if (/(^|\/)structures?\/|(^|\/)walls\//.test(p)) return "structure";
   return "prop";
 }
 
 // Words for search ("Table_Round_Wooden_A1" -> "table round wooden a1")
 export function words(path) {
   return String(path).replace(IMAGE_EXT, "").replace(/[\\/_\-.]+/g, " ").replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase();
+}
+
+// Rank a picture for search terms: whole words in its own name count most, then
+// words that start with a term, then anything in its folder path. 0 = no match.
+export function matchScore(name, path, terms) {
+  const nameWords = words(name).split(" ");
+  const pathText = words(path);
+  let score = 0;
+  for (const t of terms) {
+    if (nameWords.includes(t)) score += 6;
+    else if (nameWords.some((w) => w.startsWith(t))) score += 4;
+    else if (nameWords.some((w) => w.includes(t))) score += 2;
+    else if (pathText.includes(t)) score += 1;
+    else return 0;
+  }
+  if (terms.length && nameWords[0] && terms.some((t) => nameWords[0] === t || nameWords[0].startsWith(t))) score += 3; // "chest" → Chest_…, not Armor_Chest_…
+  return score;
 }
 
 // Parse an exported asset list (one relative path per line; # comments)

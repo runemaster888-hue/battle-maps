@@ -160,15 +160,42 @@ Matt owns a large Forgotten Adventures (FA) collection. Maps and tokens can use 
 **by name only**: the editor and Owlbear load the images from his own folder in his browser.
 The art is never in the map file, the repo, or this conversation. Don't ask him for the images.
 
-The names come from `asset-list.txt`, which he exports from the editor (Map settings → My
-assets → Export name list for Claude): one line per picture, `category<TAB>path`. Search it:
+His list ships with this skill as `references/asset-list.txt.gz` (164,351 pictures, names only,
+exported from his editor; a newer `asset-list.txt` he attaches overrides it). Search it; the
+script finds the list itself:
 
 ```bash
-node battlemap.mjs assets asset-list.txt table round            # words in any order
-node battlemap.mjs assets asset-list.txt brazier --cat prop
-node battlemap.mjs assets asset-list.txt cultist --cat token
-node battlemap.mjs check map.json --assets asset-list.txt       # every name exists?
+node battlemap.mjs assets table round wood                  # words in any order, 40 shown
+node battlemap.mjs assets brazier lit --cat prop
+node battlemap.mjs assets cultist --cat token
+node battlemap.mjs assets cobblestone --cat texture
+node battlemap.mjs check map.json --assets                  # every name in the map exists?
 ```
+
+How his FA collection is laid out (names are unique, so the name alone is enough):
+
+- `map assets/!Core_Settlements/`: Furniture (tables, beds, seating, shelves), Clutter,
+  Decor (wall hangings, rugs, restraints, signs), Workplace_Equipment, Lightsources (braziers,
+  torches, lamps, candles; `Lit` / `Unlit` / `Embers`), Combat, Vehicles, Burial_and_Graves,
+  Natural_Decor, Textures, Structures (building pieces, rubble, statues, bridges, stairs).
+- Biome packs `map assets/<Horror|Underdark|Woodlands|Mountain|Desert|Astral|Industrial|Jungle|Arctic|Feywilds|Volcanic|Aquatic|Swamp>/`,
+  each with `!Wilderness` (flora, rocks, elevation, textures; Horror has gore and decor) and
+  often a settlement set (e.g. `Underdark/Drow_Settlement`). `map assets/!Effects/`: blast
+  marks, blood, scorch and magic marks (use `"layer": "floor"`).
+- `token assets/`: Adversaries (Undead, Cultists, Elves, Pirates, Goblinoids, Bandits, Guards,
+  Orcs, Gnolls, Kobolds…), Creatures (by type: Beast, Monstrosity, Dragon, Fiend, Aberration,
+  Undead, Elemental, Construct, Fey, Giant, Ooze, Plant, Mounts…), Adventurers, NPCs
+  (Commoners, Workers, Nobles).
+- Names read `Thing_Material_Colour_Variant_WxH` (`Table_Round_Wood_Dark_A1_2x2`): letters
+  (A, B, C) are different designs, numbers (A1, A2) small variations; `_WxH` is the footprint
+  in squares (90% of names have it). Mix variants so repeated furniture doesn't look stamped.
+- Textures (`map assets/.../Textures/`, e.g. `Cobblestone_A_01`, `Wooden_Flooring_L_Light`)
+  have no size in the name; leave `textureScale` out (sized from the picture) unless asked.
+- Tokens end in a version number `_01`… (pick `_01` unless another fits the guide better);
+  `Large`, `Huge` or `Scale200`/`Scale300` in a token name means a bigger creature: set the
+  token's `size` to match.
+- Skip `_Path` pictures and `/Paths/` folders (strips for drawing along a line; the search
+  hides them) and wall pieces (fog walls come from the map's own walls; keep using those).
 
 ```json
 "objects": [
@@ -198,7 +225,7 @@ node battlemap.mjs check map.json --assets asset-list.txt       # every name exi
   (and `look`) as the stand-in.
 - The command-line renders draw pictures as labelled boxes (stand-ins for objects with a
   `type`); say so when you show a preview. In his editor and in Owlbear they're the real art.
-- Only use names that are in his list (the check above). Without a list, use built-in objects.
+- Only use names that are in his list (`check --assets`). Without a list, use built-in objects.
 
 ## Tokens
 

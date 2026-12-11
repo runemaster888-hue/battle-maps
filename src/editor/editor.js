@@ -1208,7 +1208,7 @@ function folderBox() {
         const a = h("a", { href: URL.createObjectURL(new Blob([assets.exportList()], { type: "text/plain" })), download: "asset-list.txt" });
         document.body.append(a); a.click(); a.remove();
       } }, "Export name list for Claude")),
-    field("Pixels per square", h("input", { type: "number", min: 20, step: 10, value: assets.pixelsPerSquare(), onchange: (e) => assets.setPixelsPerSquare(+e.target.value) }), "Sizes pictures whose names don't say (names ending in _2x3 size themselves)."));
+    field("Pixels per square", h("input", { type: "number", min: 20, step: 10, value: assets.pixelsPerSquare(), onchange: (e) => assets.setPixelsPerSquare(+e.target.value) }), "Only for pictures whose names don't give a size (textures, mostly); names ending in _2x3 size themselves. Learned automatically from the first sized picture you use."));
   return box;
 }
 
