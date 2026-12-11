@@ -204,6 +204,13 @@ How his FA collection is laid out (names are unique, so the name alone is enough
     side: top wall -90, bottom 90, left 180, right 0;
   - other wall pieces (wall lights, manacles): not checked yet; use the hangings' rotation and
     tell Matt which ones to eyeball.
+- Stairs: use FA's (`Structures/Building/Stairs_and_Ladders`), keeping `"type": "stairs"` as the
+  stand-in. Stone colours Slate, Earthy, Redrock, Sandstone, Volcanic; wood Ashen, Dark, Light,
+  Red, Walnut; also Metal. One square wide: `Stairs_Stone_Slate_A_1x3` (B 1x2, C–F 1x1); two
+  wide: `Stairs_Stone_Slate_Wide_A_2x3` (B 2x2, C/D 2x1); plus `_Turn_`, `_Railing_`,
+  `_Platform_` and `_Corner_In_`/`_Corner_Out_` pieces. Ladders: `Ladders/` (wood, metal, rope,
+  step, A-frame, broken). Which end of FA's stair pictures is the top hasn't been checked: say
+  which stairs to eyeball the first time, and record the answer here.
 - Skip `_Path` pictures and `/Paths/` folders (strips for drawing along a line; the search
   hides them) and wall pieces (fog walls come from the map's own walls; keep using those).
 

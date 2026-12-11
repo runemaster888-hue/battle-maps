@@ -727,26 +727,87 @@ export const PROP_DRAW = {
     ctx.fillStyle = lit(ctx, 0, 0, R * 0.22, "#a8a194", 0.3); ctx.fill();
     ctx.fillStyle = "rgba(220,245,255,0.7)"; circle(ctx, 0, 0, R * 0.08); ctx.fill();
   },
+  // Steps seen from above, descending towards +y (variant 1: rising towards +y).
+  // Each tread is a row of stone blocks with staggered joints; the front edge of every
+  // step catches the light, the step below sits in its shadow, and the flight darkens
+  // as it goes down. Stone cheek walls on both sides.
   stairs(ctx, { w, h, u, rng, color, variant }) {
-    const W = w * 0.96, H = h * 0.98;
-    const base = color || "#7a746b";
-    const n = Math.max(3, Math.round(H / (u * 0.25)));
-    const down = variant !== 1; // default: steps descend towards +y
+    const W = w * 0.98, H = h * 0.98;
+    const base = color || "#8c857b";
+    const n = Math.max(3, Math.round(H / (u * 0.5)));
+    const stepH = H / n;
+    const cheek = Math.min(W * 0.1, u * 0.14);
+    const sw = W - cheek * 2;
+    ctx.save();
+    if (variant === 1) ctx.scale(1, -1);
+    // treads
     for (let i = 0; i < n; i++) {
-      const t = i / (n - 1);
-      const k = down ? 0.12 - t * 0.7 : -0.58 + t * 0.7;
-      const y = -H / 2 + (i * H) / n;
-      ctx.fillStyle = shade(base, k);
-      ctx.fillRect(-W / 2, y, W, H / n + 0.5);
-      ctx.fillStyle = "rgba(0,0,0,0.4)"; ctx.fillRect(-W / 2, y + (H / n) * 0.82, W, (H / n) * 0.18);
-      ctx.fillStyle = "rgba(255,255,255,0.12)"; ctx.fillRect(-W / 2, y, W, (H / n) * 0.12);
+      const depth = i / Math.max(1, n - 1); // 0 = top step
+      const y = -H / 2 + i * stepH;
+      const blocks = sw > u * 1.5 ? 3 : 2;
+      const cuts = [];
+      let acc = 0;
+      for (let b = 0; b < blocks; b++) { const wb = (sw / blocks) * (0.75 + rng() * 0.5); cuts.push(wb); acc += wb; }
+      let x = -sw / 2;
+      cuts.forEach((wb, b) => {
+        const bw = (wb / acc) * sw;
+        ctx.fillStyle = shade(base, 0.1 - depth * 0.28 + (rng() - 0.5) * 0.06);
+        ctx.fillRect(x, y, bw + 0.5, stepH + 0.5);
+        // stone grain: soft blotches, speckle, the odd crack
+        for (let k = 0; k < 5; k++) {
+          const bx = x + rng() * bw, by = y + rng() * stepH, br = u * (0.05 + rng() * 0.1);
+          const g = ctx.createRadialGradient(bx, by, 0, bx, by, br);
+          const dark = rng() < 0.5;
+          g.addColorStop(0, dark ? "rgba(0,0,0,0.10)" : "rgba(255,255,255,0.08)"); g.addColorStop(1, "rgba(0,0,0,0)");
+          ctx.fillStyle = g; ctx.fillRect(bx - br, by - br, br * 2, br * 2);
+        }
+        for (let k = 0; k < 18; k++) {
+          ctx.fillStyle = rng() < 0.6 ? `rgba(0,0,0,${0.06 + rng() * 0.1})` : `rgba(255,255,255,${0.04 + rng() * 0.08})`;
+          ctx.fillRect(x + rng() * bw, y + rng() * stepH, u * (0.01 + rng() * 0.02), u * (0.01 + rng() * 0.02));
+        }
+        if (rng() < 0.3) {
+          ctx.strokeStyle = "rgba(0,0,0,0.25)"; ctx.lineWidth = Math.max(0.6, u * 0.008);
+          ctx.beginPath(); let cx = x + bw * (0.2 + rng() * 0.6), cy = y + stepH * 0.15; ctx.moveTo(cx, cy);
+          for (let k = 0; k < 3; k++) { cx += (rng() - 0.5) * u * 0.1; cy += stepH * 0.22; ctx.lineTo(cx, cy); }
+          ctx.stroke();
+        }
+        if (b < blocks - 1) { ctx.fillStyle = "rgba(0,0,0,0.35)"; ctx.fillRect(x + bw - u * 0.012, y, u * 0.024, stepH); }
+        x += bw;
+      });
+      // worn middle
+      const wear = ctx.createRadialGradient(0, y + stepH * 0.55, 0, 0, y + stepH * 0.55, sw * 0.4);
+      wear.addColorStop(0, "rgba(255,255,255,0.08)"); wear.addColorStop(1, "rgba(255,255,255,0)");
+      ctx.fillStyle = wear; ctx.fillRect(-sw / 2, y, sw, stepH);
+      // shadow cast by the step above onto the back of this one
+      if (i > 0) {
+        const g = ctx.createLinearGradient(0, y, 0, y + stepH * 0.6);
+        g.addColorStop(0, "rgba(0,0,0,0.38)"); g.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = g; ctx.fillRect(-sw / 2, y, sw, stepH * 0.6);
+      }
+      // rounded, lit front edge (nosing) and a thin drop line
+      const ng = ctx.createLinearGradient(0, y + stepH * 0.72, 0, y + stepH);
+      ng.addColorStop(0, "rgba(255,255,255,0)"); ng.addColorStop(0.75, "rgba(255,255,255,0.2)"); ng.addColorStop(1, "rgba(255,255,255,0.05)");
+      ctx.fillStyle = ng; ctx.fillRect(-sw / 2, y + stepH * 0.72, sw, stepH * 0.28);
+      ctx.fillStyle = "rgba(0,0,0,0.42)"; ctx.fillRect(-sw / 2, y + stepH - u * 0.018, sw, u * 0.018);
     }
-    const rail = W * 0.08;
-    for (const x of [-W / 2, W / 2 - rail]) {
-      ctx.fillStyle = linGrad(ctx, 0, -H / 2, 0, H / 2, [[0, shade(base, 0.05)], [1, shade(base, -0.5)]]);
-      ctx.fillRect(x, -H / 2, rail, H);
+    // the flight gets darker as it descends
+    const dark = ctx.createLinearGradient(0, -H / 2, 0, H / 2);
+    dark.addColorStop(0, "rgba(255,255,255,0.05)"); dark.addColorStop(1, "rgba(0,0,0,0.42)");
+    ctx.fillStyle = dark; ctx.fillRect(-sw / 2, -H / 2, sw, H);
+    // cheek walls, with their shadow on the treads
+    for (const side of [-1, 1]) {
+      const x0 = side < 0 ? -W / 2 : W / 2 - cheek;
+      ctx.fillStyle = shade(base, -0.02); ctx.fillRect(x0, -H / 2, cheek, H);
+      ctx.fillStyle = "rgba(0,0,0,0.25)";
+      for (let y = -H / 2 + u * (0.45 + rng() * 0.2); y < H / 2; y += u * (0.6 + rng() * 0.3)) ctx.fillRect(x0, y, cheek, u * 0.018);
+      ctx.fillStyle = "rgba(255,255,255,0.12)"; ctx.fillRect(x0, -H / 2, cheek * 0.25, H);
+      const sx = side < 0 ? -W / 2 + cheek : W / 2 - cheek;
+      const g = ctx.createLinearGradient(sx, 0, sx - side * cheek * 0.9, 0);
+      g.addColorStop(0, "rgba(0,0,0,0.4)"); g.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = g; ctx.fillRect(side < 0 ? sx : sx - cheek * 0.9, -H / 2, cheek * 0.9, H);
     }
-    ctx.strokeStyle = "rgba(0,0,0,0.6)"; ctx.lineWidth = u * 0.03; ctx.strokeRect(-W / 2, -H / 2, W, H);
+    ctx.strokeStyle = "rgba(0,0,0,0.35)"; ctx.lineWidth = u * 0.02; ctx.strokeRect(-W / 2, -H / 2, W, H);
+    ctx.restore();
   },
   trapdoor(ctx, { w, h, u, rng }) {
     const S = Math.min(w, h) * 0.8;

@@ -443,7 +443,9 @@ function normalizeToken(raw, warn = () => {
     asset: src.asset ? String(src.asset).trim() : "",
     body: BODIES[src.body] ? src.body : p.body || "humanoid",
     look: { ...DEFAULT_LOOK, ...p.look || {}, ...src.look || {} },
-    ring: ["metal", "simple", "none"].includes(src.ring) ? src.ring : "metal",
+    // default: a bare cut-out (no ring, no backdrop); both are options
+    ring: ["metal", "simple", "none"].includes(src.ring) ? src.ring : "none",
+    background: src.background === true,
     ringColor: typeof src.ringColor === "string" ? src.ringColor : "",
     image: src.image?.data ? { data: String(src.image.data), x: num(src.image.x, 0), y: num(src.image.y, 0), zoom: Math.max(0.2, num(src.image.zoom, 1)) } : src.image && (src.image.x != null || src.image.zoom != null) ? { x: num(src.image.x, 0), y: num(src.image.y, 0), zoom: Math.max(0.2, num(src.image.zoom, 1)) } : null,
     stats: {},
@@ -2962,30 +2964,112 @@ var PROP_DRAW = {
     circle(ctx, 0, 0, R * 0.08);
     ctx.fill();
   },
+  // Steps seen from above, descending towards +y (variant 1: rising towards +y).
+  // Each tread is a row of stone blocks with staggered joints; the front edge of every
+  // step catches the light, the step below sits in its shadow, and the flight darkens
+  // as it goes down. Stone cheek walls on both sides.
   stairs(ctx, { w, h, u, rng, color, variant }) {
-    const W = w * 0.96, H = h * 0.98;
-    const base = color || "#7a746b";
-    const n = Math.max(3, Math.round(H / (u * 0.25)));
-    const down = variant !== 1;
+    const W = w * 0.98, H = h * 0.98;
+    const base = color || "#8c857b";
+    const n = Math.max(3, Math.round(H / (u * 0.5)));
+    const stepH = H / n;
+    const cheek = Math.min(W * 0.1, u * 0.14);
+    const sw = W - cheek * 2;
+    ctx.save();
+    if (variant === 1) ctx.scale(1, -1);
     for (let i = 0; i < n; i++) {
-      const t = i / (n - 1);
-      const k = down ? 0.12 - t * 0.7 : -0.58 + t * 0.7;
-      const y = -H / 2 + i * H / n;
-      ctx.fillStyle = shade(base, k);
-      ctx.fillRect(-W / 2, y, W, H / n + 0.5);
-      ctx.fillStyle = "rgba(0,0,0,0.4)";
-      ctx.fillRect(-W / 2, y + H / n * 0.82, W, H / n * 0.18);
+      const depth = i / Math.max(1, n - 1);
+      const y = -H / 2 + i * stepH;
+      const blocks = sw > u * 1.5 ? 3 : 2;
+      const cuts = [];
+      let acc = 0;
+      for (let b = 0; b < blocks; b++) {
+        const wb = sw / blocks * (0.75 + rng() * 0.5);
+        cuts.push(wb);
+        acc += wb;
+      }
+      let x = -sw / 2;
+      cuts.forEach((wb, b) => {
+        const bw = wb / acc * sw;
+        ctx.fillStyle = shade(base, 0.1 - depth * 0.28 + (rng() - 0.5) * 0.06);
+        ctx.fillRect(x, y, bw + 0.5, stepH + 0.5);
+        for (let k = 0; k < 5; k++) {
+          const bx = x + rng() * bw, by = y + rng() * stepH, br = u * (0.05 + rng() * 0.1);
+          const g = ctx.createRadialGradient(bx, by, 0, bx, by, br);
+          const dark2 = rng() < 0.5;
+          g.addColorStop(0, dark2 ? "rgba(0,0,0,0.10)" : "rgba(255,255,255,0.08)");
+          g.addColorStop(1, "rgba(0,0,0,0)");
+          ctx.fillStyle = g;
+          ctx.fillRect(bx - br, by - br, br * 2, br * 2);
+        }
+        for (let k = 0; k < 18; k++) {
+          ctx.fillStyle = rng() < 0.6 ? `rgba(0,0,0,${0.06 + rng() * 0.1})` : `rgba(255,255,255,${0.04 + rng() * 0.08})`;
+          ctx.fillRect(x + rng() * bw, y + rng() * stepH, u * (0.01 + rng() * 0.02), u * (0.01 + rng() * 0.02));
+        }
+        if (rng() < 0.3) {
+          ctx.strokeStyle = "rgba(0,0,0,0.25)";
+          ctx.lineWidth = Math.max(0.6, u * 8e-3);
+          ctx.beginPath();
+          let cx = x + bw * (0.2 + rng() * 0.6), cy = y + stepH * 0.15;
+          ctx.moveTo(cx, cy);
+          for (let k = 0; k < 3; k++) {
+            cx += (rng() - 0.5) * u * 0.1;
+            cy += stepH * 0.22;
+            ctx.lineTo(cx, cy);
+          }
+          ctx.stroke();
+        }
+        if (b < blocks - 1) {
+          ctx.fillStyle = "rgba(0,0,0,0.35)";
+          ctx.fillRect(x + bw - u * 0.012, y, u * 0.024, stepH);
+        }
+        x += bw;
+      });
+      const wear = ctx.createRadialGradient(0, y + stepH * 0.55, 0, 0, y + stepH * 0.55, sw * 0.4);
+      wear.addColorStop(0, "rgba(255,255,255,0.08)");
+      wear.addColorStop(1, "rgba(255,255,255,0)");
+      ctx.fillStyle = wear;
+      ctx.fillRect(-sw / 2, y, sw, stepH);
+      if (i > 0) {
+        const g = ctx.createLinearGradient(0, y, 0, y + stepH * 0.6);
+        g.addColorStop(0, "rgba(0,0,0,0.38)");
+        g.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = g;
+        ctx.fillRect(-sw / 2, y, sw, stepH * 0.6);
+      }
+      const ng = ctx.createLinearGradient(0, y + stepH * 0.72, 0, y + stepH);
+      ng.addColorStop(0, "rgba(255,255,255,0)");
+      ng.addColorStop(0.75, "rgba(255,255,255,0.2)");
+      ng.addColorStop(1, "rgba(255,255,255,0.05)");
+      ctx.fillStyle = ng;
+      ctx.fillRect(-sw / 2, y + stepH * 0.72, sw, stepH * 0.28);
+      ctx.fillStyle = "rgba(0,0,0,0.42)";
+      ctx.fillRect(-sw / 2, y + stepH - u * 0.018, sw, u * 0.018);
+    }
+    const dark = ctx.createLinearGradient(0, -H / 2, 0, H / 2);
+    dark.addColorStop(0, "rgba(255,255,255,0.05)");
+    dark.addColorStop(1, "rgba(0,0,0,0.42)");
+    ctx.fillStyle = dark;
+    ctx.fillRect(-sw / 2, -H / 2, sw, H);
+    for (const side of [-1, 1]) {
+      const x0 = side < 0 ? -W / 2 : W / 2 - cheek;
+      ctx.fillStyle = shade(base, -0.02);
+      ctx.fillRect(x0, -H / 2, cheek, H);
+      ctx.fillStyle = "rgba(0,0,0,0.25)";
+      for (let y = -H / 2 + u * (0.45 + rng() * 0.2); y < H / 2; y += u * (0.6 + rng() * 0.3)) ctx.fillRect(x0, y, cheek, u * 0.018);
       ctx.fillStyle = "rgba(255,255,255,0.12)";
-      ctx.fillRect(-W / 2, y, W, H / n * 0.12);
+      ctx.fillRect(x0, -H / 2, cheek * 0.25, H);
+      const sx = side < 0 ? -W / 2 + cheek : W / 2 - cheek;
+      const g = ctx.createLinearGradient(sx, 0, sx - side * cheek * 0.9, 0);
+      g.addColorStop(0, "rgba(0,0,0,0.4)");
+      g.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = g;
+      ctx.fillRect(side < 0 ? sx : sx - cheek * 0.9, -H / 2, cheek * 0.9, H);
     }
-    const rail = W * 0.08;
-    for (const x of [-W / 2, W / 2 - rail]) {
-      ctx.fillStyle = linGrad(ctx, 0, -H / 2, 0, H / 2, [[0, shade(base, 0.05)], [1, shade(base, -0.5)]]);
-      ctx.fillRect(x, -H / 2, rail, H);
-    }
-    ctx.strokeStyle = "rgba(0,0,0,0.6)";
-    ctx.lineWidth = u * 0.03;
+    ctx.strokeStyle = "rgba(0,0,0,0.35)";
+    ctx.lineWidth = u * 0.02;
     ctx.strokeRect(-W / 2, -H / 2, W, H);
+    ctx.restore();
   },
   trapdoor(ctx, { w, h, u, rng }) {
     const S = Math.min(w, h) * 0.8;
@@ -5932,39 +6016,43 @@ function renderToken(token, env, { px = 512, number = 0, image = null } = {}) {
   ctx.save();
   ctx.translate(R, R);
   const portrait = token.style === "portrait";
-  if (portrait || token.ring !== "none" || token.art === "image") {
+  const round = token.ring !== "none" || token.background || portrait && token.art !== "image";
+  if (token.background) {
     circle2(ctx, 0, 0, inner);
     const g = ctx.createRadialGradient(0, -inner * 0.3, inner * 0.1, 0, 0, inner);
     g.addColorStop(0, shade(L.bg, portrait ? 0.25 : 0.12));
     g.addColorStop(1, shade(L.bg, portrait ? -0.35 : -0.2));
     ctx.fillStyle = g;
-    if (!portrait && token.art !== "image") ctx.globalAlpha = 0.85;
     ctx.fill();
-    ctx.globalAlpha = 1;
   }
   ctx.save();
-  circle2(ctx, 0, 0, inner);
-  ctx.clip();
+  if (round) {
+    circle2(ctx, 0, 0, inner);
+    ctx.clip();
+  }
   if (token.art === "image" && image) {
     const iw = image.width, ih = image.height;
-    const cover = Math.max(inner * 2 / iw, inner * 2 / ih) * (token.image?.zoom || 1);
-    const dx = (token.image?.x || 0) * inner * 2, dy = (token.image?.y || 0) * inner * 2;
-    ctx.drawImage(image, -iw * cover / 2 + dx, -ih * cover / 2 + dy, iw * cover, ih * cover);
+    const box = round ? inner * 2 : R * 2;
+    const fit = (round ? Math.max(box / iw, box / ih) : Math.min(box / iw, box / ih)) * (token.image?.zoom || 1);
+    const dx = (token.image?.x || 0) * box, dy = (token.image?.y || 0) * box;
+    ctx.drawImage(image, -iw * fit / 2 + dx, -ih * fit / 2 + dy, iw * fit, ih * fit);
   } else {
     const person = token.body === "humanoid" || token.body === "skeleton";
-    const k = inner * (person ? 1.2 : portrait ? 1 : token.body === "beast" ? 1.12 : 0.95);
+    const k = inner * (person ? portrait || round ? 1.2 : 1.02 : portrait ? 1 : token.body === "beast" ? 1.12 : 0.95);
     const fn = (portrait ? PORTRAIT : TOP)[token.body] || TOP.humanoid;
     ctx.save();
-    if (person) ctx.translate(0, portrait ? inner * 0.1 : inner * 0.06);
+    if (person) ctx.translate(0, portrait ? inner * 0.1 : round ? inner * 0.06 : inner * 0.12);
     fn(ctx, k, L, rng);
     ctx.restore();
   }
-  const vg = ctx.createRadialGradient(0, 0, inner * 0.7, 0, 0, inner);
-  vg.addColorStop(0, "rgba(0,0,0,0)");
-  vg.addColorStop(1, `rgba(0,0,0,${portrait || token.art === "image" ? 0.35 : 0.18})`);
-  ctx.fillStyle = vg;
-  circle2(ctx, 0, 0, inner);
-  ctx.fill();
+  if (token.background) {
+    const vg = ctx.createRadialGradient(0, 0, inner * 0.7, 0, 0, inner);
+    vg.addColorStop(0, "rgba(0,0,0,0)");
+    vg.addColorStop(1, `rgba(0,0,0,${portrait || token.art === "image" ? 0.35 : 0.18})`);
+    ctx.fillStyle = vg;
+    circle2(ctx, 0, 0, inner);
+    ctx.fill();
+  }
   ctx.restore();
   if (ringW > 0) {
     ctx.beginPath();
