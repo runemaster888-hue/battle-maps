@@ -46,7 +46,9 @@ export function normalizeToken(raw, warn = () => {}) {
     asset: src.asset ? String(src.asset).trim() : "",
     body: BODIES[src.body] ? src.body : p.body || "humanoid",
     look: { ...DEFAULT_LOOK, ...(p.look || {}), ...(src.look || {}) },
-    ring: ["metal", "simple", "none"].includes(src.ring) ? src.ring : "metal",
+    // default: a bare cut-out (no ring, no backdrop); both are options
+    ring: ["metal", "simple", "none"].includes(src.ring) ? src.ring : "none",
+    background: src.background === true,
     ringColor: typeof src.ringColor === "string" ? src.ringColor : "",
     image: src.image?.data ? { data: String(src.image.data), x: num(src.image.x, 0), y: num(src.image.y, 0), zoom: Math.max(0.2, num(src.image.zoom, 1)) }
       : src.image && (src.image.x != null || src.image.zoom != null) ? { x: num(src.image.x, 0), y: num(src.image.y, 0), zoom: Math.max(0.2, num(src.image.zoom, 1)) } : null,

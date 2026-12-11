@@ -54,3 +54,4 @@ button.mini { padding: 2px 7px; font-size: 11.5px; }
 .asset-pick .asset { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 4px; font-size: 10.5px; white-space: normal; }
 .asset-pick .asset canvas { width: 96px; height: 96px; border-radius: 6px; background: repeating-conic-gradient(#2a2e40 0 25%, #23263a 0 50%) 0 0 / 12px 12px; }
 .asset-pick .asset span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+button.linkish { background: none; border: none; padding: 0; color: var(--accent); font-size: 12px; text-decoration: underline; margin: 2px 0 10px; }

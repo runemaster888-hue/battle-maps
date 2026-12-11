@@ -216,6 +216,7 @@ function lookFields(t) {
   const L = t.look;
   const out = [];
   for (const k of LOOK_FIELDS[t.body] || []) {
+    if (k === "bg" && !t.background) continue;
     if (k === "tusks") { out.push(h("label", { class: "check" }, h("input", { type: "checkbox", checked: !!L.tusks, onchange: (e) => edit((x) => { x.look.tusks = e.target.checked; }) }), "Tusks")); continue; }
     if (COLOR_FIELDS.has(k)) {
       const pal = PALETTES[k] || [];
@@ -319,7 +320,7 @@ function renderInspector() {
       edit((x) => { x.preset = v; x.body = p.body; x.size = p.size || "medium"; x.allegiance = p.allegiance; x.look = { ...normalizeToken({ preset: v }).look, bg: x.look.bg }; x.stats = { ...p.stats, maxHp: p.stats.hp }; }, { panels: true });
       if (/^creature$|^token$/i.test(t.name) || Object.values(PRESETS).some((q) => q.label === t.name)) { rename(p.label); renderInspector(); }
     }), "Sets the look and stats; tweak anything after."),
-    field("Side", seg(Object.entries(ALLEGIANCE).map(([k, a]) => [k, a.label]), t.allegiance, (v) => edit((x) => { x.allegiance = v; }, { panels: true })), "Colours the ring."),
+    field("Side", seg(Object.entries(ALLEGIANCE).map(([k, a]) => [k, a.label]), t.allegiance, (v) => edit((x) => { x.allegiance = v; }, { panels: true })), "Colours the ring, when it has one."),
     h("div", { class: "row2" },
       field("Size", selectEl(Object.entries(SIZES).map(([k, s]) => [k, s.label]), t.size, (v) => edit((x) => { x.size = v; }))),
       field("How many", h("input", { type: "number", min: 1, max: 30, value: t.count, onchange: (e) => edit((x) => { x.count = +e.target.value || 1; }) }))),
@@ -339,7 +340,15 @@ function renderInspector() {
       h("div", { class: "btns" }, h("button", { onclick: () => $("#pic").click() }, "Choose another picture"), h("button", { onclick: () => edit((x) => { x.image.x = 0; x.image.y = 0; x.image.zoom = 1; }, { panels: true }) }, "Reset framing")),
       field("Zoom", h("input", { type: "range", min: 0.2, max: 5, step: 0.01, value: t.image.zoom, oninput: (e) => edit((x) => { x.image.zoom = +e.target.value; }) })),
       h("p", { class: "help" }, "Drag the big preview to move the picture; scroll on it to zoom.")) : null,
-    field("Ring", seg([["metal", "Metal"], ["simple", "Flat"], ["none", "None"]], t.ring, (v) => edit((x) => { x.ring = v; }, { panels: true }))),
+    field("Ring", seg([["none", "None"], ["metal", "Metal"], ["simple", "Flat"]], t.ring, (v) => edit((x) => { x.ring = v; }, { panels: true }))),
+    h("label", { class: "check" }, h("input", { type: "checkbox", checked: t.background, onchange: (e) => edit((x) => { x.background = e.target.checked; }, { panels: true }) }), "Background disc"),
+    h("button", { class: "linkish", title: "Give every token in your library this ring and background setting", onclick: () => {
+      const all = tlib.listTokens();
+      if (!confirm(`Set ring “${t.ring}” and background ${t.background ? "on" : "off"} on all ${all.length} tokens?`)) return;
+      for (const e of all) { const x = tlib.getToken(e.id); if (!x) continue; x.ring = t.ring; x.background = t.background; tlib.saveToken(normalizeToken(x), null); }
+      for (const e of tlib.listTokens()) { const x = tlib.getToken(e.id); drawToken(x, { px: 96 }).then((c) => tlib.saveToken(x, c.toDataURL("image/png"))).catch(() => {}); }
+      toast(`Updated ${all.length} tokens.`); renderLibrary();
+    } }, "Apply ring and background to all tokens"),
     t.ring !== "none" ? h("div", { class: "row-color" },
       field("Ring colour", h("input", { type: "color", value: t.ringColor || ALLEGIANCE[t.allegiance].ring, onchange: (e) => edit((x) => { x.ringColor = e.target.value; }, { panels: true }) })),
       t.ringColor ? h("button", { onclick: () => edit((x) => { x.ringColor = ""; }, { panels: true }) }, "Use side colour") : null) : null,

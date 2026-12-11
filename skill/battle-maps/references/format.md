@@ -257,7 +257,10 @@ Look and placement:
   Generic creatures can use generic ids (`wolf`), so they're reused from the library.
 - `preset` gives a body, look, size, side and default stats; anything you set overrides it.
   `node battlemap.mjs token-catalog` lists presets, bodies and every look option.
-- `allegiance`: `enemy` (red ring), `npc` (gold), `ally` (blue), `neutral` (grey).
+- `allegiance`: `enemy`, `npc`, `ally`, `neutral` (sets the ring colour if a ring is on).
+- Matt's tokens are bare cut-outs by default: no ring (`"ring": "none"`) and no background
+  disc (`"background": false`). Leave both out unless he asks; `"ring": "metal"|"simple"` and
+  `"background": true` turn them on.
 - `size`: tiny, small, medium, large (2×2), huge (3×3), gargantuan (4×4).
 - `style`: `topdown` (seen from above, default) or `portrait` (head and shoulders). Matt can
   switch either way in the editor. Use portrait for named NPCs and bosses, top-down for mooks.

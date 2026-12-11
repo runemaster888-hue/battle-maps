@@ -1011,37 +1011,41 @@ export function renderToken(token, env, { px = 512, number = 0, image = null } =
   const rng = mulberry32(token.seed || 1);
   ctx.save();
   ctx.translate(R, R);
-  // background disc
   const portrait = token.style === "portrait";
-  if (portrait || token.ring !== "none" || token.art === "image") {
+  // a round token (clipped to the circle) when it has a ring or a backdrop, and always for
+  // portraits (head and shoulders need an edge); otherwise a bare cut-out on transparency
+  const round = token.ring !== "none" || token.background || (portrait && token.art !== "image");
+  if (token.background) {
     circle(ctx, 0, 0, inner);
     const g = ctx.createRadialGradient(0, -inner * 0.3, inner * 0.1, 0, 0, inner);
     g.addColorStop(0, shade(L.bg, portrait ? 0.25 : 0.12)); g.addColorStop(1, shade(L.bg, portrait ? -0.35 : -0.2));
     ctx.fillStyle = g;
-    if (!portrait && token.art !== "image") ctx.globalAlpha = 0.85;
     ctx.fill();
-    ctx.globalAlpha = 1;
   }
   ctx.save();
-  circle(ctx, 0, 0, inner); ctx.clip();
+  if (round) { circle(ctx, 0, 0, inner); ctx.clip(); }
   if (token.art === "image" && image) {
     const iw = image.width, ih = image.height;
-    const cover = Math.max((inner * 2) / iw, (inner * 2) / ih) * (token.image?.zoom || 1);
-    const dx = (token.image?.x || 0) * inner * 2, dy = (token.image?.y || 0) * inner * 2;
-    ctx.drawImage(image, -iw * cover / 2 + dx, -ih * cover / 2 + dy, iw * cover, ih * cover);
+    // round: fill the circle; cut-out: show the whole picture (FA tokens keep their edges)
+    const box = round ? inner * 2 : R * 2;
+    const fit = (round ? Math.max(box / iw, box / ih) : Math.min(box / iw, box / ih)) * (token.image?.zoom || 1);
+    const dx = (token.image?.x || 0) * box, dy = (token.image?.y || 0) * box;
+    ctx.drawImage(image, -iw * fit / 2 + dx, -ih * fit / 2 + dy, iw * fit, ih * fit);
   } else {
     const person = token.body === "humanoid" || token.body === "skeleton";
-    const k = inner * (person ? 1.2 : portrait ? 1.0 : token.body === "beast" ? 1.12 : 0.95);
+    const k = inner * (person ? (portrait || round ? 1.2 : 1.02) : portrait ? 1.0 : token.body === "beast" ? 1.12 : 0.95);
     const fn = (portrait ? PORTRAIT : TOP)[token.body] || TOP.humanoid;
     ctx.save();
-    if (person) ctx.translate(0, portrait ? inner * 0.1 : inner * 0.06);
+    if (person) ctx.translate(0, portrait ? inner * 0.1 : round ? inner * 0.06 : inner * 0.12);
     fn(ctx, k, L, rng);
     ctx.restore();
   }
-  // inner shading for depth
-  const vg = ctx.createRadialGradient(0, 0, inner * 0.7, 0, 0, inner);
-  vg.addColorStop(0, "rgba(0,0,0,0)"); vg.addColorStop(1, `rgba(0,0,0,${portrait || token.art === "image" ? 0.35 : 0.18})`);
-  ctx.fillStyle = vg; circle(ctx, 0, 0, inner); ctx.fill();
+  // inner shading for depth (only over a backdrop; it would darken bare transparency)
+  if (token.background) {
+    const vg = ctx.createRadialGradient(0, 0, inner * 0.7, 0, 0, inner);
+    vg.addColorStop(0, "rgba(0,0,0,0)"); vg.addColorStop(1, `rgba(0,0,0,${portrait || token.art === "image" ? 0.35 : 0.18})`);
+    ctx.fillStyle = vg; circle(ctx, 0, 0, inner); ctx.fill();
+  }
   ctx.restore();
   // ring
   if (ringW > 0) {
