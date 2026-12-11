@@ -197,8 +197,13 @@ How his FA collection is laid out (names are unique, so the name alone is enough
 - Wall-mounted pictures (`Decor/Wall_Hangings`, banners and flags, sconces,
   `Lightsources/Interior_Wall_Lights`, wall manacles and rings) are drawn in the middle of their
   square. Centre them 0.3 squares inside the wall line (e.g. a top wall at y=6 → y=6.3, a
-  bottom wall at y=16 → y=15.7), not where the built-in banner/torch would go. Rotation so
-  they face into the room: top wall 0, bottom wall 180, left wall -90, right wall 90.
+  bottom wall at y=16 → y=15.7), not where the built-in banner/torch would go. Rotation
+  (degrees, clockwise) so they face into the room:
+  - wall hangings, banners, flags: top wall 0, bottom 180, left -90, right 90;
+  - sconces and wall torches (`Lightsources/Torches_and_Sconces`), drawn mounted on their right
+    side: top wall -90, bottom 90, left 180, right 0;
+  - other wall pieces (wall lights, manacles): not checked yet; use the hangings' rotation and
+    tell Matt which ones to eyeball.
 - Skip `_Path` pictures and `/Paths/` folders (strips for drawing along a line; the search
   hides them) and wall pieces (fog walls come from the map's own walls; keep using those).
 
