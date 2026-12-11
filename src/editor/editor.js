@@ -11,6 +11,8 @@ import { shapeBounds, shapeContains, roomPolygon, distToPolyline, distToSeg, raw
 import { rngFor } from "../noise.js";
 import * as lib from "../library.js";
 import * as tlib from "../tokens/library.js";
+import { normalizeToken } from "../tokens/spec.js";
+import { resolveLibrary } from "../tokens/rules.js";
 import * as assets from "../assets/library.js";
 import { assetName, footprint } from "../assets/names.js";
 import { assetImage } from "../props.js";
@@ -1369,6 +1371,7 @@ function importText(text) {
   }
   loadMap(map, { warnings });
   const { added } = tlib.importTokens(map.tokens);
+  resolveLibrary(tlib, normalizeToken).catch(() => {});
   toast(`Opened “${map.title}”${added.length ? ` and added ${added.length} token(s) to Battle Tokens` : ""}`);
 }
 

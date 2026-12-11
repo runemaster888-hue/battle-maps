@@ -9,6 +9,8 @@
 //   node battlemap.mjs assets asset-list.txt words… [--cat prop|texture|token|structure] [--limit 40]
 //                                         (search Matt's exported asset name list)
 //   node battlemap.mjs check map.json --assets asset-list.txt   (also checks asset names)
+//   node battlemap.mjs monsters [words…] [--book srd-2014] [--type beast] [--cr 2-4]   (SRD monster names)
+//   node battlemap.mjs monster "Name" [--book srd-2014]   (an SRD monster as a token, sheet filled)
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { normalize } from "../src/spec.js";
@@ -22,6 +24,9 @@ import { PRESETS, BODIES, CHOICES, LOOK_FIELDS, SIZES, ALLEGIANCE } from "../src
 import { toForgeTemplate, toForge, fitMetadata } from "../src/tokens/forge.js";
 import { parseAssetList, assetKey, assetName, footprint, category as assetCategory, words as assetWords, matchScore } from "../src/assets/names.js";
 import { gunzipSync } from "node:zlib";
+import { BUNDLED, findMonster, applyMonster, monsterToken } from "../src/tokens/rules.js";
+import { normalizeToken } from "../src/tokens/spec.js";
+import { crNumber } from "../src/tokens/forge.js";
 import { fileURLToPath } from "node:url";
 
 
@@ -32,6 +37,35 @@ function defaultAssetList() {
   for (const p of [join(here, "../references/asset-list.txt.gz"), join(here, "../references/asset-list.txt"), join(here, "../skill/battle-maps/references/asset-list.txt.gz"), "asset-list.txt"]) if (existsSync(p)) return p;
   return null;
 }
+// SRD rules content (CC-BY-4.0): the skill keeps a copy (references/<book>.json.gz); the repo has public/content
+const rulesCache = {};
+function loadRules(book) {
+  if (rulesCache[book]) return rulesCache[book];
+  const here = dirname(fileURLToPath(import.meta.url));
+  for (const p of [join(here, `../references/${book}.json.gz`), join(here, `../public/content/${book}.json`), join(here, `../skill/battle-maps/references/${book}.json.gz`)]) {
+    if (!existsSync(p)) continue;
+    const buf = readFileSync(p);
+    return (rulesCache[book] = JSON.parse(/\.gz$/.test(p) ? gunzipSync(buf).toString("utf8") : buf.toString("utf8")));
+  }
+  return null;
+}
+// Fill tokens that name an SRD monster, as the extension does on import
+function resolveMonsters(tokens) {
+  const notes = [];
+  const out = tokens.map((t) => {
+    if (!t.pending) return t;
+    for (const b of t.book ? [t.book] : BUNDLED.map((x) => x.key)) {
+      const data = loadRules(b);
+      if (!data) { if (t.book) notes.push(`warning: ${t.id}: book "${t.book}" isn't included (only ${BUNDLED.map((x) => x.key).join(", ")}); Battle Tokens loads other books online`); continue; }
+      const m = findMonster(data.monsters, t.monster);
+      if (m) { notes.push(`${t.id}: sheet from ${m.name} (${b})`); return normalizeToken(applyMonster(t, m, t.pending)); }
+    }
+    if (!t.book || BUNDLED.some((x) => x.key === t.book)) notes.push(`warning: ${t.id}: no monster called "${t.monster}" in ${t.book || "the SRD books"} (node battlemap.mjs monsters ${t.monster.split(/\s+/)[0].toLowerCase()})`);
+    return t;
+  });
+  return { tokens: out, notes };
+}
+
 function readAssetList(path) {
   const buf = readFileSync(path);
   const text = /\.gz$/i.test(path) ? gunzipSync(buf).toString("utf8") : buf.toString("utf8");
@@ -50,7 +84,8 @@ function nearest(rows, ref, n = 3) {
 }
 
 const [cmd, file, ...rest] = process.argv.slice(2);
-const opt = (name, d) => { const i = rest.indexOf(`--${name}`); return i >= 0 ? (rest[i + 1] && !rest[i + 1].startsWith("--") ? rest[i + 1] : true) : d; };
+const argAll = process.argv.slice(3);
+const opt = (name, d) => { const i = argAll.indexOf(`--${name}`); return i >= 0 ? (argAll[i + 1] && !argAll[i + 1].startsWith("--") ? argAll[i + 1] : true) : d; };
 
 if (cmd === "catalog") {
   const line = (o) => Object.entries(o).map(([k, v]) => `${k}${v.label ? ` (${v.label})` : ""}`).join(", ");
@@ -84,9 +119,38 @@ if (cmd === "assets") {
   console.log(`${hits.length} match${hits.length === 1 ? "" : "es"} of ${rows.length}${hits.length > limit ? ` (showing ${limit}; add words or --limit)` : ""}`);
   process.exit(0);
 }
+if (cmd === "monsters" || cmd === "monster") {
+  const book = typeof opt("book") === "string" ? opt("book") : null;
+  const books = book ? [book] : BUNDLED.map((b) => b.key);
+  const args = [file, ...rest].filter((r, i, a) => r && !r.startsWith("--") && !(a[i - 1] || "").startsWith("--"));
+  if (cmd === "monster") {
+    const name = args.join(" ");
+    for (const b of books) {
+      const data = loadRules(b);
+      const m = data && findMonster(data.monsters, name);
+      if (m) { console.log(JSON.stringify(normalizeToken(monsterToken(m)), null, 2)); process.exit(0); }
+    }
+    console.error(`No monster "${name}" in ${books.join(", ")}.`); process.exit(1);
+  }
+  const words = args.map((w) => w.toLowerCase());
+  const type = typeof opt("type") === "string" ? opt("type").toLowerCase() : "";
+  const [lo, hi] = typeof opt("cr") === "string" ? opt("cr").split("-").map((v) => crNumber(v)) : [null, null];
+  let n = 0;
+  for (const b of books) {
+    const data = loadRules(b);
+    if (!data) { console.log(`${b}: not included here`); continue; }
+    const hits = data.monsters.filter((m) => (!type || m.type === type) && (lo == null || (crNumber(m.cr) >= lo && crNumber(m.cr) <= (hi ?? lo))) && words.every((w) => `${m.name} ${m.type}`.toLowerCase().includes(w)));
+    console.log(`${b} (${data.name}): ${hits.length}`);
+    for (const m of hits.slice(0, 80)) console.log(`  ${m.name} | CR ${m.cr} | ${m.size} ${m.type} | AC ${m.ac} HP ${m.hp}`);
+    if (hits.length > 80) console.log(`  … ${hits.length - 80} more`);
+    n += hits.length;
+  }
+  process.exit(n ? 0 : 1);
+}
 if (cmd === "forge" && file) {
   const raw = JSON.parse(readFileSync(file, "utf8"));
   const { pack } = normalizePack(raw?.format === "battlemap/1" ? raw.tokens || [] : raw);
+  pack.tokens = resolveMonsters(pack.tokens).tokens;
   const want = rest.find((r) => !r.startsWith("--"));
   const t = want ? pack.tokens.find((x) => x.id === want) : pack.tokens[0];
   if (!t) { console.error(`no token${want ? ` "${want}"` : ""}; ids: ${pack.tokens.map((x) => x.id).join(", ")}`); process.exit(1); }
@@ -98,6 +162,9 @@ if (cmd === "tokens" && file) {
   const src = raw?.format === "battlemap/1" ? raw.tokens || [] : raw;
   const { pack, warnings: tw } = normalizePack(src);
   for (const w of tw) console.log("warning:", w);
+  const rm = resolveMonsters(pack.tokens);
+  pack.tokens = rm.tokens;
+  for (const note of rm.notes) { console.log(note); if (note.startsWith("warning")) tw.push(note); }
   if (raw?.format === "battlemap/1") {
     const { map, warnings } = normalize(raw);
     for (const w of warnings.filter((x) => /token/.test(x))) console.log("warning:", w);

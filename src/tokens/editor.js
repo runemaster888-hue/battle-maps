@@ -7,6 +7,8 @@ import { normalizeToken, normalizePack, newToken, randomize, PACK_FORMAT } from 
 import * as tlib from "./library.js";
 import { drawToken, loadImage, placeAtView, uploadTokens, pickExisting, unlinked } from "./obr.js";
 import { toForgeTemplate } from "./forge.js";
+import { monsterToken, monsterSheet, lookFor, resolveLibrary } from "./rules.js";
+import { monsterBrowser, entryBrowser, creditsDialog } from "./rulesui.js";
 import * as assets from "../assets/library.js";
 import { slugify } from "../spec.js";
 
@@ -246,6 +248,7 @@ function listEditor(key) {
   const set = (fn) => edit((t) => { const l = t.lists[key] ? [...t.lists[key]] : []; fn(l); if (l.length) t.lists[key] = l; else delete t.lists[key]; }, { panels: true });
   return h("div", { class: "list-ed" },
     h("div", { class: "list-head" }, h("b", {}, LIST_LABELS[key]), h("small", {}, list.length ? `${list.length}` : ""), h("span", { class: "spacer" }),
+      h("button", { class: "mini", title: `Pick ${LIST_LABELS[key].toLowerCase()} from the SRD and other open books`, onclick: () => entryBrowser({ list: key, onAdd: (entries) => { set((l) => l.push(...entries)); toast(`Added ${entries.length} to ${LIST_LABELS[key]}.`); } }) }, "+ From rules"),
       h("button", { class: "mini", onclick: () => set((l) => l.push({ name: "New entry", description: "" })) }, "+ Add")),
     list.map((e, i) => h("div", { class: "entry" },
       h("div", { class: "entry-top" },
@@ -360,9 +363,11 @@ function renderInspector() {
 
     h("div", { class: "insp-head" }, h("h3", {}, "Forge! sheet"),
       h("div", { class: "btns" },
+        h("button", { title: "Fill this sheet from an SRD or open-book monster", onclick: () => openMonsters({ fill: true }) }, "Monster…"),
         h("button", { title: "Fill this token's sheet from Forge unit JSON (e.g. from Forge's AI template)", onclick: pasteForgeDialog }, "Paste"),
         h("button", { title: "Forge unit JSON for this token (Forge's import format)", onclick: copyForge }, "Copy"))),
     h("p", { class: "help" }, "Goes onto every copy placed in Owlbear, in Forge's own fields, so each token arrives as a ready unit. Dice like [1d20+5] or [2d6+3] in descriptions become rolls in Forge."),
+    t.monster ? h("p", { class: "help from-monster" }, `Stat block: ${t.monster}${t.book ? ` (${t.book})` : ""} · `, h("a", { href: "#", onclick: (e) => { e.preventDefault(); creditsDialog(); } }, "credits")) : null,
     sheetFields(t),
     field("Notes", h("textarea", { rows: 3, placeholder: "Attacks, tactics, where it comes from in the guide…", onchange: (e) => edit((x) => { x.notes = e.target.value; }) }, t.notes || "")),
 
@@ -395,7 +400,39 @@ function newDialog() {
   const styleBox = h("div", { class: "field" });
   const drawStyle = () => { styleBox.innerHTML = ""; styleBox.append(h("span", {}, "Style"), seg([["topdown", "Top-down"], ["portrait", "Portrait"]], newStyle(), (v) => { try { localStorage.setItem(STYLE_KEY, v); } catch {} drawStyle(); fill(); })); };
   drawStyle(); fill();
-  close = dialog("New token", h("div", {}, h("p", { class: "help" }, "Pick something close; you can change everything after."), styleBox, grid), [["Cancel"]]);
+  close = dialog("New token", h("div", {},
+    h("div", { class: "from-monster-row" }, h("button", { class: "primary", onclick: () => { close(); openMonsters({ fill: false }); } }, "From a monster…"),
+      h("span", { class: "help" }, "SRD 5.2, SRD 5.1 and open books like Tome of Beasts: stats, actions and a matching look.")),
+    h("p", { class: "help" }, "Or pick something close; you can change everything after."), styleBox, grid), [["Cancel"]]);
+}
+
+// Start a token from a monster, or fill the current token's sheet from one
+function openMonsters({ fill }) {
+  monsterBrowser({
+    fill,
+    drawThumb: async (m) => { const c = await drawToken(normalizeToken({ ...monsterToken(m), style: newStyle(), seed: 7 }), { px: 192 }); c.className = "rules-thumb"; return c; },
+    onNew: async (m) => {
+      await save();
+      const t = normalizeToken({ ...monsterToken(m), style: newStyle(), seed: Math.floor(Math.random() * 1e5) });
+      t.id = tlib.uniqueTokenId(t.id);
+      load(t);
+      await save();
+      renderLibrary();
+      toast(`Made ${m.name} from ${m.bookName || m.book}.`);
+    },
+    onFill: (m, { look }) => {
+      const generic = /^(creature|token)$/i.test(S.token.name) || Object.values(PRESETS).some((q) => q.label === S.token.name);
+      edit((x) => {
+        const sh = monsterSheet(m);
+        x.stats = sh.stats; x.info = sh.info; x.lists = sh.lists;
+        if (!x.notes) x.notes = sh.notes;
+        x.monster = m.name; x.book = m.book; x.pending = null;
+        if (look) { const l = lookFor(m); x.size = sh.size; x.preset = l.preset; x.body = ""; x.look = { ...l.look }; }
+      }, { panels: true });
+      if (generic) { rename(m.name); renderInspector(); }
+      toast(`Sheet filled from ${m.name}.`);
+    },
+  });
 }
 
 function importDialog() {
@@ -411,7 +448,9 @@ function importDialog() {
         renderLibrary();
         if (added.length) load(tlib.getToken(added[0]));
         toast(`Added ${added.length} token(s)${kept.length ? `, kept your ${kept.length} existing` : ""}${warnings.length ? ` · ${warnings[0]}` : ""}`, warnings.length ? "warn" : "");
-        for (const id of added) tlib.getToken(id) && drawToken(tlib.getToken(id), { px: 96 }).then((c) => tlib.saveToken(tlib.getToken(id), c.toDataURL("image/png"))).catch(() => {});
+        fillMonsters().then(() => {
+          for (const id of added) tlib.getToken(id) && drawToken(tlib.getToken(id), { px: 96 }).then((c) => tlib.saveToken(tlib.getToken(id), c.toDataURL("image/png"))).catch(() => {});
+        });
       } catch (e) { toast(e.message, "error"); return false; }
     }, "primary"],
   ]);
@@ -521,6 +560,15 @@ function buildUi() {
   tlib.onTokensChange(() => renderLibrary());
 }
 
+// Tokens that name an SRD/open-book monster get their sheet filled the first time we see them
+async function fillMonsters() {
+  const r = await resolveLibrary(tlib, normalizeToken, async (t) => (await drawToken(t, { px: 96 })).toDataURL("image/png"));
+  if (r.resolved && S.token && tlib.getToken(S.token.id)?.monster && !S.dirty) load(tlib.getToken(S.token.id));
+  if (r.resolved || r.missing.length) renderLibrary();
+  if (r.missing.length) toast(`Couldn't find these monsters in the rules: ${r.missing.join(", ")}`, "warn");
+  return r;
+}
+
 async function start() {
   buildUi();
   const params = new URLSearchParams(location.search);
@@ -531,7 +579,7 @@ async function start() {
   else if (tlib.listTokens().length) t = tlib.getToken(tlib.listTokens()[0].id);
   else { t = newToken("cultist"); }
   load(t);
-  save().then(renderLibrary);
+  save().then(renderLibrary).then(fillMonsters);
 }
 
 start();

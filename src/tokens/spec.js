@@ -34,10 +34,15 @@ export function normalizeToken(raw, warn = () => {}) {
   const src = mergeForge(typeof raw === "string" ? JSON.parse(raw) : raw || {});
   const preset = PRESETS[src.preset] ? src.preset : null;
   const p = preset ? PRESETS[preset] : {};
+  // "monster": an open-rules stat block (SRD etc.) to fill the sheet from; the editor and
+  // popover fill it in on import (rules.js resolvePending). What the token states itself wins.
+  const monster = src.monster ? String(src.monster).trim() : "";
+  const pending = !monster ? null : "pending" in src ? src.pending || null
+    : { size: !SIZES[src.size], look: !preset && !BODIES[src.body] && !src.look };
   const t = {
     format: TOKEN_FORMAT,
-    id: slugify(src.id || src.name || p.label || "token"),
-    name: String(src.name || p.label || "Creature"),
+    id: slugify(src.id || src.name || monster || p.label || "token"),
+    name: String(src.name || monster || p.label || "Creature"),
     preset: preset || "",
     allegiance: ALLEGIANCE[src.allegiance] ? src.allegiance : p.allegiance || "enemy",
     size: SIZES[src.size] ? src.size : p.size || "medium",
@@ -59,9 +64,10 @@ export function normalizeToken(raw, warn = () => {}) {
     seed: num(src.seed, hashStr(String(src.id || src.name || "t")) % 100000),
     notes: src.notes ? String(src.notes) : "",
   };
+  if (monster) { t.monster = monster; t.book = src.book ? String(src.book) : ""; t.pending = pending; }
   if (src.body && !BODIES[src.body]) warn(`${t.name}: unknown body "${src.body}"`);
   if (src.preset && !preset) warn(`${t.name}: unknown preset "${src.preset}"`);
-  const stats = { ...(p.stats || {}), ...(src.stats || {}) };
+  const stats = { ...(pending ? {} : p.stats || {}), ...(src.stats || {}) };
   if (stats.walk != null && stats.speed == null) stats.speed = stats.walk;
   for (const k of [...NUM_KEYS, "init"]) {
     if (k === "cr") continue;

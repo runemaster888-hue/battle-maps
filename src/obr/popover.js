@@ -2,7 +2,10 @@
 
 import OBR from "@owlbear-rodeo/sdk";
 import * as lib from "../library.js";
-import { importTokens } from "../tokens/library.js";
+import * as tlib from "../tokens/library.js";
+import { normalizeToken } from "../tokens/spec.js";
+import { resolveLibrary } from "../tokens/rules.js";
+const importTokens = tlib.importTokens;
 import * as assets from "../assets/library.js";
 import { createScene, uploadMapImage, addToSelectedMap, removeMapItems, browserEnv, downloadUvtt, getFogSystem, setFogSystem, FOG_SYSTEMS, getAnimationsOn, setAnimationsOn, getAreaKeysOn, setAreaKeysOn } from "./import.js";
 import { renderMap } from "../render.js";
@@ -89,6 +92,7 @@ function importText(text) {
   lib.saveMap(map);
   makeThumb(map);
   const { added, kept } = importTokens(map.tokens);
+  resolveLibrary(tlib, normalizeToken).catch(() => {});
   const issues = lintMap(map);
   const n = warnings.length + issues.length;
   const tok = added.length || kept.length ? ` ${added.length} token(s) added to Battle Tokens${kept.length ? `, ${kept.length} already there (kept yours)` : ""}.` : "";

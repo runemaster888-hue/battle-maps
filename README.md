@@ -86,11 +86,19 @@ uses are kept (downscaled) in your browser so it still renders later. Nothing go
 ## Tokens
 
 **Battle Tokens** makes a token for every kind of creature: pick a starting point (guard,
-cultist, mage, orc, wolf, young dragon, ooze, fire elemental… 27 of them), then change the side
+cultist, mage, orc, wolf, tiger, warhorse, young dragon, ooze, fire elemental… 30 of them), then change the side
 (enemy / NPC / ally / neutral sets the ring colour), size, style (**top-down** or **portrait**),
 colours, gear and the Forge! sheet. **🎲 Randomise** varies it so a group doesn't look identical. **My
 picture** frames your own art instead (drag to move, scroll to zoom).
 
+- **From a monster:** **New token → From a monster…** browses the SRD 5.2 and SRD 5.1 stat
+  blocks (included) and open third-party books (Tome of Beasts 1–3, Creature Codex, Black Flag,
+  Level Up A5E, Tal'Dorei; loaded from Open5e when you pick one). Search by name, filter by type
+  and CR, read the stat block, then **New token** makes a token with the full Forge sheet and a
+  matching look; **Monster…** on the sheet fills an existing token instead. **+ From rules** on
+  each sheet list adds traits, actions, reactions, legendary actions, spells (filter by level and
+  class) or gear (weapons, armour, magic items) from the same books. Claude can also name an
+  SRD monster on a token (`"monster": "Cultist Fanatic"`) and the sheet is filled on import.
 - **From Claude:** maps Claude writes include their tokens, with stats from the guide's stat
   blocks, and each enemy marker names its token and how many. Importing the map adds them to
   your library (a token you already have with the same id is kept as yours).
@@ -119,6 +127,23 @@ rebuilds walls, doors, lights, animations and GM notes aligned to it (this is al
 animations to a scene made before they existed). Use this if the walls ever land
 offset from the image, or after uploading just the image.
 
+## Open rules content
+
+Battle Tokens includes material from the System Reference Document 5.2 ("SRD 5.2") by Wizards
+of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2 is licensed under
+the Creative Commons Attribution 4.0 International License, available at
+https://creativecommons.org/licenses/by/4.0/legalcode.
+
+It also includes material taken from the System Reference Document 5.1 ("SRD 5.1") by Wizards
+of the Coast LLC and available at https://dnd.wizards.com/resources/systems-reference-document.
+The SRD 5.1 is licensed under the Creative Commons Attribution 4.0 International License
+available at https://creativecommons.org/licenses/by/4.0/legalcode.
+
+Both were converted from the Open5e project's data (https://github.com/open5e/open5e-api) by
+`tools/build-content.mjs` into `public/content/`. Third-party books are not copied here: the
+editor reads them from the Open5e API in your browser when you open one, under each
+publisher's licence (OGL 1.0a or CC-BY-4.0), shown in the editor's **Credits**.
+
 ## Develop
 
 ```bash
@@ -136,7 +161,11 @@ node tests/swatches.mjs && node tests/stands.mjs # texture and prop sheets in /t
 - `src/editor/`: the editor; `src/obr/`: the Owlbear popover, scene import and the background
   script that runs the animations on every player's screen
 - `src/tokens/`: Battle Tokens (catalog and presets, battletoken/1 format, renderer, library,
-  editor, Owlbear popover); `node tests/tokens_sheet.mjs /tmp/t.png topdown` draws every preset
+  editor, Owlbear popover); `node tests/tokens_sheet.mjs /tmp/t.png topdown` draws every preset,
+  `node tests/beasts_sheet.mjs /tmp/b.png` the animals large. `src/tokens/art.js` has the
+  animals (spine-built bodies), people's bodies and the weapons and gear; `src/tokens/rules.js`
+  and `rulesui.js` the open rules content and its browsers
+  (`node tools/build-content.mjs <open5e-api>/data/v2/wizards-of-the-coast` rebuilds it)
 - `node tests/anim_preview.mjs map.json /tmp/frames 40 30 15` renders animation frames with
   CanvasKit (Skia, the same engine Owlbear draws with)
 - `skill/battle-maps/`: the Claude skill (format reference, catalog, CLI renderer, examples)

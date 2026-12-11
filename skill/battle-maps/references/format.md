@@ -267,6 +267,32 @@ full stat block from the guide, not just HP and AC.
 ]
 ```
 
+### SRD creatures by name
+
+For a creature that's an SRD monster as written (or close to it), name it instead of copying
+the stat block: `"monster": "Cultist Fanatic"`, plus `"book": "srd-2014"` for the 2014 version
+(without `book`, SRD 5.2 is searched first, then SRD 5.1). The first time Battle Tokens sees the
+token it fills the whole Forge sheet (scores, saves, senses, defences, traits, actions, bonus
+actions, reactions, legendary actions) and, unless the token sets `preset`/`body`/`look`/`size`,
+a matching look and size. Anything the token states itself wins, so write only the guide's
+changes:
+
+```json
+{ "id": "vessa", "name": "Vessa the Fanatic", "monster": "Cultist Fanatic", "style": "portrait",
+  "stats": { "hp": 40 }, "lists": { "reactions": [{ "name": "Dark Shield", "description": "+2 AC against one attack." }] } }
+```
+
+- Exact names: `node battlemap.mjs monsters cult` (filters `--book srd-2024|srd-2014`,
+  `--type beast`, `--cr 1-4`). `node battlemap.mjs monster "Tiger"` prints the filled token.
+- The `tokens` check fills these the same way and warns about names it can't find.
+- Homebrew or heavily changed creatures still get their full stat block written out.
+- Matt can also pick third-party open books in the editor (Tome of Beasts 1–3, Creature Codex,
+  Black Flag, Level Up A5E, Tal'Dorei), loaded online from Open5e; `book` keys `tob-2023`,
+  `tob2`, `tob3`, `ccdx`, `bfrd`, `a5e-mm`, `tdcs` work in packs too, but the CLI can't check
+  them (it only has the SRD books).
+- In the editor he can also add traits, actions, spells and gear from these books to any
+  token (`+ From rules` on each list), so a lean sheet is easy for him to extend.
+
 Look and placement:
 
 - `id`: lowercase slug, unique, and specific enough not to collide across sessions when the
@@ -283,6 +309,9 @@ Look and placement:
   switch either way in the editor. Use portrait for named NPCs and bosses, top-down for mooks.
 - `body`: humanoid, skeleton, beast, dragon, spider, ooze, elemental, bird, serpent. `look`
   fields depend on the body (colours are `#hex`).
+- Beasts: `beastType` wolf, bear, cat, boar, rat, ape, horse, deer (antlered). For cats,
+  `pattern` stripes = tiger, spots = leopard, mane = lion, plain = panther (dark `fur`).
+  Presets include wolf, bear, tiger, ape, horse (warhorse), elk and giant_rat.
 - `count` on a token is only the editor's default group size; the marker's `count` decides
   how many get placed. Own pictures (`"art": "image"`) are added by Matt; don't write those.
 

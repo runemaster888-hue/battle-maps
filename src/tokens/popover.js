@@ -6,6 +6,8 @@ import * as tlib from "./library.js";
 import * as assets from "../assets/library.js";
 import { ALLEGIANCE, SIZES } from "./catalog.js";
 import { toForgeTemplate } from "./forge.js";
+import { normalizeToken } from "./spec.js";
+import { resolveLibrary } from "./rules.js";
 import { drawToken, uploadTokens, pickExisting, unlinked, placeAtView, encounterMarkers, placeEncounter, syncStats, TOKEN_KEY } from "./obr.js";
 
 const MODAL_ID = "io.github.runemaster888-hue.battle-tokens/editor";
@@ -167,9 +169,17 @@ function openEditor(id, preset) {
 function importText(text) {
   const { pack, warnings } = tlib.parseTokenText(text);
   const { added, kept } = tlib.importTokens(pack.tokens);
-  for (const id of added) { const t = tlib.getToken(id); drawToken(t, { px: 96 }).then((c) => tlib.saveToken(t, c.toDataURL("image/png"))).catch(() => {}); }
+  fillMonsters().then(() => { for (const id of added) { const t = tlib.getToken(id); drawToken(t, { px: 96 }).then((c) => tlib.saveToken(t, c.toDataURL("image/png"))).catch(() => {}); } });
   status(`Added ${added.length} token(s)${kept.length ? `; ${kept.length} already in your library (kept yours)` : ""}.${warnings.length ? ` ${warnings[0]}` : ""}`, warnings.length ? "warn" : "ok");
   renderList();
+}
+
+// Tokens that name an SRD/open-book monster get their sheet filled on first sight
+async function fillMonsters() {
+  const r = await resolveLibrary(tlib, normalizeToken);
+  if (r.resolved || r.missing.length) renderList();
+  if (r.missing.length) status(`Couldn't find these monsters in the rules: ${r.missing.join(", ")}.`, "warn");
+  return r;
 }
 
 let encGen = 0;
@@ -281,6 +291,7 @@ OBR.onReady(async () => {
     return;
   }
   renderList();
+  fillMonsters();
   tlib.onTokensChange(() => { renderList(); renderEncounter(); renderLink(); });
   renderLink();
   renderEncounter();

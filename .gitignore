@@ -3,3 +3,5 @@ tests/build/
 *.png
 !public/*.png
 skill/battle-maps/references/asset-list.txt*
+docs/host.html
+docs/tokens/host.html

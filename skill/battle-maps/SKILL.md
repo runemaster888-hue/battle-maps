@@ -50,7 +50,9 @@ lava cavern, arena). Start from the closest one.
    whole stat block as a Forge! sheet (stats, saves, type, senses, languages, defences, traits,
    actions, reactions, spells, with rolls in brackets like `[1d20+5]`), closest `preset` plus
    `look` tweaks so it matches the guide's description, `portrait` style for named NPCs and
-   bosses. Give each creature marker `token` + `count`. Format: the Tokens section of
+   bosses. Give each creature marker `token` + `count`. When a creature is an SRD monster as
+   written (or nearly), reference it with `"monster": "<exact SRD name>"` and write only the
+   guide's changes; the extension fills the full sheet. Format: the Tokens section of
    `references/format.md`.
 5. **Check**: `node battlemap.mjs check map.json` (add `--assets` when using his
    FA pictures). Fix every warning (most often: a door not on a wall, something outside the

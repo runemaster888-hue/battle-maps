@@ -5,194 +5,10 @@
 import { ALLEGIANCE, SIZES } from "./catalog.js";
 import { mulberry32, rand, pick, shade, hexToRgb } from "../noise.js";
 
-// ---------------------------------------------------------------- helpers
-
-const TAU = Math.PI * 2;
-function circle(ctx, x, y, r) { ctx.beginPath(); ctx.arc(x, y, Math.max(0.1, r), 0, TAU); }
-function ell(ctx, x, y, rx, ry, a = 0) { ctx.beginPath(); ctx.ellipse(x, y, Math.max(0.1, rx), Math.max(0.1, ry), a, 0, TAU); }
-function poly(ctx, pts, close = true) { ctx.beginPath(); pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); if (close) ctx.closePath(); }
-function line(ctx, x0, y0, x1, y1) { ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); }
-function rr(ctx, x, y, w, h, r) {
-  r = Math.max(0, Math.min(r, Math.abs(w) / 2, Math.abs(h) / 2));
-  ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
-  ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
-}
-function lit(ctx, x, y, r, base, k = 0.3) {
-  const g = ctx.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.05, x, y, r * 1.05);
-  g.addColorStop(0, shade(base, k)); g.addColorStop(0.6, base); g.addColorStop(1, shade(base, -0.35));
-  return g;
-}
-function lin(ctx, x0, y0, x1, y1, stops) { const g = ctx.createLinearGradient(x0, y0, x1, y1); stops.forEach(([o, c]) => g.addColorStop(o, c)); return g; }
-function fillStroke(ctx, fill, stroke = "rgba(0,0,0,0.55)", w = 1) { ctx.fillStyle = fill; ctx.fill(); if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = w; ctx.stroke(); } }
-function shadowOn(ctx, k, s = 1) { ctx.shadowColor = `rgba(0,0,0,${0.5 * Math.min(1, s)})`; ctx.shadowBlur = k * 0.08 * s; ctx.shadowOffsetX = k * 0.03 * s; ctx.shadowOffsetY = k * 0.05 * s; }
-function shadowOff(ctx) { ctx.shadowColor = "rgba(0,0,0,0)"; ctx.shadowBlur = 0; ctx.shadowOffsetX = 0; ctx.shadowOffsetY = 0; }
-function capsule(ctx, x0, y0, x1, y1, r) {
-  const a = Math.atan2(y1 - y0, x1 - x0);
-  ctx.beginPath();
-  ctx.arc(x0, y0, r, a + Math.PI / 2, a - Math.PI / 2);
-  ctx.arc(x1, y1, r, a - Math.PI / 2, a + Math.PI / 2);
-  ctx.closePath();
-}
-// Filled, tapering stroke along a cubic curve (horns, tails)
-function taper(ctx, p0, p1, p2, p3, w0, w1 = 0, n = 18) {
-  const pts = [];
-  for (let i = 0; i <= n; i++) {
-    const t = i / n, u = 1 - t;
-    pts.push([u * u * u * p0[0] + 3 * u * u * t * p1[0] + 3 * u * t * t * p2[0] + t * t * t * p3[0], u * u * u * p0[1] + 3 * u * u * t * p1[1] + 3 * u * t * t * p2[1] + t * t * t * p3[1]]);
-  }
-  const L = [], R = [];
-  pts.forEach((p, i) => {
-    const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n, i + 1)];
-    const dx = b[0] - a[0], dy = b[1] - a[1], d = Math.hypot(dx, dy) || 1;
-    const w = (w0 + (w1 - w0) * (i / n)) / 2;
-    L.push([p[0] - (dy / d) * w, p[1] + (dx / d) * w]); R.push([p[0] + (dy / d) * w, p[1] - (dx / d) * w]);
-  });
-  poly(ctx, [...L, ...R.reverse()]);
-}
-function horn(ctx, k, kind, col = "#3a332c") {
-  // drawn for the right side, at the origin, pointing up/out; caller mirrors
-  const g = lin(ctx, 0, 0, k * 0.3, -k * 0.3, [[0, shade(col, -0.2)], [1, shade(col, 0.35)]]);
-  if (kind === "small") taper(ctx, [0, 0], [k * 0.02, -k * 0.05], [k * 0.05, -k * 0.09], [k * 0.07, -k * 0.13], k * 0.06);
-  else if (kind === "ram") taper(ctx, [0, 0], [k * 0.32, -k * 0.22], [k * 0.42, k * 0.08], [k * 0.22, k * 0.17], k * 0.1, k * 0.02);
-  else taper(ctx, [0, 0], [k * 0.06, -k * 0.2], [k * 0.26, -k * 0.26], [k * 0.33, -k * 0.08], k * 0.11);
-  fillStroke(ctx, g, "rgba(0,0,0,0.6)", OUT(k));
-  if (kind !== "small") { ctx.strokeStyle = "rgba(0,0,0,0.25)"; ctx.lineWidth = Math.max(0.7, k * 0.006); for (let i = 1; i < 5; i++) { const t = i / 5; line(ctx, k * 0.05 * t * 4, -k * 0.04 * i, k * 0.05 * t * 4 + k * 0.03, -k * 0.04 * i + k * 0.02); } }
-}
-function rgba(hex, a) { const [r, g, b] = hexToRgb(hex); return `rgba(${r | 0},${g | 0},${b | 0},${a})`; }
-function glow(ctx, x, y, r, hex, a = 0.6) {
-  const g = ctx.createRadialGradient(x, y, 0, x, y, r);
-  g.addColorStop(0, rgba(hex, a)); g.addColorStop(1, rgba(hex, 0));
-  ctx.fillStyle = g; circle(ctx, x, y, r); ctx.fill();
-}
-const METAL = "#a9afb8";
-const DARKMETAL = "#5d636c";
-const WOOD = "#6a4529";
-const OUT = (k) => Math.max(1, k * 0.012);
+import { TAU, circle, ell, poly, line, rr, lit, lin, fillStroke, shadowOn, shadowOff, capsule, taper, horn, rgba, glow, METAL, DARKMETAL, WOOD, OUT } from "./draw.js";
+import { topQuadruped, portraitQuadruped, topPerson } from "./art.js";
 
 // ---------------------------------------------------------------- top-down pieces
-
-function weaponTop(ctx, k, L, hands) {
-  const [lh, rh] = hands;
-  const w = L.weapon;
-  ctx.lineCap = "round";
-  const blade = (x0, y0, x1, y1, width, guard = true) => {
-    shadowOn(ctx, k, 0.6);
-    capsule(ctx, x0, y0, x1, y1, width / 2);
-    fillStroke(ctx, lin(ctx, x0 - width, y0, x0 + width, y0, [[0, "#e8ecf2"], [0.5, METAL], [1, "#6d737c"]]), "rgba(0,0,0,0.6)", OUT(k));
-    shadowOff(ctx);
-    if (guard) {
-      const a = Math.atan2(y1 - y0, x1 - x0) + Math.PI / 2;
-      ctx.strokeStyle = L.trim || "#c9a24a"; ctx.lineWidth = width * 0.9;
-      line(ctx, x0 + Math.cos(a) * width * 1.6, y0 + Math.sin(a) * width * 1.6, x0 - Math.cos(a) * width * 1.6, y0 - Math.sin(a) * width * 1.6);
-    }
-  };
-  const haft = (x0, y0, x1, y1, width = k * 0.045) => {
-    shadowOn(ctx, k, 0.5);
-    ctx.strokeStyle = WOOD; ctx.lineWidth = width; line(ctx, x0, y0, x1, y1);
-    shadowOff(ctx);
-    ctx.strokeStyle = "rgba(255,255,255,0.18)"; ctx.lineWidth = width * 0.3; line(ctx, x0 - width * 0.2, y0, x1 - width * 0.2, y1);
-  };
-  switch (w) {
-    case "sword": blade(rh[0], rh[1], rh[0] + k * 0.12, rh[1] - k * 0.62, k * 0.07); break;
-    case "dagger": blade(rh[0], rh[1], rh[0] + k * 0.05, rh[1] - k * 0.3, k * 0.06); break;
-    case "greatsword": blade(0, (lh[1] + rh[1]) / 2 - k * 0.03, 0, -k * 0.98, k * 0.1); break;
-    case "axe": {
-      const tx = rh[0] + k * 0.1, ty = rh[1] - k * 0.55;
-      haft(rh[0], rh[1] + k * 0.08, tx, ty);
-      shadowOn(ctx, k, 0.6);
-      ctx.beginPath(); ctx.moveTo(tx, ty - k * 0.02);
-      ctx.quadraticCurveTo(tx + k * 0.24, ty - k * 0.12, tx + k * 0.2, ty + k * 0.12);
-      ctx.quadraticCurveTo(tx + k * 0.1, ty + k * 0.06, tx, ty + k * 0.08); ctx.closePath();
-      fillStroke(ctx, lin(ctx, tx, ty, tx + k * 0.2, ty, [[0, "#8a9098"], [1, "#d8dce2"]]), "rgba(0,0,0,0.6)", OUT(k));
-      shadowOff(ctx);
-      break;
-    }
-    case "spear": {
-      haft(rh[0], rh[1] + k * 0.45, rh[0], -k * 0.95);
-      shadowOn(ctx, k, 0.5);
-      poly(ctx, [[rh[0], -k * 1.08], [rh[0] + k * 0.045, -k * 0.92], [rh[0], -k * 0.88], [rh[0] - k * 0.045, -k * 0.92]]);
-      fillStroke(ctx, METAL, "rgba(0,0,0,0.6)", OUT(k));
-      shadowOff(ctx);
-      break;
-    }
-    case "mace": {
-      const tx = rh[0] + k * 0.06, ty = rh[1] - k * 0.42;
-      haft(rh[0], rh[1] + k * 0.05, tx, ty);
-      shadowOn(ctx, k, 0.6);
-      circle(ctx, tx, ty, k * 0.09); fillStroke(ctx, lit(ctx, tx, ty, k * 0.09, DARKMETAL, 0.5), "rgba(0,0,0,0.6)", OUT(k));
-      shadowOff(ctx);
-      ctx.fillStyle = METAL;
-      for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU; circle(ctx, tx + Math.cos(a) * k * 0.09, ty + Math.sin(a) * k * 0.09, k * 0.025); ctx.fill(); }
-      break;
-    }
-    case "staff": {
-      const x = (lh[0] + rh[0]) / 2 + k * 0.04;
-      haft(x, k * 0.45, x, -k * 0.88, k * 0.05);
-      glow(ctx, x, -k * 0.92, k * 0.22, "#8fd0ff", 0.7);
-      circle(ctx, x, -k * 0.92, k * 0.07); fillStroke(ctx, lit(ctx, x, -k * 0.92, k * 0.07, "#7fc8ff", 0.6), "rgba(0,0,0,0.4)", OUT(k));
-      break;
-    }
-    case "bow": {
-      const cx = lh[0], cy = lh[1];
-      ctx.strokeStyle = WOOD; ctx.lineWidth = k * 0.045; shadowOn(ctx, k, 0.5);
-      ctx.beginPath(); ctx.moveTo(cx - k * 0.42, cy + k * 0.12); ctx.quadraticCurveTo(cx, cy - k * 0.28, cx + k * 0.42, cy + k * 0.12); ctx.stroke();
-      shadowOff(ctx);
-      ctx.strokeStyle = "rgba(230,225,210,0.9)"; ctx.lineWidth = Math.max(1, k * 0.01);
-      line(ctx, cx - k * 0.42, cy + k * 0.12, rh[0], rh[1]); line(ctx, rh[0], rh[1], cx + k * 0.42, cy + k * 0.12);
-      ctx.strokeStyle = "#8a6a4a"; ctx.lineWidth = k * 0.018; line(ctx, rh[0], rh[1], cx, cy - k * 0.3);
-      ctx.fillStyle = METAL; poly(ctx, [[cx, cy - k * 0.38], [cx + k * 0.03, cy - k * 0.3], [cx - k * 0.03, cy - k * 0.3]]); ctx.fill();
-      break;
-    }
-    case "crossbow": {
-      const x = (lh[0] + rh[0]) / 2, y = Math.min(lh[1], rh[1]);
-      shadowOn(ctx, k, 0.5);
-      rr(ctx, x - k * 0.035, y - k * 0.5, k * 0.07, k * 0.62, k * 0.02); fillStroke(ctx, WOOD, "rgba(0,0,0,0.6)", OUT(k));
-      ctx.strokeStyle = DARKMETAL; ctx.lineWidth = k * 0.04;
-      ctx.beginPath(); ctx.moveTo(x - k * 0.3, y - k * 0.36); ctx.quadraticCurveTo(x, y - k * 0.52, x + k * 0.3, y - k * 0.36); ctx.stroke();
-      shadowOff(ctx);
-      break;
-    }
-  }
-}
-
-function offhandTop(ctx, k, L, hand) {
-  const [x, y] = hand;
-  switch (L.offhand) {
-    case "shield": {
-      const r = k * 0.3, cx = x - k * 0.05, cy = y + k * 0.05;
-      shadowOn(ctx, k, 0.8);
-      circle(ctx, cx, cy, r); fillStroke(ctx, lit(ctx, cx, cy, r, L.outfit || "#7a2a2a", 0.25), "rgba(0,0,0,0.6)", OUT(k) * 1.5);
-      shadowOff(ctx);
-      ctx.strokeStyle = L.trim || METAL; ctx.lineWidth = k * 0.04; circle(ctx, cx, cy, r * 0.9); ctx.stroke();
-      circle(ctx, cx, cy, r * 0.25); fillStroke(ctx, lit(ctx, cx, cy, r * 0.25, METAL, 0.5), "rgba(0,0,0,0.5)", OUT(k));
-      break;
-    }
-    case "torch": {
-      ctx.strokeStyle = WOOD; ctx.lineWidth = k * 0.05; ctx.lineCap = "round"; line(ctx, x, y + k * 0.05, x - k * 0.05, y - k * 0.3);
-      glow(ctx, x - k * 0.06, y - k * 0.36, k * 0.3, "#ffb347", 0.7);
-      for (let i = 0; i < 5; i++) { circle(ctx, x - k * 0.06 + Math.cos(i * 1.3) * k * 0.03, y - k * 0.36 + Math.sin(i * 1.3) * k * 0.03, k * (0.07 - i * 0.008)); ctx.fillStyle = ["#ff6a10", "#ff9a30", "#ffc050", "#ffe08a", "#fff6d0"][i]; ctx.fill(); }
-      break;
-    }
-    case "book": {
-      shadowOn(ctx, k, 0.6);
-      rr(ctx, x - k * 0.12, y - k * 0.2, k * 0.24, k * 0.18, k * 0.02); fillStroke(ctx, "#5a2a1a", "rgba(0,0,0,0.6)", OUT(k));
-      shadowOff(ctx);
-      ctx.fillStyle = "#e8e0c8"; ctx.fillRect(x - k * 0.1, y - k * 0.18, k * 0.2, k * 0.14);
-      ctx.strokeStyle = "#5a2a1a"; ctx.lineWidth = OUT(k); line(ctx, x, y - k * 0.18, x, y - k * 0.04);
-      break;
-    }
-    case "dagger": {
-      ctx.lineCap = "round";
-      capsule(ctx, x, y, x - k * 0.06, y - k * 0.28, k * 0.03); fillStroke(ctx, METAL, "rgba(0,0,0,0.6)", OUT(k));
-      break;
-    }
-    case "orb": {
-      glow(ctx, x, y - k * 0.08, k * 0.25, "#c070ff", 0.7);
-      circle(ctx, x, y - k * 0.08, k * 0.08); fillStroke(ctx, lit(ctx, x, y - k * 0.08, k * 0.08, "#b070ff", 0.6), "rgba(0,0,0,0.4)", OUT(k));
-      break;
-    }
-  }
-}
 
 function headTop(ctx, k, L, skin, skeleton) {
   const hx = 0, hy = -k * 0.06, hr = k * 0.2;
@@ -309,56 +125,10 @@ function headTop(ctx, k, L, skin, skeleton) {
   }
 }
 
+const hashSeed = (L) => { const s = `${L.weapon}${L.offhand}${L.outfit}`; let h = 7; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return h; };
+
 function topHumanoid(ctx, k, L, rng, skeleton = false) {
-  const skin = skeleton ? L.bone : L.skin;
-  const twoHanded = ["greatsword", "staff", "crossbow"].includes(L.weapon);
-  const bow = L.weapon === "bow";
-  const lh = bow ? [-k * 0.12, -k * 0.55] : twoHanded ? [-k * 0.1, -k * 0.34] : [-k * 0.42, -k * 0.28];
-  const rh = bow ? [k * 0.12, -k * 0.18] : twoHanded ? [k * 0.1, -k * 0.4] : [k * 0.42, -k * 0.3];
-  // cloak
-  if (L.cloak) {
-    shadowOn(ctx, k, 1);
-    ctx.beginPath(); ctx.moveTo(-k * 0.48, -k * 0.02);
-    ctx.quadraticCurveTo(-k * 0.66, k * 0.4, -k * 0.55, k * 0.74);
-    for (let i = 0; i <= 6; i++) { const x = -k * 0.55 + (i / 6) * k * 1.1; ctx.lineTo(x, k * (0.74 + (i % 2) * 0.05)); }
-    ctx.quadraticCurveTo(k * 0.66, k * 0.4, k * 0.48, -k * 0.02); ctx.closePath();
-    fillStroke(ctx, lin(ctx, 0, 0, 0, k * 0.78, [[0, shade(L.cloak, 0.1)], [1, shade(L.cloak, -0.35)]]), "rgba(0,0,0,0.55)", OUT(k));
-    shadowOff(ctx);
-    ctx.strokeStyle = "rgba(0,0,0,0.22)"; ctx.lineWidth = OUT(k) * 1.5;
-    for (const x of [-0.28, 0, 0.28]) line(ctx, k * x, k * 0.18, k * x * 1.25, k * 0.72);
-  }
-  // arms
-  const armCol = L.armor === "plate" ? METAL : L.armor === "chain" ? "#8d939b" : skeleton ? skin : L.outfit;
-  for (const [hand, side] of [[lh, -1], [rh, 1]]) {
-    capsule(ctx, side * k * 0.36, k * 0.02, hand[0], hand[1], k * (skeleton ? 0.045 : 0.075));
-    fillStroke(ctx, lit(ctx, hand[0], hand[1], k * 0.3, armCol, 0.2), "rgba(0,0,0,0.55)", OUT(k));
-  }
-  // torso / shoulders
-  const rx = L.armor === "robe" ? k * 0.5 : k * 0.44, ry = k * 0.24;
-  shadowOn(ctx, k, 1);
-  ell(ctx, 0, k * 0.08, rx, ry); ctx.fillStyle = L.outfit; ctx.fill();
-  shadowOff(ctx);
-  ell(ctx, 0, k * 0.08, rx, ry); fillStroke(ctx, lit(ctx, 0, k * 0.08, rx, skeleton && L.armor === "cloth" ? skin : L.outfit, 0.25), "rgba(0,0,0,0.55)", OUT(k));
-  ctx.save(); ell(ctx, 0, k * 0.08, rx, ry); ctx.clip();
-  if (L.armor === "chain") {
-    ctx.strokeStyle = "rgba(200,205,212,0.45)"; ctx.lineWidth = Math.max(0.7, k * 0.006);
-    for (let y = -k * 0.2; y < k * 0.35; y += k * 0.035) for (let x = -k * 0.5 + ((y / (k * 0.035)) % 2) * k * 0.02; x < k * 0.5; x += k * 0.04) { ctx.beginPath(); ctx.arc(x, y, k * 0.018, 0, Math.PI); ctx.stroke(); }
-  }
-  if (L.armor === "leather") { ctx.strokeStyle = "#3a2616"; ctx.lineWidth = k * 0.035; line(ctx, -k * 0.35, -k * 0.1, k * 0.35, k * 0.3); }
-  if (L.armor === "robe" || L.armor === "cloth") { ctx.strokeStyle = L.trim; ctx.lineWidth = k * 0.03; line(ctx, 0, -k * 0.2, 0, k * 0.35); }
-  ctx.restore();
-  if (L.armor === "plate") {
-    for (const s of [-1, 1]) { circle(ctx, s * k * 0.34, k * 0.04, k * 0.15); fillStroke(ctx, lit(ctx, s * k * 0.34, k * 0.04, k * 0.15, METAL, 0.5), "rgba(0,0,0,0.6)", OUT(k)); ctx.fillStyle = DARKMETAL; circle(ctx, s * k * 0.34, k * 0.04, k * 0.02); ctx.fill(); }
-  }
-  if (skeleton) { // ribs peeking through
-    ctx.strokeStyle = rgba(L.bone, 0.8); ctx.lineWidth = k * 0.018;
-    for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(0, k * 0.1, k * (0.12 + i * 0.07), Math.PI * 1.15, Math.PI * 1.85); ctx.stroke(); }
-  }
-  // offhand + hands + weapon
-  offhandTop(ctx, k, L, lh);
-  for (const hand of [lh, rh]) { circle(ctx, hand[0], hand[1], k * (skeleton ? 0.045 : 0.06)); fillStroke(ctx, lit(ctx, hand[0], hand[1], k * 0.06, skin, 0.3), "rgba(0,0,0,0.55)", OUT(k)); }
-  weaponTop(ctx, k, L, [lh, rh]);
-  headTop(ctx, k, L, skin, skeleton);
+  topPerson(ctx, k, L, rng, skeleton, () => headTop(ctx, k, L, skeleton ? L.bone : L.skin, skeleton));
 }
 
 function furStrokes(ctx, rng, cx, cy, rx, ry, col, n, k) {
@@ -369,53 +139,6 @@ function furStrokes(ctx, rng, cx, cy, rx, ry, col, n, k) {
     ctx.strokeStyle = rng() < 0.5 ? rgba(shade(col, 0.25).startsWith("rgb") ? "#ffffff" : "#ffffff", 0.12) : "rgba(0,0,0,0.18)";
     line(ctx, x, y, x + rand(rng, -0.01, 0.01) * k, y + k * 0.045);
   }
-}
-
-function topBeast(ctx, k, L, rng) {
-  const t = L.beastType;
-  const dims = { wolf: [0.25, 0.55, 0.18], bear: [0.36, 0.56, 0.23], cat: [0.26, 0.58, 0.18], boar: [0.32, 0.5, 0.21], rat: [0.2, 0.46, 0.14] }[t] || [0.25, 0.55, 0.18];
-  const [brx, bry, hr] = dims.map((v) => v * k);
-  const fur = L.fur;
-  const by = k * 0.15;
-  // tail
-  ctx.lineCap = "round";
-  if (t === "wolf") { capsule(ctx, 0, by + bry * 0.8, k * 0.18, by + bry * 1.45, k * 0.09); fillStroke(ctx, lit(ctx, k * 0.1, by + bry * 1.2, k * 0.2, fur, 0.2), "rgba(0,0,0,0.5)", OUT(k)); }
-  else if (t === "cat" || t === "rat") { ctx.strokeStyle = t === "rat" ? "#d8a0a0" : fur; ctx.lineWidth = k * (t === "rat" ? 0.03 : 0.05); ctx.beginPath(); ctx.moveTo(0, by + bry * 0.8); ctx.bezierCurveTo(k * 0.3, by + bry * 1.1, -k * 0.2, by + bry * 1.4, k * 0.12, by + bry * 1.7); ctx.stroke(); }
-  // legs
-  for (const [sx, sy] of [[-1, -0.55], [1, -0.55], [-1, 0.55], [1, 0.55]]) {
-    ell(ctx, sx * brx * 0.95, by + sy * bry * 0.7, brx * 0.3, bry * 0.2); fillStroke(ctx, shade(fur, -0.25), "rgba(0,0,0,0.55)", OUT(k));
-  }
-  shadowOn(ctx, k, 1);
-  ell(ctx, 0, by, brx, bry); ctx.fillStyle = fur; ctx.fill();
-  shadowOff(ctx);
-  ell(ctx, 0, by, brx, bry); fillStroke(ctx, lit(ctx, 0, by, Math.max(brx, bry), fur, 0.25), "rgba(0,0,0,0.55)", OUT(k));
-  ctx.save(); ell(ctx, 0, by, brx, bry); ctx.clip();
-  if (L.pattern === "stripes") { ctx.strokeStyle = "rgba(20,15,10,0.6)"; ctx.lineWidth = k * 0.03; for (let y = by - bry; y < by + bry; y += k * 0.1) { ctx.beginPath(); ctx.moveTo(-brx, y + k * 0.03); ctx.quadraticCurveTo(0, y - k * 0.03, brx, y + k * 0.03); ctx.stroke(); } }
-  if (L.pattern === "spots") { ctx.fillStyle = "rgba(20,15,10,0.45)"; for (let i = 0; i < 14; i++) { circle(ctx, rand(rng, -brx, brx), by + rand(rng, -bry, bry), k * rand(rng, 0.025, 0.05)); ctx.fill(); } }
-  furStrokes(ctx, rng, 0, by, brx, bry, fur, 120, k);
-  ctx.strokeStyle = "rgba(0,0,0,0.2)"; ctx.lineWidth = k * 0.02; line(ctx, 0, by - bry * 0.8, 0, by + bry * 0.8);
-  ctx.restore();
-  // head
-  const hy = by - bry - hr * 0.35;
-  const ear = (sx) => {
-    ctx.save(); ctx.translate(sx * hr * 0.6, hy - hr * 0.35);
-    if (t === "bear" || t === "rat") { circle(ctx, 0, 0, hr * (t === "rat" ? 0.45 : 0.3)); fillStroke(ctx, t === "rat" ? "#d8a0a0" : shade(fur, -0.15), "rgba(0,0,0,0.5)", OUT(k)); }
-    else if (t === "boar") { ell(ctx, sx * hr * 0.2, 0, hr * 0.25, hr * 0.15, sx * 0.6); fillStroke(ctx, shade(fur, -0.2), "rgba(0,0,0,0.5)", OUT(k)); }
-    else { poly(ctx, [[-hr * 0.25, hr * 0.2], [hr * 0.25, hr * 0.2], [sx * hr * 0.15, -hr * 0.45]]); fillStroke(ctx, shade(fur, -0.15), "rgba(0,0,0,0.5)", OUT(k)); }
-    ctx.restore();
-  };
-  ear(-1); ear(1);
-  const snoutLen = { wolf: 0.85, bear: 0.6, cat: 0.35, boar: 0.6, rat: 0.8 }[t] ?? 0.6;
-  shadowOn(ctx, k, 0.8);
-  circle(ctx, 0, hy, hr); ctx.fillStyle = fur; ctx.fill();
-  shadowOff(ctx);
-  circle(ctx, 0, hy, hr); fillStroke(ctx, lit(ctx, 0, hy, hr, fur, 0.3), "rgba(0,0,0,0.55)", OUT(k));
-  ell(ctx, 0, hy - hr * (0.55 + snoutLen * 0.35), hr * 0.42, hr * snoutLen * 0.6); fillStroke(ctx, lit(ctx, 0, hy - hr, hr * 0.5, shade(fur, 0.12), 0.2), "rgba(0,0,0,0.5)", OUT(k));
-  const noseY = hy - hr * (0.55 + snoutLen * 0.95);
-  if (t === "boar") { ell(ctx, 0, noseY + hr * 0.1, hr * 0.28, hr * 0.16); fillStroke(ctx, "#c88a8a", "rgba(0,0,0,0.5)", OUT(k)); ctx.strokeStyle = "#f0e8d8"; ctx.lineWidth = k * 0.025; for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(s * hr * 0.25, noseY + hr * 0.25); ctx.quadraticCurveTo(s * hr * 0.55, noseY + hr * 0.1, s * hr * 0.45, noseY - hr * 0.15); ctx.stroke(); } }
-  else { circle(ctx, 0, noseY + hr * 0.08, hr * 0.13); ctx.fillStyle = t === "rat" ? "#d8a0a0" : "#1a1614"; ctx.fill(); }
-  for (const s of [-1, 1]) { circle(ctx, s * hr * 0.42, hy - hr * 0.45, hr * 0.12); ctx.fillStyle = L.eyes || "#c79a2a"; ctx.fill(); circle(ctx, s * hr * 0.42, hy - hr * 0.45, hr * 0.05); ctx.fillStyle = "#111"; ctx.fill(); }
-  if (t === "cat" || t === "rat") { ctx.strokeStyle = "rgba(240,235,225,0.7)"; ctx.lineWidth = Math.max(0.6, k * 0.006); for (const s of [-1, 1]) for (let i = -1; i <= 1; i++) line(ctx, s * hr * 0.2, noseY + hr * 0.2, s * hr * 1.0, noseY + hr * (0.1 + i * 0.15)); }
 }
 
 function topDragon(ctx, k, L, rng) {
@@ -878,7 +601,9 @@ function portraitHumanoid(ctx, k, L, rng, skeleton = false) {
   }
 }
 
-function portraitBeast(ctx, k, L, rng) {
+function portraitBeast(ctx, k, L0, rng) {
+  // animals default to amber eyes (blue is the people default)
+  const L = !L0.eyes || L0.eyes === "#4a7bb7" ? { ...L0, eyes: "#d4a22a" } : L0;
   const t = L.beastType, fur = L.fur;
   const hy = -k * 0.02;
   // neck/chest
@@ -990,8 +715,8 @@ function portraitSerpent(ctx, k, L, rng) {
 
 // ---------------------------------------------------------------- frame + entry
 
-const TOP = { humanoid: (c, k, L, r) => topHumanoid(c, k, L, r), skeleton: (c, k, L, r) => topHumanoid(c, k, L, r, true), beast: topBeast, dragon: topDragon, spider: topSpider, ooze: topOoze, elemental: topElemental, bird: topBird, serpent: topSerpent };
-const PORTRAIT = { humanoid: (c, k, L, r) => portraitHumanoid(c, k, L, r), skeleton: (c, k, L, r) => portraitHumanoid(c, k, L, r, true), beast: portraitBeast, dragon: portraitDragon, spider: portraitSpider, ooze: (c, k, L, r) => topOoze(c, k, L, r, true), elemental: (c, k, L, r) => topElemental(c, k, L, r, true), bird: portraitBird, serpent: portraitSerpent };
+const TOP = { humanoid: (c, k, L, r) => topHumanoid(c, k, L, r), skeleton: (c, k, L, r) => topHumanoid(c, k, L, r, true), beast: topQuadruped, dragon: topDragon, spider: topSpider, ooze: topOoze, elemental: topElemental, bird: topBird, serpent: topSerpent };
+const PORTRAIT = { humanoid: (c, k, L, r) => portraitHumanoid(c, k, L, r), skeleton: (c, k, L, r) => portraitHumanoid(c, k, L, r, true), beast: (c, k, L, r) => portraitQuadruped(c, k, L, r) || portraitBeast(c, k, L, r), dragon: portraitDragon, spider: portraitSpider, ooze: (c, k, L, r) => topOoze(c, k, L, r, true), elemental: (c, k, L, r) => topElemental(c, k, L, r, true), bird: portraitBird, serpent: portraitSerpent };
 
 export function tokenPixels(token, base = 512) {
   const sq = SIZES[token.size]?.squares || 1;
@@ -1033,7 +758,7 @@ export function renderToken(token, env, { px = 512, number = 0, image = null } =
     ctx.drawImage(image, -iw * fit / 2 + dx, -ih * fit / 2 + dy, iw * fit, ih * fit);
   } else {
     const person = token.body === "humanoid" || token.body === "skeleton";
-    const k = inner * (person ? (portrait || round ? 1.2 : 1.02) : portrait ? 1.0 : token.body === "beast" ? 1.12 : 0.95);
+    const k = inner * (person ? (portrait || round ? 1.2 : 1.02) : portrait ? 1.0 : token.body === "beast" ? 1.0 : 0.95);
     const fn = (portrait ? PORTRAIT : TOP)[token.body] || TOP.humanoid;
     ctx.save();
     if (person) ctx.translate(0, portrait ? inner * 0.1 : round ? inner * 0.06 : inner * 0.12);

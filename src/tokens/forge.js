@@ -149,15 +149,18 @@ export function guessBody(text) {
   if (/elemental|mephit|genie|djinn|efreet/.test(s)) return "elemental";
   if (/eagle|hawk|owl|bird|raven|crow|vulture|griffon|roc\b|harpy/.test(s)) return "bird";
   if (/snake|serpent|naga|viper|python|cobra|worm/.test(s)) return "serpent";
-  if (/wolf|bear|cat|tiger|lion|panther|boar|rat|beast|hound|dog|ape|monstrosity/.test(s)) return "beast";
+  if (/wolf|bear|cat|tiger|lion|panther|boar|rat|beast|hound|dog|ape|horse|pony|mule|elk|deer|goat|monstrosity/.test(s)) return "beast";
   return "humanoid";
 }
 export function guessBeast(text) {
   const s = String(text).toLowerCase();
   if (/bear|owlbear/.test(s)) return "bear";
-  if (/cat|tiger|lion|panther|leopard/.test(s)) return "cat";
-  if (/boar|pig|hog/.test(s)) return "boar";
-  if (/rat|mouse/.test(s)) return "rat";
+  if (/\bcat\b|tiger|lion|panther|leopard|jaguar|lynx|cheetah|displacer/.test(s)) return "cat";
+  if (/boar|\bpig\b|\bhog\b|warthog/.test(s)) return "boar";
+  if (/\brats?\b|mouse|weasel|badger/.test(s)) return "rat";
+  if (/\bape\b|baboon|gorilla|monkey|yeti|sasquatch/.test(s)) return "ape";
+  if (/(?<!sea)horse|pony|mule|donkey|camel|pegasus|unicorn|nightmare|zebra/.test(s)) return "horse";
+  if (/deer|elk|stag|moose|goat|antelope|\bram\b|reindeer|caribou/.test(s)) return "deer";
   return "wolf";
 }
 export function guessElement(text) {

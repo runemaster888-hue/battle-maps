@@ -1,7 +1,7 @@
 {
   "manifest_version": 1,
   "name": "Battle Maps",
-  "version": "1.2.1",
+  "version": "1.2.2",
   "description": "Battle maps with Smoke & Spectre or Dynamic Fog walls, doors and lights, plus animated fire and water. Includes an editor.",
   "author": "Matt",
   "icon": "/battle-maps/icon.svg",
