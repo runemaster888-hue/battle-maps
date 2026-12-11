@@ -283,9 +283,10 @@ function shoulderGear(ctx, k, L) {
   }
   if (L.weapon === "greatsword" || L.weapon === "sword") {
     // the hilt of a sword worn on the back, over the right shoulder
+    // the guard rests just above the right shoulder, the grip rises up and out from it
     const trim = L.trim || "#c9a24a", big = L.weapon === "greatsword";
-    ctx.save(); ctx.translate(k * 0.47, -k * (big ? 0.3 : 0.16)); ctx.rotate(-0.22);
-    const gl = k * (big ? 0.2 : 0.13);
+    const gl = k * (big ? 0.21 : 0.15), th = 0.42, G = [k * 0.38, k * 0.455];
+    ctx.save(); ctx.translate(G[0] + gl * Math.sin(th), G[1] - gl * Math.cos(th)); ctx.rotate(th);
     ctx.beginPath(); ctx.rect(-k * 0.02, 0, k * 0.04, gl); ctx.fillStyle = lin(ctx, -k * 0.02, 0, k * 0.02, 0, [[0, "#6a4a32"], [1, "#2a1a10"]]); ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = OUT(k) * 0.7; ctx.stroke();
     ctx.strokeStyle = "rgba(0,0,0,0.5)"; ctx.lineWidth = k * 0.005; for (let y = k * 0.012; y < gl; y += k * 0.018) line(ctx, -k * 0.02, y + k * 0.008, k * 0.02, y - k * 0.004);
     circle(ctx, 0, -k * 0.018, k * 0.028); fillStroke(ctx, lit(ctx, 0, -k * 0.02, k * 0.028, trim, 0.55), INK, OUT(k) * 0.7);

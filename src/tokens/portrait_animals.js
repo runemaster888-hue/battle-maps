@@ -409,72 +409,111 @@ export function portraitSerpent(ctx, k, L, rng0) {
   line(ctx, 0, -k * 0.13, -k * 0.025, -k * 0.09); line(ctx, 0, -k * 0.13, k * 0.025, -k * 0.09);
 }
 
-// ------------------------------------------------------------------ dragons: curved neck, folded wing, clawed foreleg
+// ------------------------------------------------------------------ dragons: crouched, facing you, wings raised
 
 export function portraitDragon(ctx, k, L, rng0) {
   const rng = mulberry32((rng0() * 1e9) | 0);
   const Sc = L.scales, W = L.wings, belly = L.belly, horn = L.hornColor;
-  // folded wing rising behind the right shoulder
-  const wing = S(k, [[0.25, 0.4], [0.45, -0.1], [0.7, -0.55], [0.95, -0.85], [0.98, -0.4], [1.0, 0.1], [0.9, 0.6], [0.6, 0.7]]);
-  shadowOn(ctx, k, 0.8); smooth(ctx, wing); ctx.fillStyle = W; ctx.fill(); shadowOff(ctx);
-  smooth(ctx, wing); ctx.fillStyle = lin(ctx, k * 0.3, 0, k, 0, [[0, mix(W, "#000000", 0.35)], [1, mix(W, "#ffffff", 0.12)]]); ctx.fill();
-  ctx.strokeStyle = INK; ctx.lineWidth = OUT(k); ctx.stroke();
-  ctx.strokeStyle = mix(Sc, "#000000", 0.2); ctx.lineCap = "round";
-  ctx.lineWidth = k * 0.035; ctx.beginPath(); ctx.moveTo(k * 0.3, k * 0.35); ctx.quadraticCurveTo(k * 0.55, -k * 0.3, k * 0.93, -k * 0.83); ctx.stroke();
-  ctx.lineWidth = k * 0.014; for (const [x, y] of [[0.98, -0.3], [0.98, 0.15], [0.88, 0.58]]) { ctx.beginPath(); ctx.moveTo(k * 0.85, -k * 0.72); ctx.quadraticCurveTo(k * (x - 0.05), k * (y - 0.3), x * k, y * k); ctx.stroke(); }
-  // body and chest at the bottom
-  const body = S(k, [[-0.95, 1.0], [-0.8, 0.5], [-0.4, 0.3], [0.1, 0.25], [0.6, 0.4], [0.95, 0.75], [0.95, 1.0]]);
-  shadowOn(ctx, k, 0.8); smooth(ctx, body); ctx.fillStyle = Sc; ctx.fill(); shadowOff(ctx);
-  smooth(ctx, body); ctx.fillStyle = lin(ctx, 0, k * 0.25, 0, k, [[0, mix(Sc, "#ffffff", 0.1)], [1, mix(Sc, "#000000", 0.5)]]); ctx.fill();
-  const scaleTex = (pathFn, box, a = 0.25) => { ctx.save(); pathFn(); ctx.clip(); ctx.strokeStyle = `rgba(0,0,0,${a})`; ctx.lineWidth = Math.max(0.5, k * 0.005); for (let y = box[1]; y < box[3]; y += 0.04) for (let x = box[0]; x < box[2]; x += 0.05) { ctx.beginPath(); ctx.arc((x + ((Math.round(y / 0.04)) % 2) * 0.025) * k, y * k, k * 0.024, 0.1, Math.PI - 0.1); ctx.stroke(); } ctx.restore(); };
-  scaleTex(() => smooth(ctx, body), [-1, 0.2, 1, 1]);
-  smooth(ctx, body); ctx.strokeStyle = INK; ctx.lineWidth = OUT(k); ctx.stroke();
-  // foreleg and claws in front
-  const leg = ribbon([[-k * 0.3, k * 0.35, k * 0.1], [-k * 0.38, k * 0.62, k * 0.085], [-k * 0.36, k * 0.82, k * 0.075]], 8);
-  smooth(ctx, leg.outline); ctx.fillStyle = lin(ctx, -k * 0.45, 0, -k * 0.25, 0, [[0, mix(Sc, "#000000", 0.35)], [1, mix(Sc, "#ffffff", 0.1)]]); ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = OUT(k); ctx.stroke();
-  scaleTex(() => smooth(ctx, leg.outline), [-0.5, 0.3, -0.2, 0.85], 0.2);
-  for (let i = 0; i < 4; i++) {
-    const x = -k * 0.44 + i * k * 0.05, y = k * 0.86;
-    ctx.strokeStyle = INK; ctx.lineWidth = k * 0.035; ctx.lineCap = "round"; line(ctx, -k * 0.36, k * 0.8, x, y);
-    ctx.strokeStyle = Sc; ctx.lineWidth = k * 0.024; line(ctx, -k * 0.36, k * 0.8, x, y);
-    poly(ctx, [[x - k * 0.012, y], [x + k * 0.012, y], [x + k * 0.004, y + k * 0.06]]); fillStroke(ctx, lin(ctx, x, y, x, y + k * 0.06, [[0, horn], [1, mix(horn, "#000000", 0.4)]]), INK, OUT(k) * 0.6);
-  }
-  // neck curving up from the body to the head, belly plates along its front
-  const neck = ribbon([[k * 0.15, k * 0.45, k * 0.17], [k * 0.22, k * 0.15, k * 0.14], [k * 0.08, -k * 0.12, k * 0.12], [-k * 0.08, -k * 0.3, k * 0.11]], 8);
-  const np = () => smooth(ctx, neck.outline);
-  shadowOn(ctx, k, 0.6); np(); ctx.fillStyle = Sc; ctx.fill(); shadowOff(ctx);
-  np(); ctx.fillStyle = lit(ctx, 0, 0, k * 0.5, Sc, 0.2); ctx.fill();
-  scaleTex(np, [-0.25, -0.35, 0.45, 0.6]);
-  ctx.save(); np(); ctx.clip();
-  for (let i = 2; i < neck.S.length - 2; i += 2) { const s = neck.S[i]; ell(ctx, s.x - s.nx * s.w * 0.45, s.y - s.ny * s.w * 0.45, s.w * 0.5, k * 0.024, Math.atan2(s.ny, s.nx)); ctx.fillStyle = lit(ctx, s.x, s.y, k * 0.05, belly, 0.3); ctx.fill(); ctx.strokeStyle = rgba(mix(belly, "#000000", 0.5), 0.7); ctx.lineWidth = k * 0.004; ctx.stroke(); }
-  innerShade(ctx, np, k, 0.45, 5, 0.07);
-  ctx.restore();
-  np(); ctx.strokeStyle = INK; ctx.lineWidth = OUT(k); ctx.stroke();
-  // spines down the back of the neck
-  for (let i = 1; i < neck.S.length - 1; i += 3) { const s = neck.S[i]; const x = s.x + s.nx * s.w, y = s.y + s.ny * s.w; poly(ctx, [[x - s.tx * k * 0.03, y - s.ty * k * 0.03], [x + s.nx * k * 0.06 + s.tx * k * 0.02, y + s.ny * k * 0.06 + s.ty * k * 0.02], [x + s.tx * k * 0.03, y + s.ty * k * 0.03]]); fillStroke(ctx, horn, INK, OUT(k) * 0.6); }
-  // head, three-quarter, jaw toward the lower left
-  ctx.save(); ctx.translate(-k * 0.1, -k * 0.38); ctx.rotate(-0.15);
-  for (const s of [-1, 1]) { // horns sweeping back
-    ctx.save(); ctx.scale(s, 1);
-    taper(ctx, [k * 0.08, -k * 0.12], [k * 0.22, -k * 0.24], [k * 0.33, -k * 0.38], [k * 0.36, -k * 0.55], k * 0.07, k * 0.008, 14);
-    ctx.fillStyle = lin(ctx, k * 0.08, -k * 0.12, k * 0.36, -k * 0.55, [[0, mix(horn, "#000000", 0.35)], [1, mix(horn, "#ffffff", 0.3)]]); ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = OUT(k) * 0.8; ctx.stroke();
-    ctx.restore();
-  }
-  const head = S(k, sym([0, -0.2], [[0.14, -0.19], [0.22, -0.1], [0.24, 0.02], [0.18, 0.1], [0.13, 0.22], [0.1, 0.34], [0.05, 0.4]], [0, 0.41]));
-  shadowOn(ctx, k, 0.6); smooth(ctx, head); ctx.fillStyle = Sc; ctx.fill(); shadowOff(ctx);
-  smooth(ctx, head); ctx.fillStyle = lit(ctx, -k * 0.06, -k * 0.08, k * 0.4, Sc, 0.25); ctx.fill();
-  scaleTex(() => smooth(ctx, head), [-0.25, -0.2, 0.25, 0.42], 0.2);
-  ctx.save(); smooth(ctx, head); ctx.clip(); innerShade(ctx, () => smooth(ctx, head), k, 0.45, 5, 0.06); ctx.restore();
-  smooth(ctx, head); ctx.strokeStyle = INK; ctx.lineWidth = OUT(k); ctx.stroke();
-  // brow ridges, glowing eyes, nostrils, the line of the jaw and fangs
+  const dk = mix(Sc, "#000000", 0.4);
+  const scaleTex = (pathFn, box, a = 0.22, st = 0.04) => { ctx.save(); pathFn(); ctx.clip(); ctx.strokeStyle = `rgba(0,0,0,${a})`; ctx.lineWidth = Math.max(0.5, k * 0.0045); for (let y = box[1]; y < box[3]; y += st) for (let x = box[0]; x < box[2]; x += st * 1.25) { ctx.beginPath(); ctx.arc((x + ((Math.round(y / st)) % 2) * st * 0.62) * k, y * k, k * st * 0.62, 0.15, Math.PI - 0.15); ctx.stroke(); } ctx.restore(); };
+  const shaded = (pts, col, light, box, st) => {
+    const p = () => smooth(ctx, pts);
+    shadowOn(ctx, k, 0.7); p(); ctx.fillStyle = col; ctx.fill(); shadowOff(ctx);
+    p(); ctx.fillStyle = lit(ctx, light[0] * k, light[1] * k, k * 0.6, col, 0.22); ctx.fill();
+    if (box) scaleTex(p, box, 0.22, st);
+    ctx.save(); p(); ctx.clip(); innerShade(ctx, p, k, 0.5, 5, 0.08); ctx.restore();
+    p(); ctx.strokeStyle = INK; ctx.lineWidth = OUT(k); ctx.stroke();
+    return p;
+  };
+  const bone = (p0, c, p1, w0, w1) => {
+    const R = ribbon([[p0[0], p0[1], w0], [(p0[0] + 2 * c[0] + p1[0]) / 4, (p0[1] + 2 * c[1] + p1[1]) / 4, (w0 + w1) / 2], [p1[0], p1[1], w1]], 8);
+    smooth(ctx, R.outline); ctx.fillStyle = lin(ctx, p0[0], p0[1], p1[0], p1[1], [[0, Sc], [1, dk]]); ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = OUT(k) * 0.8; ctx.stroke();
+  };
+
+  // wings raised behind the shoulders, membrane in panels between curving fingers
   for (const s of [-1, 1]) {
-    ctx.beginPath(); ctx.moveTo(s * k * 0.05, -k * 0.08); ctx.quadraticCurveTo(s * k * 0.15, -k * 0.13, s * k * 0.22, -k * 0.06); ctx.lineTo(s * k * 0.2, -k * 0.03); ctx.quadraticCurveTo(s * k * 0.13, -k * 0.08, s * k * 0.06, -k * 0.05); ctx.closePath(); fillStroke(ctx, mix(Sc, "#000000", 0.3), INK, OUT(k) * 0.7);
-    glow(ctx, s * k * 0.14, -k * 0.02, k * 0.08, L.eyes, 0.6);
-    almondEye(ctx, k, s * k * 0.14, -k * 0.02, s, L.eyes, { w: 0.045, tilt: 0.35, slit: true });
-    ell(ctx, s * k * 0.05, k * 0.33, k * 0.022, k * 0.013, s * 0.5); ctx.fillStyle = "#0c0806"; ctx.fill();
+    const P = (x, y) => [s * k * x, k * y];
+    const sh = P(0.3, 0.12), wr = P(0.6, -0.58);
+    const tips = [P(0.66, -0.98), P(0.98, -0.62), P(1.02, -0.15), P(0.92, 0.3)];
+    const bends = [P(0.62, -0.8), P(0.82, -0.68), P(0.86, -0.38), P(0.8, -0.05)];
+    const root = P(0.42, 0.42);
+    const panels = [];
+    for (let i = 0; i < tips.length; i++) {
+      const a0 = tips[i], a1 = i + 1 < tips.length ? tips[i + 1] : root, last = i + 1 >= tips.length;
+      const sag = [(a0[0] + a1[0]) / 2 + (wr[0] - (a0[0] + a1[0]) / 2) * 0.2, (a0[1] + a1[1]) / 2 + (wr[1] - (a0[1] + a1[1]) / 2) * 0.2];
+      panels.push(() => {
+        ctx.beginPath(); ctx.moveTo(...wr); ctx.quadraticCurveTo(...bends[i], ...a0); ctx.quadraticCurveTo(...sag, ...a1);
+        if (last) { ctx.lineTo(...sh); ctx.closePath(); } else { ctx.quadraticCurveTo(...bends[i + 1], ...wr); ctx.closePath(); }
+      });
+    }
+    shadowOn(ctx, k, 1); ctx.fillStyle = W; for (const f of panels) { f(); ctx.fill(); } shadowOff(ctx);
+    panels.forEach((f) => {
+      f(); const g = ctx.createRadialGradient(wr[0], wr[1], k * 0.05, wr[0], wr[1], k * 0.75);
+      g.addColorStop(0, mix(W, "#000000", 0.4)); g.addColorStop(0.5, W); g.addColorStop(1, mix(W, "#ffffff", 0.15)); ctx.fillStyle = g; ctx.fill();
+      ctx.save(); f(); ctx.clip(); innerShade(ctx, f, k, 0.3, 3, 0.05); ctx.restore();
+      f(); ctx.strokeStyle = INK; ctx.lineWidth = OUT(k) * 0.9; ctx.stroke();
+    });
+    bone(sh, [(sh[0] + wr[0]) / 2 + s * k * 0.08, (sh[1] + wr[1]) / 2], wr, k * 0.05, k * 0.03);
+    tips.forEach((t, i) => bone(wr, bends[i], t, k * 0.022, k * 0.006));
+    circle(ctx, wr[0], wr[1], k * 0.03); fillStroke(ctx, lit(ctx, wr[0], wr[1], k * 0.03, Sc, 0.4), INK, OUT(k) * 0.7);
+    taper(ctx, wr, P(0.57, -0.66), P(0.55, -0.72), P(0.5, -0.76), k * 0.03, k * 0.004, 8); fillStroke(ctx, horn, INK, OUT(k) * 0.6);
   }
-  ctx.strokeStyle = "rgba(15,8,6,0.85)"; ctx.lineWidth = k * 0.01; ctx.beginPath(); ctx.moveTo(-k * 0.17, k * 0.12); ctx.quadraticCurveTo(-k * 0.1, k * 0.3, 0, k * 0.36); ctx.quadraticCurveTo(k * 0.1, k * 0.3, k * 0.17, k * 0.12); ctx.stroke();
-  for (const s of [-1, 1]) for (const [x, y] of [[0.14, 0.18], [0.1, 0.26]]) { poly(ctx, [[s * k * x, k * y], [s * k * (x - 0.025), k * (y + 0.005)], [s * k * (x - 0.01), k * (y + 0.05)]]); fillStroke(ctx, "#f6f1e4", INK, OUT(k) * 0.5); }
+  // body: chest and shoulders, belly plates down the middle
+  const body = S(k, [[-0.2, -0.05], [0.2, -0.05], [0.4, 0.15], [0.5, 0.45], [0.52, 1.05], [-0.52, 1.05], [-0.5, 0.45], [-0.4, 0.15]]);
+  shaded(body, Sc, [-0.1, 0.2], [-0.55, -0.05, 0.55, 1.05], 0.04);
+  ctx.save(); smooth(ctx, body); ctx.clip();
+  for (let i = 0; i < 9; i++) { const y = k * (0.05 + i * 0.1), w = k * (0.17 - Math.abs(i - 3) * 0.006); ctx.beginPath(); ctx.moveTo(-w, y); ctx.quadraticCurveTo(0, y + k * 0.035, w, y); ctx.lineTo(w * 0.95, y + k * 0.085); ctx.quadraticCurveTo(0, y + k * 0.12, -w * 0.95, y + k * 0.085); ctx.closePath(); ctx.fillStyle = lin(ctx, 0, y, 0, y + k * 0.1, [[0, mix(belly, "#ffffff", 0.2)], [1, mix(belly, "#000000", 0.3)]]); ctx.fill(); ctx.strokeStyle = rgba(mix(belly, "#000000", 0.6), 0.7); ctx.lineWidth = OUT(k) * 0.6; ctx.stroke(); }
+  ctx.restore();
+  // forelegs planted, talons on the ground
+  for (const s of [-1, 1]) {
+    const leg = S(k, [[s * 0.28, 0.2], [s * 0.5, 0.25], [s * 0.54, 0.45], [s * 0.48, 0.66], [s * 0.46, 0.82], [s * 0.3, 0.82], [s * 0.32, 0.62], [s * 0.26, 0.42]]);
+    shaded(leg, Sc, [s * 0.38, 0.3], [s > 0 ? 0.25 : -0.56, 0.2, s > 0 ? 0.56 : -0.25, 0.85], 0.035);
+    for (let i = 0; i < 4; i++) {
+      const x = s * k * (0.3 + i * 0.055), y = k * 0.83;
+      ell(ctx, x, y, k * 0.032, k * 0.028); fillStroke(ctx, lit(ctx, x, y, k * 0.03, Sc, 0.3), INK, OUT(k) * 0.6);
+      taper(ctx, [x - k * 0.012, y + k * 0.015], [x - k * 0.006, y + k * 0.05], [x + k * 0.004, y + k * 0.075], [x + k * 0.018, y + k * 0.085], k * 0.026, k * 0.003, 8);
+      fillStroke(ctx, lin(ctx, x, y, x, y + k * 0.09, [[0, horn], [1, mix(horn, "#000000", 0.45)]]), INK, OUT(k) * 0.5);
+    }
+  }
+  // neck rising to the head, plates up its front, spines along its sides
+  const neck = S(k, [[-0.11, -0.42], [0.11, -0.42], [0.15, -0.2], [0.21, 0.02], [0.26, 0.2], [-0.26, 0.2], [-0.21, 0.02], [-0.15, -0.2]]);
+  shaded(neck, Sc, [-0.05, -0.2], [-0.3, -0.45, 0.3, 0.2], 0.035);
+  ctx.save(); smooth(ctx, neck); ctx.clip();
+  for (let i = 0; i < 6; i++) { const y = k * (-0.36 + i * 0.09), w = k * (0.07 + i * 0.012); ctx.beginPath(); ctx.moveTo(-w, y); ctx.quadraticCurveTo(0, y + k * 0.03, w, y); ctx.lineTo(w, y + k * 0.075); ctx.quadraticCurveTo(0, y + k * 0.105, -w, y + k * 0.075); ctx.closePath(); ctx.fillStyle = lin(ctx, 0, y, 0, y + k * 0.09, [[0, mix(belly, "#ffffff", 0.2)], [1, mix(belly, "#000000", 0.3)]]); ctx.fill(); ctx.strokeStyle = rgba(mix(belly, "#000000", 0.6), 0.7); ctx.lineWidth = OUT(k) * 0.6; ctx.stroke(); }
+  ctx.restore();
+  for (const s of [-1, 1]) for (let i = 0; i < 4; i++) { const y = k * (-0.3 + i * 0.12), x = s * k * (0.14 + i * 0.03); poly(ctx, [[x, y - k * 0.03], [x + s * k * 0.07, y - k * 0.01], [x, y + k * 0.03]]); fillStroke(ctx, lin(ctx, x, y, x + s * k * 0.07, y, [[0, mix(horn, "#000000", 0.3)], [1, horn]]), INK, OUT(k) * 0.6); }
+  // the head, facing you
+  ctx.save(); ctx.translate(0, -k * 0.47); ctx.scale(1.15, 1.15);
+  for (const s of [-1, 1]) {
+    // great horns sweeping up and out, ridged
+    const hp = [[s * k * 0.12, -k * 0.12], [s * k * 0.22, -k * 0.3], [s * k * 0.32, -k * 0.38], [s * k * 0.4, -k * 0.5]];
+    taper(ctx, ...hp, k * 0.075, k * 0.006, 16);
+    ctx.fillStyle = lin(ctx, hp[0][0], hp[0][1], hp[3][0], hp[3][1], [[0, mix(horn, "#000000", 0.4)], [0.6, horn], [1, mix(horn, "#ffffff", 0.35)]]); ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = OUT(k) * 0.8; ctx.stroke();
+    // cheek frill: spines with membrane between
+    const fr = [[s * 0.17, -0.02], [s * 0.32, -0.12], [s * 0.36, 0.0], [s * 0.34, 0.1], [s * 0.18, 0.12]];
+    ctx.beginPath(); ctx.moveTo(fr[0][0] * k, fr[0][1] * k); for (const q of fr.slice(1)) ctx.lineTo(q[0] * k, q[1] * k); ctx.closePath();
+    ctx.fillStyle = lin(ctx, s * k * 0.17, 0, s * k * 0.36, 0, [[0, mix(W, "#000000", 0.35)], [1, mix(W, "#ffffff", 0.1)]]); ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = OUT(k) * 0.7; ctx.stroke();
+    ctx.strokeStyle = horn; ctx.lineWidth = k * 0.012; ctx.lineCap = "round"; for (const q of fr.slice(1, 4)) line(ctx, s * k * 0.18, k * 0.02, q[0] * k, q[1] * k);
+  }
+  const head = S(k, sym([0, -0.2], [[0.12, -0.19], [0.2, -0.12], [0.22, -0.02], [0.2, 0.08], [0.14, 0.17], [0.1, 0.28], [0.08, 0.36]], [0, 0.38]));
+  const hp = shaded(head, Sc, [-0.05, -0.1], [-0.25, -0.2, 0.25, 0.4], 0.03);
+  ctx.save(); hp(); ctx.clip();
+  ctx.fillStyle = lin(ctx, 0, k * 0.1, 0, k * 0.38, [[0, rgba(belly, 0)], [1, rgba(belly, 0.45)]]); ctx.fillRect(-k * 0.12, k * 0.12, k * 0.24, k * 0.3); // paler snout
+  spot(ctx, -k * 0.02, k * 0.15, k * 0.03, k * 0.12, "#ffffff", 0.25); // ridge of the snout
+  ctx.restore();
+  for (const s of [-1, 1]) {
+    // heavy brow ridge, a glowing slit eye under it
+    glow(ctx, s * k * 0.12, -k * 0.02, k * 0.1, L.eyes, 0.55);
+    almondEye(ctx, k, s * k * 0.115, -k * 0.015, s, L.eyes, { w: 0.05, tilt: 0.38, slit: true });
+    ctx.beginPath(); ctx.moveTo(s * k * 0.03, -k * 0.06); ctx.quadraticCurveTo(s * k * 0.13, -k * 0.12, s * k * 0.23, -k * 0.06); ctx.lineTo(s * k * 0.2, -k * 0.03); ctx.quadraticCurveTo(s * k * 0.12, -k * 0.075, s * k * 0.05, -k * 0.035); ctx.closePath();
+    fillStroke(ctx, lin(ctx, 0, -k * 0.12, 0, -k * 0.03, [[0, mix(Sc, "#ffffff", 0.15)], [1, dk]]), INK, OUT(k) * 0.7);
+    ell(ctx, s * k * 0.04, k * 0.335, k * 0.022, k * 0.012, s * 0.5); ctx.fillStyle = "#0a0604"; ctx.fill();
+    glow(ctx, s * k * 0.04, k * 0.34, k * 0.03, "#ff9a40", 0.25);
+  }
+  // mouth line and fangs at the corners
+  ctx.strokeStyle = "rgba(12,6,4,0.9)"; ctx.lineWidth = k * 0.01;
+  ctx.beginPath(); ctx.moveTo(-k * 0.16, k * 0.13); ctx.quadraticCurveTo(-k * 0.1, k * 0.3, 0, k * 0.37); ctx.quadraticCurveTo(k * 0.1, k * 0.3, k * 0.16, k * 0.13); ctx.stroke();
+  for (const s of [-1, 1]) for (const [x, y, l] of [[0.15, 0.15, 0.06], [0.12, 0.22, 0.045], [0.08, 0.29, 0.035]]) { poly(ctx, [[s * k * x, k * y], [s * k * (x - 0.025), k * (y + 0.008)], [s * k * (x - 0.008), k * (y + l)]]); fillStroke(ctx, "#f6f1e4", INK, OUT(k) * 0.5); }
   ctx.restore();
 }
 
