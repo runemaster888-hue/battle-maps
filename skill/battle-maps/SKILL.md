@@ -114,6 +114,10 @@ verify the layout. Say in your reply that the preview is a schematic.
   lanterns, candles, forges and crystals light themselves; don't add duplicate `lights`.
 - Use `lighting: "dark"` underground, `"night"`/`"dusk"` when the guide's scene is set then.
 - Keep `seed` fixed once a map exists so re-renders look the same.
+- Ground uses CC0 photo textures by default (water, marsh and lava stay painted). Leave
+  `textures` out unless Matt asks for the painted look (`"textures": "painted"`). The CLI
+  loads the photos from his GitHub repo; if it can't, previews come out painted, but
+  Owlbear still uses the photos.
 
 ## Campaign notes
 
