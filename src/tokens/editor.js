@@ -473,7 +473,7 @@ async function assetDialog() {
           h("button", { class: st.canReconnect ? "" : "primary", onclick: async () => { toast("Reading your folder…"); await assets.chooseFolder(); draw(); } }, "Choose asset folder…")));
       if (!st.indexed && !st.builtin) return;
     }
-    const q = h("input", { placeholder: "Search (e.g. cultist, wolf, 2MT)", value: S.assetQ ?? S.token.name });
+    const q = h("input", { placeholder: "Search (e.g. cultist, wolf)", value: S.assetQ ?? S.token.name });
     const cat = h("select", {}, ...[["token", "Tokens"], ["", "All"]].map(([v, l]) => h("option", { value: v, selected: v === (S.assetCat ?? "token") }, l)));
     const grid = h("div", { class: "asset-grid" });
     const fill = () => {
@@ -490,7 +490,7 @@ async function assetDialog() {
     q.addEventListener("input", () => { clearTimeout(tm); tm = setTimeout(fill, 180); });
     cat.addEventListener("change", fill);
     body.append(h("div", { class: "row-search" }, q, cat), grid);
-    for (const c of st.credits || []) body.append(h("p", { class: "help credit" }, `Built-in: ${c.credit}, ${c.license}. Search "2MT" to see them all.`));
+    for (const c of st.credits || []) body.append(h("p", { class: "help credit" }, `Built-in: ${c.credit}, ${c.license}.`));
     fill();
   };
   draw();
