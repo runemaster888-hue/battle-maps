@@ -50,6 +50,18 @@ export function deleteMap(id) {
   write(lib);
 }
 
+// Clear the whole library (in this browser). Returns what was there, for an undo.
+export function clearMaps() {
+  const old = read();
+  write({});
+  try { storage()?.removeItem("battle-maps:last"); } catch {}
+  return old;
+}
+// Put cleared maps back; anything saved since the clear wins
+export function restoreMaps(old) {
+  write({ ...(old || {}), ...read() });
+}
+
 // Avoid clobbering a different map that happens to share an id
 export function uniqueId(id) {
   const lib = read();

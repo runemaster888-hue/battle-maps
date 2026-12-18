@@ -206,7 +206,7 @@ async function renderEncounter() {
       const linked = t && tlib.getOwlbearImage(t);
       return h("span", { class: t ? (linked ? "" : "nolink") : "missing", title: t ? (linked ? "Owlbear art linked" : "No Owlbear art linked yet") : "Not in your token library" }, `${t?.name || id} ×${n}${t && !linked ? " ·" : ""}`);
     })),
-    placed ? h("p", { class: "enc-note" }, `${placed} of these are already in the scene.`) : null,
+    ...(placed ? [h("p", { class: "enc-note" }, `${placed} of these are already in the scene.`)] : []),
     h("div", { class: "actions" }, h("button", { class: placed ? "" : "primary", onclick: () => run("Placing encounter…", placeAll) }, `${placed ? "Place again" : "Place"} at ${markers.length} marker${markers.length > 1 ? "s" : ""}`)));
 }
 
@@ -217,11 +217,31 @@ function queueThumb(t) {
   drawToken(t, { px: 96 }).then((c) => tlib.saveToken(t, c.toDataURL("image/png"))).catch(() => {});
 }
 
+// "Clear all" with a confirm step in place (no browser dialogs inside Owlbear) and an undo after
+let confirmClear = false;
+function clearAll() {
+  const n = tlib.listTokens().length;
+  const old = tlib.clearTokens();
+  confirmClear = false;
+  renderList(); renderEncounter(); renderLink();
+  status(`Cleared ${n} token${n === 1 ? "" : "s"}. Tokens already in your scenes stay, and so do pictures in Owlbear's image library.`, "ok", ["Undo", () => { tlib.restoreTokens(old); status(`Restored ${n} token${n === 1 ? "" : "s"}.`, "ok"); }]);
+}
+
 function renderList() {
   const box = $("#list");
   box.innerHTML = "";
   const q = ($("#search")?.value || "").toLowerCase();
-  const list = tlib.listTokens().filter((e) => !q || e.name.toLowerCase().includes(q));
+  const all = tlib.listTokens();
+  const list = all.filter((e) => !q || e.name.toLowerCase().includes(q));
+  if (all.length) box.append(confirmClear
+    ? h("div", { class: "libhead confirm" },
+      h("span", {}, `Delete all ${all.length} token${all.length === 1 ? "" : "s"} from your library?`),
+      h("button", { class: "danger", onclick: clearAll }, "Clear all"),
+      h("button", { onclick: () => { confirmClear = false; renderList(); } }, "Cancel"))
+    : h("div", { class: "libhead" },
+      h("span", {}, `${all.length} token${all.length === 1 ? "" : "s"}`),
+      h("button", { class: "danger", title: "Delete every token in your library (tokens already in scenes stay)", onclick: () => { confirmClear = true; renderList(); } }, "Clear all")));
+  else confirmClear = false;
   if (!list.length) {
     box.append(h("p", { class: "empty" }, q ? "No tokens match." : "No tokens yet. Make one, or import the tokens Claude wrote with your guide."));
     return;

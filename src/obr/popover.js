@@ -113,14 +113,35 @@ async function makeThumb(map) {
   } catch (e) { console.warn("thumbnail failed", e); }
 }
 
+// "Clear all" with a confirm step in place (no browser dialogs inside Owlbear) and an undo after
+let confirmClear = false;
+function clearAll() {
+  const n = lib.listMaps().length;
+  const old = lib.clearMaps();
+  confirmClear = false;
+  renderList();
+  status(`Cleared ${n} saved map${n === 1 ? "" : "s"}. Scenes you already made in Owlbear are untouched.`, null, "ok", [
+    ["Undo", () => { lib.restoreMaps(old); status(`Restored ${n} map${n === 1 ? "" : "s"}.`, null, "ok"); }],
+  ]);
+}
+
 function renderList() {
   const box = $("#list");
   box.innerHTML = "";
   const maps = lib.listMaps();
   if (!maps.length) {
+    confirmClear = false;
     box.append(h("p", { class: "empty" }, "No maps yet. Import one from Claude, or open the editor to make one."));
     return;
   }
+  box.append(confirmClear
+    ? h("div", { class: "libhead confirm" },
+      h("span", {}, `Delete all ${maps.length} saved map${maps.length === 1 ? "" : "s"} from this browser?`),
+      h("button", { class: "danger", onclick: clearAll }, "Clear all"),
+      h("button", { onclick: () => { confirmClear = false; renderList(); } }, "Cancel"))
+    : h("div", { class: "libhead" },
+      h("span", {}, `${maps.length} saved map${maps.length === 1 ? "" : "s"}`),
+      h("button", { class: "danger", title: "Delete every map saved in this browser (scenes already in Owlbear stay)", onclick: () => { confirmClear = true; renderList(); } }, "Clear all")));
   for (const e of maps) {
     const more = h("div", { class: "more", hidden: true },
       h("button", { title: "Universal VTT file for Smoke & Spectre's Import (makes real torchlights)", onclick: () => withAssets(e.id, "Building .dd2vtt…", downloadUvtt) }, "Download .dd2vtt"),

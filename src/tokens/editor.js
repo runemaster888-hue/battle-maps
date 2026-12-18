@@ -41,9 +41,11 @@ const S = { token: null, dirty: false, inObr: false, drag: null, renderGen: 0 };
 
 // ---------------------------------------------------------------- helpers
 
-function toast(msg, kind = "") {
+function toast(msg, kind = "", action = null) {
   const t = h("div", { class: "toast " + kind }, msg);
+  if (action) t.append(" ", h("button", { class: "toast-act", onclick: () => { action[1](); t.remove(); } }, action[0]));
   $("#toasts").append(t);
+  if (action) { setTimeout(() => t.classList.add("out"), 10000); setTimeout(() => t.remove(), 10600); return; }
   setTimeout(() => t.classList.add("out"), kind === "error" ? 6000 : 3200);
   setTimeout(() => t.remove(), kind === "error" ? 6600 : 3800);
 }
@@ -76,6 +78,7 @@ function edit(fn, { panels = false } = {}) {
   fn(S.token);
   S.token = normalizeToken(S.token);
   S.dirty = true;
+  S.placeholder = false;
   if (panels) renderInspector();
   refreshTop();
   schedulePreview();
@@ -90,7 +93,7 @@ function scheduleSave() {
 async function save() {
   clearTimeout(saveTimer);
   const t = S.token;
-  if (!t) return;
+  if (!t || S.placeholder) return; // the blank token shown after "Clear all" isn't saved until you change it
   let thumb = null;
   try { thumb = (await drawToken(t, { px: 96 })).toDataURL("image/png"); } catch {}
   tlib.saveToken(t, thumb);
@@ -98,8 +101,9 @@ async function save() {
   S.dirty = false;
 }
 
-function load(token) {
+function load(token, { placeholder = false } = {}) {
   S.token = normalizeToken(token);
+  S.placeholder = placeholder;
   renderInspector();
   refreshTop();
   renderLibrary();
@@ -212,6 +216,24 @@ function renderLibrary() {
       h("span", { class: "tok-name" }, e.name),
       h("small", { style: `color:${ALLEGIANCE[e.allegiance]?.ring || "#999"}` }, ALLEGIANCE[e.allegiance]?.label || "")));
   }
+}
+
+// Clear the whole library: confirm, then start a fresh unsaved token; undo from the toast
+function clearAllDialog() {
+  const n = tlib.listTokens().length;
+  if (!n) { toast("Your token library is already empty."); return; }
+  dialog("Clear all tokens", h("p", {}, `Delete all ${n} token${n === 1 ? "" : "s"} from your library? Tokens already in your Owlbear scenes stay, and pictures you uploaded stay in Owlbear's image library.`), [
+    ["Cancel"],
+    ["Clear all", () => {
+      const prev = S.placeholder ? null : S.token?.id;
+      const old = tlib.clearTokens();
+      clearTimeout(saveTimer);
+      load(newToken("cultist"), { placeholder: true });
+      S.dirty = false;
+      renderLibrary();
+      toast(`Cleared ${n} token${n === 1 ? "" : "s"}.`, "", ["Undo", () => { tlib.restoreTokens(old); renderLibrary(); if (S.placeholder) { const back = (prev && tlib.getToken(prev)) || (tlib.listTokens()[0] && tlib.getToken(tlib.listTokens()[0].id)); if (back) load(back); } toast(`Restored ${n} token${n === 1 ? "" : "s"}.`); }]);
+    }, "danger"],
+  ]);
 }
 
 function lookFields(t) {
@@ -552,7 +574,8 @@ function buildUi() {
     h("main", {},
       h("aside", { id: "left" },
         h("input", { id: "libsearch", placeholder: "Search tokens", oninput: renderLibrary }),
-        h("div", { id: "lib" })),
+        h("div", { id: "lib" }),
+        h("div", { class: "lib-tools" }, h("button", { class: "danger", title: "Delete every token in your library", onclick: clearAllDialog }, "Clear all…"))),
       h("section", { id: "stage" },
         h("canvas", { id: "big", width: 512, height: 512 }),
         h("div", { class: "tablewrap" }, h("canvas", { id: "table", width: 361, height: 241 }), h("p", { id: "tablecap", class: "help" }))),

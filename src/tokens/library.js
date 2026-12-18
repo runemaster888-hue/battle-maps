@@ -48,6 +48,19 @@ export function deleteToken(id) {
   delete lib[id];
   write(lib);
 }
+// Clear the whole token library and its Owlbear art links (in this browser). Returns what
+// was there, for an undo. Pictures already uploaded stay in Owlbear's own image library.
+export function clearTokens() {
+  const old = { tokens: read(), images: read(IMG_KEY) };
+  write({});
+  write({}, IMG_KEY);
+  try { const ls = storage(); ls?.removeItem("battle-tokens:last"); ls?.removeItem("battle-tokens:link-wait"); } catch {}
+  return old;
+}
+export function restoreTokens(old) {
+  write({ ...(old?.images || {}), ...read(IMG_KEY) }, IMG_KEY);
+  write({ ...(old?.tokens || {}), ...read() });
+}
 export function uniqueTokenId(id) {
   const lib = read();
   if (!lib[id]) return id;

@@ -112,6 +112,7 @@ function commit(fn) {
 
 let saveTimer = 0;
 function changed({ render = true, panels = true } = {}) {
+  S.placeholder = false; // the blank map shown after "Clear all" is saved once you change it
   if (render) schedulePreview();
   if (panels) refreshPanels();
   clearTimeout(saveTimer);
@@ -165,6 +166,7 @@ function saveThumb(canvas) {
   const k = 200 / Math.max(canvas.width, canvas.height);
   t.width = Math.round(canvas.width * k); t.height = Math.round(canvas.height * k);
   t.getContext("2d").drawImage(canvas, 0, 0, t.width, t.height);
+  if (S.placeholder) return;
   try { lib.saveMap(S.map, t.toDataURL("image/jpeg", 0.7)); } catch {}
 }
 
@@ -1336,11 +1338,13 @@ function refreshTop() {
 
 // ---------------------------------------------------------------- dialogs, files, export
 
-function toast(msg, kind = "") {
+function toast(msg, kind = "", action = null) {
   const t = h("div", { class: "toast " + kind }, msg);
+  if (action) t.append(" ", h("button", { class: "toast-act", onclick: () => { action[1](); t.remove(); } }, action[0]));
   $("#toasts").append(t);
-  setTimeout(() => t.classList.add("out"), kind === "error" ? 6000 : 3200);
-  setTimeout(() => t.remove(), kind === "error" ? 6600 : 3800);
+  const ms = action ? 10000 : kind === "error" ? 6000 : 3200;
+  setTimeout(() => t.classList.add("out"), ms);
+  setTimeout(() => t.remove(), ms + 600);
 }
 
 function dialog(title, body, buttons) {
@@ -1354,11 +1358,12 @@ function dialog(title, body, buttons) {
   return close;
 }
 
-function loadMap(map, { warnings = [], keepView = false } = {}) {
+function loadMap(map, { warnings = [], keepView = false, save = true } = {}) {
   S.map = map;
+  S.placeholder = !save;
   S.sel = null; S.draft = null; S.history = []; S.future = [];
   S.preview = { canvas: null, ppc: 0, gen: S.preview.gen + 1 };
-  try { lib.saveMap(map); localStorage.setItem("battle-maps:last", map.id); } catch {}
+  if (save) try { lib.saveMap(map); localStorage.setItem("battle-maps:last", map.id); } catch {}
   refreshPanels();
   if (!keepView) fit();
   schedulePreview(10);
@@ -1400,9 +1405,33 @@ function openDialog() {
   }
   if (!listEl.children.length) listEl.append(h("p", { class: "help" }, "No saved maps yet."));
   const file = h("input", { type: "file", accept: ".json,application/json,text/plain", style: "display:none", onchange: async (e) => { const f = e.target.files[0]; if (!f) return; try { importText(await f.text()); close(); } catch (err) { toast(err.message, "error"); } } });
+  // Clear all: confirm in place, then start a fresh unsaved map; undo from the toast
+  const askClear = () => {
+    const n = lib.listMaps().length;
+    if (!n) return;
+    listEl.innerHTML = "";
+    listEl.append(h("div", { class: "clear-confirm" },
+      h("p", {}, `Delete all ${n} saved map${n === 1 ? "" : "s"} from this browser? Scenes you already made in Owlbear stay.`),
+      h("div", { class: "btns" },
+        h("button", { class: "danger", onclick: () => {
+          const prev = S.placeholder ? null : S.map?.id;
+          const old = lib.clearMaps();
+          clearTimeout(saveTimer);
+          const m = newMap({ title: "New map" }); m.id = "new-map";
+          loadMap(m, { save: false });
+          close();
+          toast(`Cleared ${n} saved map${n === 1 ? "" : "s"}.`, "", ["Undo", () => {
+            lib.restoreMaps(old);
+            if (S.placeholder && prev && lib.getMap(prev)) loadMap(lib.getMap(prev));
+            toast(`Restored ${n} map${n === 1 ? "" : "s"}.`);
+          }]);
+        } }, "Clear all"),
+        h("button", { onclick: () => { close(); openDialog(); } }, "Cancel"))));
+  };
   close = dialog("Open a map", h("div", {}, listEl, file), [
     ["From file…", () => { file.click(); return false; }],
     ["Paste JSON…", () => { pasteDialog(); }],
+    ["Clear all…", () => { askClear(); return false; }, "danger"],
     ["Cancel"],
   ]);
 }
