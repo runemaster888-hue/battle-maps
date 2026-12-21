@@ -15,13 +15,13 @@ const WATERY = new Set(["water", "deepwater", "marsh"]);
 
 export function collectLights(map) {
   const out = [];
-  for (const l of map.lights) out.push({ x: l.x, y: l.y, radius: l.radius, color: l.color, id: l.id });
+  for (const l of map.lights) out.push({ x: l.x, y: l.y, radius: l.radius, color: l.color, id: l.id, fogLight: l.fogLight });
   for (const o of map.objects) {
     const def = PROPS[o.type];
     if (o.light === false) continue;
     const radius = typeof o.light === "number" ? o.light : def.light;
     if (!radius) continue;
-    out.push({ x: o.x, y: o.y, radius, color: o.lightColor || def.lightColor || "#ffc070", id: o.id });
+    out.push({ x: o.x, y: o.y, radius, color: o.lightColor || def.lightColor || "#ffc070", id: o.id, fogLight: o.fogLight });
   }
   return out;
 }

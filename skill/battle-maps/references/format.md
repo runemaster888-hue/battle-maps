@@ -125,6 +125,9 @@ Shorthand: `{ "type": "door", "at": [10, 18], "dir": "h", "width": 1 }` (`dir`: 
 - `color`: main colour (`"#5a1f2a"` for a cult rug or banner, tent canvas, crystal tint).
 - `variant`: `stairs` 0 = descending toward +y, 1 = ascending; `mushrooms` 1 = glowing.
 - `light`: radius in ft, or `false` to switch off a light-giving prop. `lightColor` sets its colour.
+- `fogLight: false` (objects and `lights`): decorative light. It keeps its painted glow and
+  flicker but makes no light marker in Owlbear. Use it on big maps for lights that don't need to
+  reveal anything, because each Smoke torchlight costs fog performance.
 - `sight`: `true`/`false` overrides whether it blocks vision in fog
   (pillars, statues, masts and boulders 2+ squares block by default).
 - Trees, dead trees, tents and webs draw over everything (canopy); rugs, stairs, pits,
@@ -372,9 +375,9 @@ fog extension chosen in the popover:
 - **Smoke & Spectre** (Matt's default): every wall is a Smoke vision line; each door is its own
   door line (secret doors too); windows, portcullises, bars and see-through walls (fence, iron,
   cliff) become Smoke windows (block movement, not sight); archways stay open; pillars, statues,
-  masts and big boulders get blocking outlines. Light sources come in as hidden markers the GM
-  turns into torchlights (right-click, Create Torchlight), because Smoke's torchlight storage
-  isn't published.
+  masts and big boulders get blocking outlines. Light sources come in as hidden markers. The first time,
+  the GM makes one a torchlight (right-click, Create Torchlight) and presses **Light all torches**
+  in the Battle Maps popover, which copies its settings to the rest; later maps arrive lit.
 - **Dynamic Fog**: fog-layer wall lines with Dynamic Fog door markers, blocking prop outlines,
   and secondary lights for every light source.
 

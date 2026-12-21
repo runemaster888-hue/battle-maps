@@ -11,6 +11,7 @@ import { markerColor } from "../spec.js";
 
 import { PLUGIN, ANIM_KEY, ROOM_ANIM_TOGGLE } from "./constants.js";
 import { buildAnimSpec } from "../anim.js";
+import { torchMeta, validTorch, findTorch, targetLights, lightItem, putOutItem, isDecorative, isLit } from "./torches.js";
 export { PLUGIN };
 const FOG = "rodeo.owlbear.dynamic-fog";
 const SMOKE = "com.battle-system.smoke";
@@ -32,6 +33,28 @@ export function getAreaKeysOn() {
 export function setAreaKeysOn(on) {
   try { localStorage.setItem(KEYS_KEY, on ? "1" : "0"); } catch {}
 }
+// The torchlight settings learned from one made by hand (torches.js). Kept in this browser
+// and in the room, so the GM's other computer has them too.
+const TORCH_KEY = "battle-maps:torch";
+const ROOM_TORCH = `${PLUGIN}/torch`;
+const AUTOLIGHT_KEY = "battle-maps:autolight";
+export async function getTorch() {
+  try { const t = JSON.parse(localStorage.getItem(TORCH_KEY)); if (validTorch(t)) return t; } catch {}
+  try { const t = (await OBR.room.getMetadata())?.[ROOM_TORCH]; if (validTorch(t)) return t; } catch {}
+  return null;
+}
+async function saveTorch(t) {
+  try { localStorage.setItem(TORCH_KEY, JSON.stringify(t)); } catch {}
+  try { if (JSON.stringify(t).length < 2000) await OBR.room.setMetadata({ [ROOM_TORCH]: t }); } catch (e) { console.warn("torch settings not shared with the room", e); }
+}
+export function getAutoLight() {
+  try { return localStorage.getItem(AUTOLIGHT_KEY) !== "0"; } catch { return true; }
+}
+export function setAutoLight(on) {
+  try { localStorage.setItem(AUTOLIGHT_KEY, on ? "1" : "0"); } catch {}
+}
+const importTorch = async () => (getFogSystem() === "smoke" && getAutoLight() ? getTorch() : null);
+
 const SCENE_DPI = 150; // Owlbear's default scene grid size
 const MAX_BYTES = 9.5 * 1024 * 1024;
 
@@ -160,6 +183,7 @@ export function buildSceneItems(map, opts = {}) {
 
   if (lights && fog === "dynamic") {
     for (const l of collectLights(map)) {
+      if (l.fogLight === false) continue;
       items.push(
         buildShape()
           .shapeType("CIRCLE")
@@ -181,9 +205,12 @@ export function buildSceneItems(map, opts = {}) {
   }
 
   if (lights && fog === "smoke") {
-    // Smoke's light sources are made with "Create Torchlight" on a PROP token;
-    // its storage for them isn't published, so these are ready-placed markers.
+    // Smoke's light sources are made with "Create Torchlight" on a PROP token; its storage
+    // for them isn't published, so these are ready-placed markers. Once the GM has made one
+    // torchlight by hand, opts.torch carries its settings and they arrive lit (torches.js).
+    const torch = validTorch(opts.torch) ? opts.torch : null;
     for (const l of collectLights(map)) {
+      if (l.fogLight === false) continue; // painted glow and flicker only
       items.push(
         buildShape()
           .shapeType("CIRCLE")
@@ -196,11 +223,11 @@ export function buildSceneItems(map, opts = {}) {
           .strokeWidth(unit * 0.03)
           .layer("PROP")
           .position(P([l.x, l.y]))
-          .visible(false)
+          .visible(torch?.visible === true)
           .locked(false)
-          .name(`Light ${l.radius} ft: right-click, Create Torchlight`)
+          .name(torch ? `Light ${l.radius} ft` : `Light ${l.radius} ft: right-click, Create Torchlight`)
           .description(`Set Smoke's vision range to ${l.radius}.`)
-          .metadata(meta(map, "light", { [`${PLUGIN}/lightRadius`]: l.radius }))
+          .metadata(meta(map, "light", { [`${PLUGIN}/lightRadius`]: l.radius, ...(torch ? torchMeta(torch, l.radius) : {}) }))
           .build()
       );
     }
@@ -288,17 +315,18 @@ export async function createScene(map, onProgress = () => {}) {
     .build();
   const thumbCanvas = await renderMap(map, browserEnv, { placeholders: false, ppc: Math.max(8, Math.floor(512 / Math.max(map.width, map.height))) });
   const thumbnail = await toBlob(thumbCanvas, "image/jpeg", 0.8);
+  const torch = await importTorch();
   const scene = buildSceneUpload()
     .name(map.title)
     .baseMap(image)
-    .items([...buildSceneItems(map), ...(await libraryItems())])
+    .items([...buildSceneItems(map, { torch }), ...(await libraryItems())])
     .fogFilled(true)
     .gridScale(map.scale || "5ft")
     .thumbnail(thumbnail)
     .build();
   onProgress("Choose a folder in the Owlbear dialog to save the scene.", 0.95);
   const done = await upload(() => OBR.assets.uploadScenes([scene]));
-  const tail = getFogSystem() === "smoke" ? " Lights are hidden markers: right-click each, Create Torchlight." : "";
+  const tail = getFogSystem() !== "smoke" ? "" : torch ? " Its torches are already lit." : " Lights are hidden markers: make one a torchlight (right-click, Create Torchlight), then press Light all torches.";
   onProgress((done ? "Scene uploaded. Open it from your Owlbear scenes." : "Owlbear's upload window is open: pick a folder there to finish.") + tail, 1);
 }
 
@@ -335,8 +363,46 @@ export async function addToSelectedMap(map, onProgress = () => {}) {
   const unit = imgPx * sx;
   const removed = await removeMapItems(map.id);
   onProgress(removed ? `Replacing ${removed} old items…` : "Adding walls, doors and lights…", 0.5);
-  await OBR.scene.items.addItems(buildSceneItems(map, { origin, unit }));
+  await OBR.scene.items.addItems(buildSceneItems(map, { origin, unit, torch: await importTorch() }));
   onProgress("Done. Walls, doors, lights, markers and hazards are on the map.", 1);
+}
+
+// Copy one hand-made torchlight to the scene's light markers (or to the selected ones)
+const LIGHT_BATCH = 40;
+async function updateLights(list, fn, onProgress, label) {
+  for (let i = 0; i < list.length; i += LIGHT_BATCH) {
+    onProgress(`${label} ${Math.min(i + LIGHT_BATCH, list.length)} of ${list.length}…`, 0.1 + 0.85 * (i / list.length));
+    await OBR.scene.items.updateItems(list.slice(i, i + LIGHT_BATCH).map((x) => x.id), (items) => { for (const it of items) fn(it); });
+  }
+}
+const some = (n) => `${n} torch${n === 1 ? "" : "es"}`;
+
+export async function lightTorches(onProgress = () => {}) {
+  if (!(await OBR.scene.isReady())) throw new Error("Open the map's scene first.");
+  const items = await OBR.scene.items.getItems();
+  const selection = (await OBR.player.getSelection()) || [];
+  const { scope, markers } = targetLights(items, selection);
+  if (!markers.length) throw new Error("This scene has no light markers from Battle Maps. Make the scene with New scene, or use Walls → selected map.");
+  const found = findTorch(items, selection);
+  const torch = found || (await getTorch());
+  if (!torch) throw new Error("Make one torchlight first so its settings can be copied: right-click any light marker, choose Create Torchlight, then press Light all torches again. You only do this once.");
+  if (found) await saveTorch(found);
+  const list = markers.filter((m) => !isDecorative(m));
+  await updateLights(list, (it) => lightItem(it, torch), onProgress, "Lighting");
+  const skipped = markers.length - list.length;
+  onProgress(`Lit ${some(list.length)}${scope === "selected" ? " (the selected ones)" : ""}${skipped ? `, skipped ${skipped} named decorative` : ""}. Later maps arrive lit.`, 1);
+}
+
+export async function putOutTorches(onProgress = () => {}) {
+  if (!(await OBR.scene.isReady())) throw new Error("Open the map's scene first.");
+  const items = await OBR.scene.items.getItems();
+  const found = findTorch(items);
+  if (found) await saveTorch(found); // so they can be lit again
+  const { scope, markers } = targetLights(items, (await OBR.player.getSelection()) || []);
+  const list = markers.filter(isLit);
+  if (!list.length) return onProgress("No lit torches from Battle Maps here.", 1);
+  await updateLights(list, putOutItem, onProgress, "Putting out");
+  onProgress(`Put out ${some(list.length)}${scope === "selected" ? " (the selected ones)" : ""}.`, 1);
 }
 
 // Room-wide switch for the animated overlays (read by every player's background)

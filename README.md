@@ -35,11 +35,21 @@ You get `something.battlemap.json`. In Owlbear open **Battle Maps → Import fil
 **Paste JSON**), then press **New scene** on the map. Pick a folder in the dialog and the
 scene appears in your scene list with the map, grid, fog, walls, doors and windows.
 
-**Lights with Smoke & Spectre:** they arrive as hidden markers on the light sources.
-Right-click one and choose **Create Torchlight** (set the range shown in its name). Smoke
-doesn't publish how it stores torchlights, so the extension can't switch them on itself.
-For lights that are already on, use **⋯ → Download .dd2vtt** instead and load that file
-with Smoke & Spectre's **Import** (format UVTT).
+**Lights with Smoke & Spectre:** they arrive as hidden markers on the light sources. Smoke
+doesn't publish how it stores torchlights, so the extension copies one you made:
+
+1. Once: right-click any light marker and choose **Create Torchlight**.
+2. Press **Light all torches** in the popover. Every light marker gets the same settings with its
+   own range.
+
+The settings are remembered (in this browser and in the room), so with **Light new maps** ticked
+later maps arrive lit. Select several markers first to light, or **Put out**, only those; that
+helps on a big map, where every lit torch is more work for the fog. To change how torches look,
+adjust one in Smoke's panel, select it and press **Light all torches** again. Markers with
+"decorative" in their name are skipped, and `"fogLight": false` on an object or light in the map
+file keeps its painted glow without making a marker. If a hidden torchlight doesn't shine, show
+that marker and press the button again: the others copy that too.
+**⋯ → Download .dd2vtt** with Smoke's **Import** (format UVTT) also makes real torchlights.
 
 **Edit:** press **Edit** on any map (or **New map**) to open the editor full screen.
 It also works on its own at `https://runemaster888-hue.github.io/battle-maps/`.

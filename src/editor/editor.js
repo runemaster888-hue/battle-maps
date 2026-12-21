@@ -1121,6 +1121,7 @@ function renderInspector() {
           field("Acts like", selectEl([["asset", "Nothing (just a picture)"], ...propOptions()], el.type, (v) => setField("type", v)), "A built-in object it stands for: gives its light, fog blocking and animation, and is drawn where the picture isn't available."),
           h("label", { class: "check" }, h("input", { type: "checkbox", checked: !!lightOn, onchange: (e) => setField("light", e.target.checked ? def.light || 20 : false) }), "Gives off light"),
           lightOn ? field("Light radius (ft)", h("input", { type: "number", step: 5, min: 5, value: typeof el.light === "number" ? el.light : def.light, onchange: (e) => setField("light", +e.target.value) })) : null,
+          lightOn ? h("label", { class: "check", title: "Off: painted glow and flicker only, no light marker in Owlbear (saves fog performance)" }, h("input", { type: "checkbox", checked: el.fogLight !== false, onchange: (e) => setField("fogLight", e.target.checked ? undefined : false) }), "Reveals fog in Owlbear") : null,
           field("Blocks sight in fog", selectEl([["", "Default"], ["yes", "Yes"], ["no", "No"]], el.sight === true ? "yes" : el.sight === false ? "no" : "", (v) => setField("sight", v === "" ? undefined : v === "yes"))),
           order);
         break;
@@ -1132,13 +1133,15 @@ function renderInspector() {
           el.color ? h("button", { onclick: () => setField("color", undefined) }, "Default colour") : null),
         h("label", { class: "check" }, h("input", { type: "checkbox", checked: !!lightOn, onchange: (e) => setField("light", e.target.checked ? def.light || 20 : false) }), "Gives off light"),
         lightOn ? field("Light radius (ft)", h("input", { type: "number", step: 5, min: 5, value: typeof el.light === "number" ? el.light : def.light, onchange: (e) => setField("light", +e.target.value) })) : null,
+          lightOn ? h("label", { class: "check", title: "Off: painted glow and flicker only, no light marker in Owlbear (saves fog performance)" }, h("input", { type: "checkbox", checked: el.fogLight !== false, onchange: (e) => setField("fogLight", e.target.checked ? undefined : false) }), "Reveals fog in Owlbear") : null,
         field("Blocks sight in fog", selectEl([["", "Default"], ["yes", "Yes"], ["no", "No"]], el.sight === true ? "yes" : el.sight === false ? "no" : "", (v) => setField("sight", v === "" ? undefined : v === "yes"))),
         order);
       break;
     }
     case "lights":
       add(box, h("div", { class: "row4" }, field("X", numInput(el, "x", { step: 0.25 })), field("Y", numInput(el, "y", { step: 0.25 })), field("Radius ft", numInput(el, "radius", { step: 5, min: 5 }))),
-        field("Colour", h("input", { type: "color", value: el.color, onchange: (e) => setField("color", e.target.value) })));
+        field("Colour", h("input", { type: "color", value: el.color, onchange: (e) => setField("color", e.target.value) })),
+        h("label", { class: "check", title: "Off: painted glow only, no light marker in Owlbear (saves fog performance)" }, h("input", { type: "checkbox", checked: el.fogLight !== false, onchange: (e) => setField("fogLight", e.target.checked ? undefined : false) }), "Reveals fog in Owlbear"));
       break;
     case "areas":
       add(box, h("div", { class: "row4" }, field("Key", textInput(el, "key")), field("X", numInput(el, "x")), field("Y", numInput(el, "y"))),

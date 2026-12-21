@@ -71,7 +71,8 @@ lava cavern, arena). Start from the closest one.
    under the location heading, add one line: `Map: <title> (<slug>.battlemap.json): keys A1–A5`.
    Tell Matt once (not every time) how to load it: Owlbear → Battle Maps → Import file (or
    Paste JSON) → New scene; or open it in the editor to tweak first. Lights then arrive as hidden
-   markers he turns on with right-click → Create Torchlight. Tokens come in with the map;
+   markers: once, he makes one a torchlight (right-click → Create Torchlight) and presses **Light
+   all torches** in Battle Maps; after that, new maps arrive lit. Tokens come in with the map;
    in Owlbear he opens Battle Tokens → Place at markers (first time per token, Owlbear asks for
    an upload folder and he picks the uploaded pictures once).
 

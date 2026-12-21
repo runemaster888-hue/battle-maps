@@ -200,11 +200,13 @@ function normalizeOne(list, el, warn, where) {
       el.w = Math.max(0.25, num(el.w, d.w)); el.h = Math.max(0.25, num(el.h, d.h));
       el.rotation = num(el.rotation, 0);
       if (el.light != null && el.light !== false) el.light = num(el.light, d.light || 30);
+      if (el.fogLight !== false) delete el.fogLight; // false: decorative, no light in the fog extension
       return null;
     }
     case "lights": {
       el.x = num(el.x, 0); el.y = num(el.y, 0); el.radius = Math.max(5, num(el.radius, 30));
       el.color = typeof el.color === "string" ? el.color : "#ffc070";
+      if (el.fogLight !== false) delete el.fogLight;
       return null;
     }
     case "areas": {

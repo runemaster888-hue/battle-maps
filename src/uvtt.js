@@ -22,7 +22,7 @@ export async function buildUvtt(map, env, encodePng, { ppc = uvttPpc(map), onPro
     objects_line_of_sight: g.objects.map((l) => l.map(pt)),
     portals: g.portals,
     environment: { baked_lighting: true, ambient_light: "ffffffff" },
-    lights: collectLights(map).map((l) => ({
+    lights: collectLights(map).filter((l) => l.fogLight !== false).map((l) => ({
       position: { x: l.x, y: l.y },
       range: l.radius / 5,
       intensity: 1,

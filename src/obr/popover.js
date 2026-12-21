@@ -7,7 +7,7 @@ import { normalizeToken } from "../tokens/spec.js";
 import { resolveLibrary } from "../tokens/rules.js";
 const importTokens = tlib.importTokens;
 import * as assets from "../assets/library.js";
-import { createScene, uploadMapImage, addToSelectedMap, removeMapItems, browserEnv, downloadUvtt, getFogSystem, setFogSystem, FOG_SYSTEMS, getAnimationsOn, setAnimationsOn, getAreaKeysOn, setAreaKeysOn } from "./import.js";
+import { createScene, uploadMapImage, addToSelectedMap, removeMapItems, browserEnv, downloadUvtt, getFogSystem, setFogSystem, FOG_SYSTEMS, getAnimationsOn, setAnimationsOn, getAreaKeysOn, setAreaKeysOn, getAutoLight, setAutoLight, lightTorches, putOutTorches } from "./import.js";
 import { renderMap } from "../render.js";
 import { lintMap } from "../geometry.js";
 
@@ -183,6 +183,11 @@ function buildUi() {
     file, paste,
     h("div", { class: "fogsys" }, h("span", {}, "Fog extension"),
       ...Object.entries(FOG_SYSTEMS).map(([k, label]) => h("button", { "data-fog": k, class: getFogSystem() === k ? "on" : "", onclick: () => { setFogSystem(k); updateFog(); } }, label))),
+    h("div", { class: "fogsys torches", id: "torches" }, h("span", {}, "Torches"),
+      h("button", { title: "Copies one torchlight you made by hand to every light marker in this scene, each with its own range. Select several markers first to light only those. Markers with “decorative” in their name are skipped.", onclick: () => run("Lighting torches…", lightTorches) }, "Light all torches"),
+      h("button", { title: "Turns the light markers back into plain markers. Select several first to put out only those.", onclick: () => run("Putting out torches…", putOutTorches) }, "Put out"),
+      h("label", { title: "Once one torchlight has been copied, maps you add later arrive with their torches lit" },
+        h("input", { type: "checkbox", id: "autoLight", checked: getAutoLight(), onchange: (e) => setAutoLight(e.target.checked) }), "Light new maps")),
     h("label", { class: "animtoggle", title: "Flickering flames, shimmering water, crawling lava and pulsing crystals for everyone in the room" },
       h("input", { type: "checkbox", id: "animOn", onchange: (e) => setAnimationsOn(e.target.checked) }), "Animated overlays"),
     h("label", { class: "animtoggle", title: "Off: the guide's area keys (A1, A2…) stay in the map file and editor but don't come into Owlbear" },
@@ -196,9 +201,10 @@ function buildUi() {
 function updateFog() {
   const fog = getFogSystem();
   document.querySelectorAll(".fogsys button").forEach((b) => b.classList.toggle("on", b.dataset.fog === fog));
+  $("#torches").hidden = fog !== "smoke";
   const foot = $("#foot");
   foot.innerHTML = "";
-  if (fog === "smoke") foot.append("Walls, doors and windows come in as ", h("b", {}, "Smoke & Spectre"), " vision lines. Lights come in as hidden markers: right-click one and choose Create Torchlight. For lights made automatically, use ⋯ → Download .dd2vtt and Smoke's Import instead. Markers and hazards are hidden, so only the GM sees them; area keys stay out of the scene unless switched on above.");
+  if (fog === "smoke") foot.append("Walls, doors and windows come in as ", h("b", {}, "Smoke & Spectre"), " vision lines. Lights come in as hidden markers. The first time, right-click one and choose Create Torchlight, then press Light all torches; after that, new maps arrive lit. Markers and hazards are hidden, so only the GM sees them; area keys stay out of the scene unless switched on above.");
   else foot.append("Walls, doors and lights need Owlbear's ", h("b", {}, "Dynamic Fog"), " extension. Markers and hazards come in hidden, so only the GM sees them; area keys stay out of the scene unless switched on above.");
 }
 

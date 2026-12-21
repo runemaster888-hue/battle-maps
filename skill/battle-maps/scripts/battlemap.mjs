@@ -891,6 +891,7 @@ function normalizeOne(list, el, warn, where) {
       el.h = Math.max(0.25, num2(el.h, d.h));
       el.rotation = num2(el.rotation, 0);
       if (el.light != null && el.light !== false) el.light = num2(el.light, d.light || 30);
+      if (el.fogLight !== false) delete el.fogLight;
       return null;
     }
     case "lights": {
@@ -898,6 +899,7 @@ function normalizeOne(list, el, warn, where) {
       el.y = num2(el.y, 0);
       el.radius = Math.max(5, num2(el.radius, 30));
       el.color = typeof el.color === "string" ? el.color : "#ffc070";
+      if (el.fogLight !== false) delete el.fogLight;
       return null;
     }
     case "areas": {
@@ -3457,13 +3459,13 @@ var FONT = '"DejaVu Sans", "Segoe UI", Roboto, system-ui, sans-serif';
 var WATERY = /* @__PURE__ */ new Set(["water", "deepwater", "marsh"]);
 function collectLights(map2) {
   const out2 = [];
-  for (const l of map2.lights) out2.push({ x: l.x, y: l.y, radius: l.radius, color: l.color, id: l.id });
+  for (const l of map2.lights) out2.push({ x: l.x, y: l.y, radius: l.radius, color: l.color, id: l.id, fogLight: l.fogLight });
   for (const o of map2.objects) {
     const def = PROPS[o.type];
     if (o.light === false) continue;
     const radius = typeof o.light === "number" ? o.light : def.light;
     if (!radius) continue;
-    out2.push({ x: o.x, y: o.y, radius, color: o.lightColor || def.lightColor || "#ffc070", id: o.id });
+    out2.push({ x: o.x, y: o.y, radius, color: o.lightColor || def.lightColor || "#ffc070", id: o.id, fogLight: o.fogLight });
   }
   return out2;
 }
@@ -4305,7 +4307,7 @@ async function buildUvtt(map2, env, encodePng, { ppc: ppc2 = uvttPpc(map2), onPr
     objects_line_of_sight: g.objects.map((l) => l.map(pt2)),
     portals: g.portals,
     environment: { baked_lighting: true, ambient_light: "ffffffff" },
-    lights: collectLights(map2).map((l) => ({
+    lights: collectLights(map2).filter((l) => l.fogLight !== false).map((l) => ({
       position: { x: l.x, y: l.y },
       range: l.radius / 5,
       intensity: 1,
