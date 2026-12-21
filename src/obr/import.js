@@ -1,6 +1,7 @@
 // Turning a battle map into an Owlbear Rodeo scene: the rendered map image,
 // Dynamic Fog walls/doors/lights, and GM-only markers and hazards (area keys only if switched on).
 
+import { libraryItems } from "../tokens/sync.js";
 import OBR, { buildSceneUpload, buildImageUpload, buildCurve, buildText, buildShape, isImage } from "@owlbear-rodeo/sdk";
 import { renderMap, collectLights } from "../render.js";
 import { browserTexturePack } from "../photos.js";
@@ -290,7 +291,7 @@ export async function createScene(map, onProgress = () => {}) {
   const scene = buildSceneUpload()
     .name(map.title)
     .baseMap(image)
-    .items(buildSceneItems(map))
+    .items([...buildSceneItems(map), ...(await libraryItems())])
     .fogFilled(true)
     .gridScale(map.scale || "5ft")
     .thumbnail(thumbnail)

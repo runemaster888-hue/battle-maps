@@ -347,7 +347,7 @@ export async function resolveLibrary(lib, normalize, thumb) {
     const out = normalize(r.token);
     let th = "";
     try { if (thumb) th = await thumb(out); } catch {}
-    lib.saveToken(out, th);
+    lib.saveToken(out, th, { auto: true });
     if (r.missing) missing.push(r.missing); else resolved++;
   }
   return { resolved, missing };

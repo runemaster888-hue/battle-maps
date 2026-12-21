@@ -1,0 +1,16 @@
+<!doctype html><html><body style="margin:0;background:#1e2130">
+<iframe id="f" style="width:380px;height:860px;border:0;background:#262a3c"></iframe><iframe id="b" style="display:none"></iframe>
+<script>
+// Fake Owlbear host whose scene lives in the test (window.srv), so two browsers can share it
+const origin = location.origin, q = new URLSearchParams(location.search);
+const frames = [];
+const boot = (el, src) => { frames.push(el); el.src = `${src}?obrref=` + btoa(origin + " room1"); el.onload = () => setTimeout(() => el.contentWindow.postMessage({ id: "OBR_READY", data: { ref: "r1", userId: "u1" } }, origin), 200); };
+if (q.get("popover") !== "0") boot(document.getElementById("f"), "popover.html");
+if (q.get("bg") !== "0") boot(document.getElementById("b"), "background.html");
+window.emit = (id, data) => frames.forEach((f) => f.contentWindow.postMessage({ id, data }, origin));
+window.addEventListener("message", async (e) => {
+  const m = e.data; if (!m || !m.id || !m.nonce) return;
+  const data = await window.srv(m.id, JSON.stringify(m.data || {}));
+  e.source.postMessage({ id: `${m.id}_${data.error ? "ERROR" : "RESPONSE"}${m.nonce}`, data: data.error ? new Error(data.error) : data }, origin);
+});
+</script></body></html>

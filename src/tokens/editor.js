@@ -3,9 +3,9 @@
 
 import OBR from "@owlbear-rodeo/sdk";
 import { ALLEGIANCE, SIZES, BODIES, CHOICES, LOOK_FIELDS, PALETTES, PRESETS } from "./catalog.js";
-import { normalizeToken, normalizePack, newToken, randomize, PACK_FORMAT } from "./spec.js";
+import { normalizeToken, normalizePack, newToken, randomize } from "./spec.js";
 import * as tlib from "./library.js";
-import { drawToken, loadImage, placeAtView, uploadTokens, pickExisting, unlinked } from "./obr.js";
+import { assetPicture, drawToken, loadImage, placeAtView, uploadTokens, pickExisting, unlinked } from "./obr.js";
 import { toForgeTemplate } from "./forge.js";
 import { monsterToken, monsterSheet, lookFor, resolveLibrary } from "./rules.js";
 import { monsterBrowser, entryBrowser, creditsDialog } from "./rulesui.js";
@@ -95,7 +95,8 @@ async function save() {
   const t = S.token;
   if (!t || S.placeholder) return; // the blank token shown after "Clear all" isn't saved until you change it
   let thumb = null;
-  try { thumb = (await drawToken(t, { px: 96 })).toDataURL("image/png"); } catch {}
+  // without the asset folder here, keep the thumbnail we have rather than the stand-in look
+  try { if (t.art !== "asset" || (await assetPicture(t).catch(() => null))) thumb = (await drawToken(t, { px: 96 })).toDataURL("image/png"); } catch {}
   tlib.saveToken(t, thumb);
   try { localStorage.setItem("battle-tokens:last", t.id); } catch {}
   S.dirty = false;
@@ -117,7 +118,7 @@ function rename(name) {
   // keep ids readable for new, untouched tokens; once placed on a map the id stays put
   if (fresh !== old && !S.token.placed) {
     const id = tlib.uniqueTokenId(fresh);
-    tlib.deleteToken(old);
+    tlib.renameToken(old, id);
     S.token.id = id;
     scheduleSave();
   }
@@ -204,6 +205,7 @@ async function choosePicture(file) {
 
 // ---------------------------------------------------------------- panels
 
+const thumbOf = (e) => e.thumb || ((e.pic || e.token.art === "asset") && tlib.getOwlbearImage(e)?.image.url) || "";
 function renderLibrary() {
   const box = $("#lib");
   box.innerHTML = "";
@@ -212,7 +214,7 @@ function renderLibrary() {
   if (!list.length) box.append(h("p", { class: "help" }, q ? "No tokens match." : "No tokens yet."));
   for (const e of list) {
     box.append(h("button", { class: "tok" + (S.token?.id === e.id ? " on" : ""), title: e.name, onclick: async () => { await save(); load(tlib.getToken(e.id)); } },
-      e.thumb ? h("img", { src: e.thumb, alt: "" }) : h("span", { class: "nothumb" }),
+      thumbOf(e) ? h("img", { src: thumbOf(e), alt: "" }) : h("span", { class: "nothumb" }),
       h("span", { class: "tok-name" }, e.name),
       h("small", { style: `color:${ALLEGIANCE[e.allegiance]?.ring || "#999"}` }, ALLEGIANCE[e.allegiance]?.label || "")));
   }
@@ -222,7 +224,7 @@ function renderLibrary() {
 function clearAllDialog() {
   const n = tlib.listTokens().length;
   if (!n) { toast("Your token library is already empty."); return; }
-  dialog("Clear all tokens", h("p", {}, `Delete all ${n} token${n === 1 ? "" : "s"} from your library? Tokens already in your Owlbear scenes stay, and pictures you uploaded stay in Owlbear's image library.`), [
+  dialog("Clear all tokens", h("p", {}, `Delete all ${n} token${n === 1 ? "" : "s"} from your library, on all your computers? Tokens already in your Owlbear scenes stay, and pictures you uploaded stay in Owlbear's image library.`), [
     ["Cancel"],
     ["Clear all", () => {
       const prev = S.placeholder ? null : S.token?.id;
@@ -373,7 +375,7 @@ function renderInspector() {
       const all = tlib.listTokens();
       if (!confirm(`Set ring “${t.ring}” and background ${t.background ? "on" : "off"} on all ${all.length} tokens?`)) return;
       for (const e of all) { const x = tlib.getToken(e.id); if (!x) continue; x.ring = t.ring; x.background = t.background; tlib.saveToken(normalizeToken(x), null); }
-      for (const e of tlib.listTokens()) { const x = tlib.getToken(e.id); drawToken(x, { px: 96 }).then((c) => tlib.saveToken(x, c.toDataURL("image/png"))).catch(() => {}); }
+      for (const e of tlib.listTokens()) { const x = tlib.getToken(e.id); drawToken(x, { px: 96 }).then((c) => tlib.saveThumb(x, c.toDataURL("image/png"))).catch(() => {}); }
       toast(`Updated ${all.length} tokens.`); renderLibrary();
     } }, "Apply ring and background to all tokens"),
     t.ring !== "none" ? h("div", { class: "row-color" },
@@ -467,13 +469,13 @@ function importDialog() {
     ["Cancel"],
     ["Import", () => {
       try {
-        const { pack, warnings } = tlib.parseTokenText(ta.value);
-        const { added, kept } = tlib.importTokens(pack.tokens, { replace: $("#replace").checked });
+        const { pack, warnings, images } = tlib.parseTokenText(ta.value);
+        const { added, kept } = tlib.importTokens(pack.tokens, { replace: $("#replace").checked, images });
         renderLibrary();
         if (added.length) load(tlib.getToken(added[0]));
         toast(`Added ${added.length} token(s)${kept.length ? `, kept your ${kept.length} existing` : ""}${warnings.length ? ` · ${warnings[0]}` : ""}`, warnings.length ? "warn" : "");
         fillMonsters().then(() => {
-          for (const id of added) tlib.getToken(id) && drawToken(tlib.getToken(id), { px: 96 }).then((c) => tlib.saveToken(tlib.getToken(id), c.toDataURL("image/png"))).catch(() => {});
+          for (const id of added) { const x = tlib.getToken(id); if (x) drawToken(x, { px: 96 }).then((c) => tlib.saveThumb(x, c.toDataURL("image/png"))).catch(() => {}); }
         });
       } catch (e) { toast(e.message, "error"); return false; }
     }, "primary"],
@@ -520,8 +522,7 @@ async function assetDialog() {
 }
 
 function exportPack() {
-  const tokens = tlib.listTokens().map((e) => tlib.getToken(e.id));
-  download(new Blob([JSON.stringify({ format: PACK_FORMAT, title: "Battle Tokens", tokens }, null, 2)], { type: "application/json" }), "battle-tokens.json");
+  download(new Blob([JSON.stringify(tlib.exportLibrary(), null, 2)], { type: "application/json" }), "battle-tokens.json");
 }
 
 async function downloadPngs() {
@@ -583,7 +584,8 @@ function buildUi() {
     h("input", { type: "file", id: "pic", accept: "image/*", style: "display:none", onchange: (e) => { choosePicture(e.target.files[0]); e.target.value = ""; } }),
     h("div", { id: "toasts" }));
   bindPan();
-  tlib.onTokensChange(() => renderLibrary());
+  let refresh = 0;
+  tlib.onTokensChange(() => { clearTimeout(refresh); refresh = setTimeout(renderLibrary, 80); });
 }
 
 // Tokens that name an SRD/open-book monster get their sheet filled the first time we see them
@@ -598,13 +600,14 @@ async function fillMonsters() {
 async function start() {
   buildUi();
   const params = new URLSearchParams(location.search);
-  let t = null;
+  let t = null, blank = false;
   const want = params.get("token") || (() => { try { return localStorage.getItem("battle-tokens:last"); } catch { return null; } })();
   if (params.get("new")) { t = newToken(params.get("new") === "1" ? "bandit" : params.get("new")); t.id = tlib.uniqueTokenId(t.id); }
   else if (want && tlib.getToken(want)) t = tlib.getToken(want);
   else if (tlib.listTokens().length) t = tlib.getToken(tlib.listTokens()[0].id);
-  else { t = newToken("cultist"); }
-  load(t);
+  else blank = true;
+  // an empty library gets an unsaved token to start from (saved once you change it)
+  load(t || newToken("cultist"), { placeholder: blank });
   save().then(renderLibrary).then(fillMonsters);
 }
 

@@ -132,6 +132,14 @@ picture** frames your own art instead (drag to move, scroll to zoom).
   the token's picture to your Owlbear images (Owlbear asks for a folder) and then **Pick
   uploaded** links it. Nothing uploads by itself. The link stays when you change the token's
   look (the card says so; **⋯ → Upload picture again** if you want the new look in Owlbear).
+- **On more than one computer:** every scene you open as GM keeps a packed copy of your token
+  library (a few hidden, locked items; about 25 kB for 60 tokens). Open that scene on another
+  computer and its tokens, stat blocks and Owlbear art links appear there; edits, new tokens
+  and deletions travel back the same way, newest version wins. Scenes made with **New scene**
+  carry it from the start. The box above the search says whether the library is stored and which
+  tokens still need Owlbear art: link those on the computer that has your asset folder, since
+  the folder itself doesn't travel. **Save file** / **Import file** moves the library by hand.
+  Players' browsers receive the hidden items like any other hidden item in a scene.
 - **Anywhere else:** the editor works on its own at
   `https://runemaster888-hue.github.io/battle-maps/tokens/editor.html`, and **Download PNG**
   saves the token (a group downloads numbered copies) for any VTT.
@@ -193,5 +201,7 @@ npx esbuild tools/cli.mjs --bundle --platform=node --format=esm --external:@napi
 
 The format is documented in `skill/battle-maps/references/format.md`.
 
-Maps and tokens are stored in the browser's local storage, per browser. Use **Save file** /
-**Download JSON** (maps) and **Export all** (tokens) to move them between computers.
+Maps and tokens are stored in the browser's local storage, per browser. Tokens are shared
+between the GM's computers through Owlbear scenes (`src/tokens/sync.js`, merge rules in
+`src/tokens/library.js`; `python3 tests/sync_test.py` runs two fake computers). Maps aren't:
+use **Save file** / **Download JSON** to move one.

@@ -84,6 +84,21 @@ export async function pickExisting(token) {
   return true;
 }
 
+// Link several tokens in one go: the GM ticks their pictures in Owlbear's picker and each is
+// matched by the description its upload carried, or by name. Returns the tokens linked.
+export async function pickMany(tokens) {
+  let picked = [];
+  try { picked = (await OBR.assets.downloadImages(true, "", "CHARACTER")) || []; } catch { picked = []; }
+  const linked = [];
+  for (const t of tokens) {
+    const d = picked.find((p) => p.description === descOf(t)) || picked.find((p) => (p.name || "").trim().toLowerCase() === t.name.trim().toLowerCase());
+    if (!d) continue;
+    setOwlbearImage(t, { image: d.image, grid: d.grid, name: d.name });
+    linked.push(t);
+  }
+  return linked;
+}
+
 // Tokens that don't have Owlbear art linked yet
 export const unlinked = (tokens) => tokens.filter((t) => !getOwlbearImage(t));
 export const needsUpload = unlinked;

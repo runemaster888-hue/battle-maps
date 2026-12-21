@@ -17,7 +17,7 @@ cpSync("public", out, { recursive: true });
 cpSync("examples", `${out}/examples`, { recursive: true });
 writeFileSync(`${out}/.nojekyll`, "");
 await build({
-  entryPoints: { editor: "src/editor/editor.js", popover: "src/obr/popover.js", background: "src/obr/background.js", "tokens/editor": "src/tokens/editor.js", "tokens/popover": "src/tokens/popover.js" },
+  entryPoints: { editor: "src/editor/editor.js", popover: "src/obr/popover.js", background: "src/obr/background.js", "tokens/editor": "src/tokens/editor.js", "tokens/popover": "src/tokens/popover.js", "tokens/background": "src/tokens/background.js" },
   outdir: out,
   bundle: true,
   format: "esm",

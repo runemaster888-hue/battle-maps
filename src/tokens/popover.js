@@ -8,7 +8,8 @@ import { ALLEGIANCE, SIZES } from "./catalog.js";
 import { toForgeTemplate } from "./forge.js";
 import { normalizeToken } from "./spec.js";
 import { resolveLibrary } from "./rules.js";
-import { drawToken, uploadTokens, pickExisting, unlinked, placeAtView, encounterMarkers, placeEncounter, syncStats, TOKEN_KEY } from "./obr.js";
+import { startSync } from "./sync.js";
+import { drawToken, uploadTokens, pickExisting, pickMany, unlinked, placeAtView, encounterMarkers, placeEncounter, syncStats, TOKEN_KEY } from "./obr.js";
 
 const MODAL_ID = "io.github.runemaster888-hue.battle-tokens/editor";
 const HIDE_KEY = "battle-tokens:hide-enemies";
@@ -105,6 +106,14 @@ async function pickFor(t) {
   await finishIfReady();
 }
 
+async function pickAll() {
+  const w = readWait();
+  const waiting = unlinked((w?.uploaded || []).map((id) => tlib.getToken(id)).filter(Boolean));
+  const linked = await pickMany(waiting);
+  status(linked.length ? `Linked ${linked.length} of ${waiting.length}.` : "None of the picked pictures matched these tokens.", linked.length ? "ok" : "warn");
+  await finishIfReady();
+}
+
 function renderLink() {
   const box = $("#link");
   if (!box) return;
@@ -125,6 +134,7 @@ function renderLink() {
       up.has(t.id) ? null : h("button", { title: "Upload this token's picture to your Owlbear images", onclick: () => run("Uploading…", () => uploadFor([t])) }, "Upload"))),
     h("div", { class: "actions" },
       missing.filter((t) => !up.has(t.id)).length > 1 ? h("button", { onclick: () => run("Uploading…", () => uploadFor(missing.filter((t) => !up.has(t.id)))) }, "Upload all") : null,
+      missing.filter((t) => up.has(t.id)).length > 1 ? h("button", { class: "primary", title: "Tick all of them in Owlbear's picker; each is matched to its token", onclick: () => run("Tick the uploaded pictures in Owlbear's image picker.", pickAll) }, "Pick all uploaded") : null,
       h("button", { onclick: () => { saveWait(null); status(""); } }, "Cancel")));
 }
 
@@ -167,9 +177,9 @@ function openEditor(id, preset) {
 }
 
 function importText(text) {
-  const { pack, warnings } = tlib.parseTokenText(text);
-  const { added, kept } = tlib.importTokens(pack.tokens);
-  fillMonsters().then(() => { for (const id of added) { const t = tlib.getToken(id); drawToken(t, { px: 96 }).then((c) => tlib.saveToken(t, c.toDataURL("image/png"))).catch(() => {}); } });
+  const { pack, warnings, images } = tlib.parseTokenText(text);
+  const { added, kept } = tlib.importTokens(pack.tokens, { images });
+  fillMonsters().then(renderList);
   status(`Added ${added.length} token(s)${kept.length ? `; ${kept.length} already in your library (kept yours)` : ""}.${warnings.length ? ` ${warnings[0]}` : ""}`, warnings.length ? "warn" : "ok");
   renderList();
 }
@@ -210,11 +220,38 @@ async function renderEncounter() {
     h("div", { class: "actions" }, h("button", { class: placed ? "" : "primary", onclick: () => run("Placing encounter…", placeAll) }, `${placed ? "Place again" : "Place"} at ${markers.length} marker${markers.length > 1 ? "s" : ""}`)));
 }
 
+// On a computer without the asset folder (or the GM's own picture), show the linked Owlbear art
+const picOf = (e) => e.thumb || ((e.pic || e.token.art === "asset") && tlib.getOwlbearImage(e)?.image.url) || "";
+
 const thumbing = new Set();
+let thumbLine = Promise.resolve();
 function queueThumb(t) {
-  if (thumbing.has(t.id)) return;
-  thumbing.add(t.id);
-  drawToken(t, { px: 96 }).then((c) => tlib.saveToken(t, c.toDataURL("image/png"))).catch(() => {});
+  const key = `${t.id}:${tlib.renderHash(t)}`;
+  if (thumbing.has(key)) return;
+  thumbing.add(key);
+  // one at a time, with a breath between, so a whole library arriving doesn't freeze Owlbear
+  thumbLine = thumbLine.then(() => new Promise((r) => setTimeout(r, 10))).then(() => drawToken(t, { px: 96 })).then((c) => tlib.saveThumb(t, c.toDataURL("image/png"))).catch(() => {});
+}
+
+function saveFile() {
+  const a = h("a", { href: URL.createObjectURL(new Blob([JSON.stringify(tlib.exportLibrary(), null, 2)], { type: "application/json" })), download: "battle-tokens.json" });
+  document.body.append(a); a.click(); a.remove();
+}
+
+// What the sync is doing, and which tokens another computer couldn't place yet
+let synced = null, syncError = null;
+function renderSync() {
+  const box = $("#sync");
+  if (!box) return;
+  box.innerHTML = "";
+  const missing = unlinked(tlib.listTokens().map((e) => normalizeToken(e.token)));
+  box.classList.toggle("bad", !!syncError);
+  box.append(h("p", {}, syncError ? `Couldn't store the library in this scene (${syncError.message || syncError}). Use Save file here and Import file on the other computer.`
+    : synced ? `Library stored in this scene ✓ Open the scene on your other computer to get all ${synced.tokens} token${synced.tokens === 1 ? "" : "s"} there.`
+    : "Open a scene to share your library with your other computers."));
+  if (missing.length) box.append(h("p", { class: "todo" }, `${missing.length} token${missing.length === 1 ? " has" : "s have"} no Owlbear art yet. Link art on the computer you prep on.`),
+    h("button", { onclick: () => { needArt(missing, null); $("#link").scrollIntoView(); } }, "Link art now"));
+  box.hidden = !tlib.listTokens().length && !syncError;
 }
 
 // "Clear all" with a confirm step in place (no browser dialogs inside Owlbear) and an undo after
@@ -235,11 +272,12 @@ function renderList() {
   const list = all.filter((e) => !q || e.name.toLowerCase().includes(q));
   if (all.length) box.append(confirmClear
     ? h("div", { class: "libhead confirm" },
-      h("span", {}, `Delete all ${all.length} token${all.length === 1 ? "" : "s"} from your library?`),
+      h("span", {}, `Delete all ${all.length} token${all.length === 1 ? "" : "s"} from your library, on all your computers?`),
       h("button", { class: "danger", onclick: clearAll }, "Clear all"),
       h("button", { onclick: () => { confirmClear = false; renderList(); } }, "Cancel"))
     : h("div", { class: "libhead" },
       h("span", {}, `${all.length} token${all.length === 1 ? "" : "s"}`),
+      h("button", { title: "Save the whole library, with its Owlbear art links, as one file (Import file reads it back)", onclick: saveFile }, "Save file"),
       h("button", { class: "danger", title: "Delete every token in your library (tokens already in scenes stay)", onclick: () => { confirmClear = true; renderList(); } }, "Clear all")));
   else confirmClear = false;
   if (!list.length) {
@@ -247,8 +285,7 @@ function renderList() {
     return;
   }
   for (const e of list) {
-    const t = tlib.getToken(e.id);
-    if (!t) continue;
+    const t = normalizeToken(e.token);
     const countIn = h("input", { type: "number", min: 1, max: 30, value: t.count, class: "count", title: "How many" });
     const more = h("div", { class: "more", hidden: true },
       h("button", { onclick: async () => { const c = await drawToken(t, { px: 512 }); const a = h("a", { href: c.toDataURL("image/png"), download: `${t.id}.png` }); document.body.append(a); a.click(); a.remove(); } }, "Download PNG"),
@@ -259,9 +296,9 @@ function renderList() {
       h("button", { title: "Forge unit JSON (Forge's import format)", onclick: async () => { const text = JSON.stringify(toForgeTemplate(t), null, 2); try { await navigator.clipboard.writeText(text); status(`Forge JSON for ${t.name} copied.`, "ok"); } catch { const a = h("a", { href: URL.createObjectURL(new Blob([text], { type: "application/json" })), download: `${t.id}.forge.json` }); document.body.append(a); a.click(); a.remove(); status(`Saved ${t.id}.forge.json (the clipboard was blocked).`, "ok"); } } }, "Copy Forge JSON"),
       h("button", { class: "danger", onclick: () => { if (confirm(`Delete “${t.name}” from your token library?`)) { tlib.deleteToken(t.id); renderList(); } } }, "Delete"));
     const s = t.stats;
-    box.append(h("div", { class: "card" },
+    box.append(h("div", { class: "card", "data-id": t.id },
       h("div", { class: "row" },
-        e.thumb ? h("img", { src: e.thumb, alt: "" }) : (queueThumb(t), h("div", { class: "nothumb" })),
+        picOf(e) ? h("img", { src: picOf(e), alt: "" }) : (queueThumb(t), h("div", { class: "nothumb" })),
         h("div", { class: "meta" },
           h("b", { title: t.name }, t.name),
           h("small", { class: "art" }, !tlib.getOwlbearImage(t) ? "No Owlbear art linked yet" : tlib.artChanged(t) ? "Owlbear art linked · look changed since (⋯ to upload again)" : "Owlbear art linked ✓"),
@@ -298,6 +335,7 @@ function buildUi() {
     h("div", { id: "enc", class: "enc", hidden: true }),
     h("label", { class: "toggle", title: "Enemies arrive invisible to players; reveal them from Owlbear's context menu" },
       h("input", { type: "checkbox", checked: hideEnemies(), onchange: (e) => { try { localStorage.setItem(HIDE_KEY, e.target.checked ? "1" : "0"); } catch {} } }), "Place enemies hidden"),
+    h("div", { id: "sync", class: "sync", hidden: true }),
     h("input", { id: "search", placeholder: "Search tokens", oninput: renderList }),
     h("div", { id: "list" }),
     h("footer", {}, "Each token needs Owlbear art once: pick an image you already have in Owlbear, or upload the token's picture and then pick it. After that, placing is instant. Every token arrives as a Forge! unit with its full sheet: stats, senses, traits and actions."));
@@ -312,7 +350,22 @@ OBR.onReady(async () => {
   }
   renderList();
   fillMonsters();
-  tlib.onTokensChange(() => { renderList(); renderEncounter(); renderLink(); });
+  let refresh = 0;
+  tlib.onTokensChange((thumbId) => {
+    if (thumbId) { // just this card's picture
+      const e = tlib.listTokens().find((x) => x.id === thumbId), slot = document.querySelector(`.card[data-id="${thumbId}"] .nothumb`);
+      if (e?.thumb && slot) slot.replaceWith(h("img", { src: e.thumb, alt: "" }));
+      return;
+    }
+    clearTimeout(refresh);
+    refresh = setTimeout(() => { renderList(); renderEncounter(); renderLink(); renderSync(); }, 80);
+  });
+  renderSync();
+  startSync((r, e) => {
+    synced = r; syncError = e;
+    renderSync();
+    if (r?.added) { status(`Added ${r.added} token${r.added === 1 ? "" : "s"} from your other computer.`, "ok"); fillMonsters(); }
+  });
   renderLink();
   renderEncounter();
   let t = 0;
