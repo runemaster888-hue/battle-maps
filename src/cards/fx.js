@@ -1,4 +1,5 @@
 // Moving effects drawn on tokens: one small shader per token, built from its conditions.
+import { skin } from "./skins.js";
 const LIB = `
 uniform float time;
 uniform vec2 size;
@@ -50,12 +51,13 @@ export function sksl({ conds = [], conc = false, down = false }) {
   return `${LIB}half4 main(vec2 coord){ vec2 p=(coord/size)*2.0-1.0; float r=length(p); float a=atan(p.y,p.x); float t=time; vec4 o=vec4(0.0); ${parts.join("\n")} return half4(o); }`;
 }
 // Whose turn it is: a thin line of blue light running round the token, with two bright heads
-export const turnSksl = `${LIB}
+export const turnSksl = (id) => { const { halo, lo, hi, spark, more } = skin(id).fx; return `${LIB}
 half4 main(vec2 coord){ vec2 p=(coord-size*0.5)/(min(size.x,size.y)*0.5); float r=length(p), a=atan(p.y,p.x)/6.28318; float t=time; vec4 o=vec4(0.0);
   float line=0.935+0.0025*sin(a*37.7+t*2.3)+0.002*sin(a*69.1-t*3.1); float f=fract(2.0*a-t*0.55); float flow=pow(f,2.6)*smoothstep(1.0,0.965,f); float d=abs(r-line);
   float core=smoothstep(0.017,0.004,d), halo=smoothstep(0.062,0.0,d);
-  o=over(o,vec3(0.10,0.42,1.0),halo*(0.16+0.5*flow)); o=over(o,mix(vec3(0.22,0.58,1.0),vec3(0.88,0.97,1.0),flow*flow),core*(0.38+0.62*flow));
-  float g=ns(vec2(a*60.0,t*3.0)); o=over(o,vec3(0.8,0.94,1.0),smoothstep(0.03,0.0,d)*step(0.83,g)*flow*0.8); return half4(o); }`;
+  o=over(o,vec3(${halo}),halo*(0.16+0.5*flow)); o=over(o,mix(vec3(${lo}),vec3(${hi}),flow*flow),core*(0.38+0.62*flow));
+  ${more}
+  float g=ns(vec2(a*60.0,t*3.0)); o=over(o,vec3(${spark}),smoothstep(0.03,0.0,d)*step(0.83,g)*flow*0.8); return half4(o); }`; };
 // The moment a creature dies: a flash, then ash blowing off. `prog` runs 0 to 1.
 export const deathSksl = `${LIB}uniform float prog;
 half4 main(vec2 coord){ vec2 p=(coord/size)*2.0-1.0; float r=length(p); vec4 o=vec4(0.0); float n=ns(p*5.0+vec2(0.0,prog*3.0))*0.6+ns(p*13.0)*0.4;

@@ -1,0 +1,56 @@
+/* The themes besides steel. Each sets its colours and materials; the rules under them are shared.
+   --tex the frame, --page the inside, --tl… corner pieces, --stud what replaces rivets */
+@font-face{font-family:Metamorphous;font-weight:400;font-display:swap;src:url(fonts/metamorphous-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:"IM Fell DW Pica";font-weight:400;font-display:swap;src:url(fonts/im-fell-dw-pica-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:Fondamento;font-weight:400;font-display:swap;src:url(fonts/fondamento-latin-400-normal.woff2) format("woff2")}
+:root[data-theme=dragon]{--disp:Metamorphous,Alegreya,serif;--dw:400;--turn:#ff9238;
+--pri:#f0b341;--pri-ink:#2a0e06;--paper:#2a1517;--ground:#1a0d0f;--ink:#fbeedd;--soft:#cfb3a2;--good:#63b877;--bad:#ff6a48;
+--st1:#8a3a2e;--st2:#5a1e1e;--st3:#742a26;--lo:#2c0d10;--hi:#c77a4a;--edge:#160708;--well:#160a0c;--engrave:0 1px 1px #000a;
+--face:linear-gradient(180deg,#81332b,#5a1f1f 55%,#48171a);--row:linear-gradient(180deg,#4b2323,#371619);--row-soft:#dcc3b1;
+--tex:url(themes/dragon.webp);--texs:108px;--page:url(themes/dragon-in.webp);--pages:288px;--veil:#1c0509a6;--rim-ink:#ffe9c4;--cs:62px;--cs2:44px;
+--stud:url(themes/dragon-stud.svg);--tl:url(themes/dragon-tl.svg);--tr:url(themes/dragon-tr.svg);--bl:url(themes/dragon-bl.svg);--br:url(themes/dragon-br.svg)}
+:root[data-theme=grimoire]{--disp:"IM Fell DW Pica",Alegreya,serif;--dw:400;--turn:#b57d10;
+--pri:#2c4a9a;--pri-ink:#fff;--paper:#e6dbba;--ground:#d5c8a0;--ink:#2a2015;--soft:#5f5138;--good:#3f7d3c;--bad:#a83431;--temp:#2c5f9c;
+--st1:#3a6660;--st2:#23433f;--st3:#2e5550;--lo:#142b28;--hi:#7b9f97;--edge:#5a4a2a;--well:#f3ebd2;--engrave:none;
+--face:linear-gradient(180deg,#f2e6c0,#d9c690 55%,#c8b279);--row:linear-gradient(180deg,#f3ebd3,#e4d9b6);--row-soft:#5a4c33;
+--tex:url(themes/grimoire.webp);--texs:192px;--page:url(themes/grimoire-in.webp);--pages:384px;--veil:#0b1f1d59;--rim-ink:#f4e6bd;--cs:52px;--cs2:38px;
+--stud:url(themes/grimoire-stud.svg);--tl:url(themes/grimoire-tl.svg);--tr:url(themes/grimoire-tr.svg);--bl:url(themes/grimoire-bl.svg);--br:url(themes/grimoire-br.svg)}
+:root[data-theme=elderwood]{--disp:Fondamento,Alegreya,serif;--dw:400;--turn:#a4e060;
+--pri:#e3a0d2;--pri-ink:#331430;--paper:#2b2118;--ground:#1b150f;--ink:#f5eedb;--soft:#c4b899;--good:#86b84a;--bad:#e8705a;
+--st1:#8a6a45;--st2:#4f3823;--st3:#65492d;--lo:#21160d;--hi:#b08d5f;--edge:#150e08;--well:#16110b;--engrave:0 1px 1px #000a;
+--face:linear-gradient(180deg,#7b5c3b,#583f27 55%,#483221);--row:linear-gradient(180deg,#493623,#35271a);--row-soft:#d3c6a6;
+--tex:url(themes/elderwood.webp);--texs:300px;--page:url(themes/elderwood-in.webp);--pages:384px;--veil:#1a100899;--rim-ink:#f7ecd0;--cs:86px;--cs2:60px;
+--stud:url(themes/elderwood-stud.svg);--tl:url(themes/elderwood-tl.svg);--tr:url(themes/elderwood-tr.svg);--bl:url(themes/elderwood-bl.svg);--br:url(themes/elderwood-br.svg)}
+
+/* frames */
+:root[data-theme] body.win{padding:19px;background:var(--tex) 0 0/var(--texs)}
+:root[data-theme] body.page{background:var(--tex) 0 0/var(--texs)}
+:root[data-theme] body.win::after{inset:0;background:var(--tl) 0 0/var(--cs) no-repeat,var(--tr) 100% 0/var(--cs) no-repeat,var(--bl) 0 100%/var(--cs) no-repeat,var(--br) 100% 100%/var(--cs) no-repeat}
+:root[data-theme] .plate{background:var(--page) 0 0/var(--pages)}
+:root[data-theme] :is(dialog,.bossbar,.fitbox){border:11px solid #0000;background:var(--tl) 0 0/var(--cs2) no-repeat border-box,var(--tr) 100% 0/var(--cs2) no-repeat border-box,var(--bl) 0 100%/var(--cs2) no-repeat border-box,var(--br) 100% 100%/var(--cs2) no-repeat border-box,var(--page) 0 0/var(--pages) padding-box,var(--tex) 0 0/var(--texs) border-box}
+:root[data-theme] :is(dialog,.bossbar,.fitbox)::after{display:none}
+:root[data-theme] :is(dialog,.fitbox){padding:16px;box-shadow:0 8px 30px #000c,inset 0 0 0 1px var(--edge);--soft:var(--row-soft)}
+:root[data-theme] .bossbar{padding:0 16px;gap:2px 12px;box-shadow:inset 0 0 0 1px var(--edge)}:root[data-theme] .bossbar .hpbar{height:13px}
+:root[data-theme] #roll{padding:calc(6px*var(--k)) calc(8px*var(--k));gap:calc(5px*var(--k));border:calc(8px*var(--k)) solid #0000;background:var(--tl) 0 0/calc(34px*var(--k)) no-repeat border-box,var(--tr) 100% 0/calc(34px*var(--k)) no-repeat border-box,var(--bl) 0 100%/calc(34px*var(--k)) no-repeat border-box,var(--br) 100% 100%/calc(34px*var(--k)) no-repeat border-box,var(--page) 0 0/var(--pages) padding-box,var(--tex) 0 0/calc(var(--texs)*.8*var(--k)) border-box;box-shadow:inset 0 0 0 1px var(--edge)}
+:root[data-theme] #roll header{height:calc(40px*var(--k))}:root[data-theme] #roll header button{margin-top:calc(2px*var(--k))}:root[data-theme] #roll .big div{border-color:var(--edge)}
+/* bands: window tops and section headings are the frame's material */
+:root[data-theme] :is(#tabs,#bar){background:linear-gradient(var(--veil),var(--veil)),var(--tex) 0 0/var(--texs)}:root[data-theme] #where{color:var(--rim-ink);text-shadow:0 1px 2px #000}
+:root[data-theme] .sh{padding:2px 30px;color:var(--rim-ink);text-shadow:0 1px 2px #000;background:var(--stud) 7px 50%/16px no-repeat,var(--stud) calc(100% - 7px) 50%/16px no-repeat,linear-gradient(var(--veil),var(--veil)),var(--tex) 0 0/var(--texs)}
+:root[data-theme] .hud .hpbar,:root[data-theme] .hpbar{background:#0b0d11}
+/* turn order rail */
+:root[data-theme] .rail{background:var(--tex) 0 0/calc(var(--texs)*.7*var(--k))}
+:root[data-theme] .round{background:linear-gradient(var(--veil),var(--veil)),var(--tex) 0 0/calc(var(--texs)*.7*var(--k));color:var(--rim-ink);text-shadow:0 1px 2px #000}
+:root[data-theme] .e{background:linear-gradient(var(--veil),var(--veil)),var(--tex) 0 0/var(--texs);color:var(--rim-ink)}
+/* each theme's own touches; :where keeps them weaker than the rules for special buttons */
+:where(:root[data-theme=dragon]) button{border-radius:3px 10px 3px 10px}
+:root[data-theme=dragon] .rail{background:url(themes/dragon-ridge.svg) 0 100%/calc(18px*var(--k)) calc(10px*var(--k)) round no-repeat,var(--tex) 0 0/calc(76px*var(--k))}
+:root[data-theme=dragon] h1{font-size:23px}:root[data-theme=dragon] h2{font-size:18px}:root[data-theme=dragon] h3{font-size:15px}:root[data-theme=dragon] .bar2 b{font-size:17px}:root[data-theme=dragon] .bossbar b{font-size:19px}:root[data-theme=dragon] #roll header b{font-size:calc(16px*var(--k))}
+:where(:root[data-theme=grimoire]) button{border-radius:2px}
+:root[data-theme=grimoire] body.win{box-shadow:inset 0 0 0 1px var(--edge),inset 0 1px 0 2px var(--hi)}:root[data-theme=grimoire] body.win::before{content:"";position:fixed;inset:8px;border:1.5px dashed #e2cf98b0;border-radius:4px;pointer-events:none}
+:root[data-theme=grimoire] .rail{background:repeating-linear-gradient(90deg,#0000 0 calc(38px*var(--k)),#7a5a20 calc(38px*var(--k)) calc(39px*var(--k)),#f0d891 calc(40px*var(--k)) calc(42px*var(--k)),#8f6c2b calc(44px*var(--k)) calc(45px*var(--k)),#0000 calc(45px*var(--k)) calc(84px*var(--k))),var(--tex) 0 0/calc(140px*var(--k))}
+:root[data-theme=grimoire] :is(h1){font-size:29px}:root[data-theme=grimoire] h2{font-size:22px}:root[data-theme=grimoire] h3{font-size:19px}:root[data-theme=grimoire] .bossbar b{font-size:24px}
+:root[data-theme=grimoire] .u.sel{background:linear-gradient(180deg,#ccd4ec,#bcc6e4)}:root[data-theme=grimoire] :is(.stats div,button,.file){box-shadow:inset 0 1px 0 #fff9,0 1px 2px #4a3a1a55}:root[data-theme=grimoire] :is(.who,.die,.quiet,.pips button,.stats button,.shield,.notes .nx){box-shadow:none}
+:root[data-theme=grimoire] .stats button:hover{background:#5a4a2a22}
+:where(:root[data-theme=elderwood]) button{border-radius:13px 9px 14px 8px/10px 13px 9px 14px}
+:root[data-theme=elderwood] .rail{height:calc(13px*var(--k));border-radius:9px/7px;background:linear-gradient(180deg,#fff3 0,#0000 35%,#0007),var(--tex) 0 0/calc(300px*var(--k))}
+:root[data-theme=elderwood] h1{font-size:29px}:root[data-theme=elderwood] h2{font-size:23px}:root[data-theme=elderwood] h3{font-size:20px}:root[data-theme=elderwood] .bossbar b{font-size:24px}

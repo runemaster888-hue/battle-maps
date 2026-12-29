@@ -60,6 +60,7 @@ OBR.onReady(async () => {
     if (data?.type === "card-id") setCard(data.id);
     if (data?.type === "hello") hello(data.win);
     if (data?.type === "arrange" || data?.type === "mine") arrange();
+    if (data?.type === "mine") refresh(role); // the turn ring follows the theme
     if (data?.type === "save-open") saveOpened();
     if (data?.type === "roll") popRoll(cleanRoll(data.roll));
   });

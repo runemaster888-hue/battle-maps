@@ -4,6 +4,7 @@ import { slots, activeIds, isDown, setInit, makeGroup, groupAlike, takeOut, base
 import { notesHtml, noteActions } from "./notes.js";
 import { listBooks, removeBook, importFile, library, forget } from "./library.js";
 import { Dice } from "./dice.js";
+import { SKINS } from "./skins.js";
 import { ROLL_SIZES } from "./rolls.js";
 import * as pop from "./pop.js";
 import { listParties, saveParty, loadParty, deleteParty, partyFile, importParty } from "./party.js";
@@ -19,7 +20,9 @@ const dom = (k) => k.replace(/[^\w-]/g, "_");
 
 const hpText = (u) => role === "GM" || u.party || S.enemyHp === "numbers" ? `${u.hp}/${u.maxHp}${u.temp ? ` +${u.temp}` : ""}` : S.enemyHp === "words" ? (!u.hp ? "Down" : bloodied(u) ? "Bloodied" : u.hp < u.maxHp ? "Hurt" : "Unhurt") : "";
 const barFor = (u) => role === "GM" || u.party || S.enemyHp === "numbers";
-function draw() { keepFocus(paint); }
+// A redraw replaces the box being typed in, which must not count as leaving it or lose the digits
+let drawing = false; const typed = {};
+function draw() { drawing = true; try { keepFocus(paint); } finally { drawing = false; } }
 function paint() {
   const gm = role === "GM", seen = units.filter((u) => gm || u.visible), list = slots(seen, S.groupInit);
   acting = activeIds(units, battle, S.groupInit);
@@ -46,14 +49,14 @@ function paint() {
    ${held.size ? `<h3>In reserve</h3>${[...held].map(([k, l]) => `<div class="book"><span><b>${esc(l[0].grp || l[0].name)}${l.length > 1 ? ` ×${l.length}` : ""}</b><small>Hidden and out of the turn order</small></span><span class="row"><button data-a="unhold" data-k="${esc(k)}">Cancel</button><button class="go" data-a="bringin" data-k="${esc(k)}">Bring in</button></span></div>`).join("")}` : ""}
    ${gm ? `<div class="chips tools">${others.length ? `<button data-a="addall">Add ${others.length} other${others.length > 1 ? "s" : ""}</button>` : ""}${units.filter((u) => !u.party && u.sheet).length > 1 ? `<button data-a="gstart" aria-pressed="${!!picking}">Group enemies</button>` : ""}<button data-a="group" ${units.length ? "" : "disabled"}>Group save</button>${list.length ? `<button data-a="end">End battle</button>` : ""}</div>
    <h3>Log</h3><ol class="log">${getLog().slice(0, 12).map((l) => `<li>${esc(l)}</li>`).join("") || "<li>Rolls and damage show up here.</li>"}</ol>` : ""}`;
-  const t = typing && $(`i-${dom(typing)}`); if (t && document.activeElement !== t && !t.dataset.on) { t.dataset.on = 1; t.focus(); t.select(); }
+  const t = typing && $(`i-${dom(typing)}`); if (t && document.activeElement !== t && !t.dataset.on) { t.dataset.on = 1; t.focus(); if (typed[typing] == null) t.select(); else t.setSelectionRange(t.value.length, t.value.length); }
   if (tab === "party") paintParty();
   if (tab === "library") paintLibrary();
 }
 // Heroes type theirs in; for monsters a click rolls and a right-click types
 function initBox(k, u, v, gm, name) {
   if (!gm) return `<b class="init">${v ?? "–"}</b>`;
-  if (u.party || typing === k) return `<input id="i-${dom(k)}" class="init" data-init="${esc(k)}" inputmode="numeric" aria-label="Initiative for ${esc(name)}" value="${v ?? ""}" placeholder="–">`;
+  if (u.party || typing === k) return `<input id="i-${dom(k)}" class="init" data-init="${esc(k)}" inputmode="numeric" aria-label="Initiative for ${esc(name)}" value="${esc(typed[k] ?? v ?? "")}" placeholder="–">`;
   return `<button id="i-${dom(k)}" class="init" data-a="roll1" data-k="${esc(k)}" title="Click to roll, right-click to type" aria-label="Initiative for ${esc(name)}: ${v ?? "not rolled"}. Click to roll, right-click to type.">${v ?? "Roll"}</button>`;
 }
 const controls = (k, all) => `<div class="hit4"><input id="a-${dom(k)}" class="amt" data-amt="${esc(k)}" inputmode="numeric" placeholder="0" aria-label="Amount" value="${esc(amts[k] || "")}"><select id="t-${dom(k)}" data-type="${esc(k)}" aria-label="Damage type">${typeOptions(types[k] || "untyped")}</select><button class="bad" data-a="dmg" data-k="${esc(k)}">Damage${all ? " all" : ""}</button><button class="ok" data-a="heal" data-k="${esc(k)}">Heal${all ? " all" : ""}</button></div>`;
@@ -111,7 +114,8 @@ const pick = (k, label, opts) => `<label class="set"><span>${label}</span><selec
 const pickMine = (k, label, opts) => pick(k, label, opts).replace("data-s=", "data-m=").replace(/ selected/g, "").replace(`value="${mine[k]}" `, `value="${mine[k]}" selected`);
 function myScreen(gm) {
   const yn = [[true, "Yes"], [false, "No"]], sizes = [["S", "Small"], ["M", "Medium"], ["L", "Large"]];
-  return `<h3>My screen</h3><p class="soft">Only changes what this screen shows. ${gm ? "Each player picks their own under My screen, and starts with these off." : "Nobody else is affected."}</p>
+  return `<h3>My screen</h3><p class="soft">Only changes what this screen shows. ${gm ? "Each player picks their own under My screen, and starts with everything here off, in steel." : "Nobody else is affected."}</p>
+   <div class="skins" role="group" aria-label="Theme">${Object.entries(SKINS).map(([k, v]) => `<button data-a="skin" data-v="${k}" aria-pressed="${mine.myTheme === k}"><i class="sw ${k}"></i>${v.name}</button>`).join("")}</div>
    ${pickMine("myShields", "Party shields", yn)}${mine.myShields ? pickMine("mySide", "Shields along the", [["TOP", "Top"], ["BOTTOM", "Bottom"], ["LEFT", "Left"], ["RIGHT", "Right"]]) + pickMine("myShieldSize", "Shield size", sizes) : ""}
    ${pickMine("myNext", "Up next bar", yn)}${mine.myNext ? pickMine("myNextSize", "Up next size", sizes) + pickMine("myNextNames", "Up next names", [["BOTTOM", "Under the picture"], ["TOP", "Above the picture"]]) : ""}
    ${pickMine("myRolls", "Roll panel", yn)}${mine.myRolls ? pickMine("myRollSize", "Roll panel size", ROLL_SIZES.map((v, i) => [v, ["Small", "Medium", "Large", "Extra large", "Huge"][i]])) + pickMine("myRollSpot", "Roll panel spot", [["AUTO", "Out of the way"], ["TOP_LEFT", "Top left"], ["TOP", "Top"], ["TOP_RIGHT", "Top right"], ["MIDDLE", "Middle"], ["BOTTOM_LEFT", "Bottom left"], ["BOTTOM", "Bottom"], ["BOTTOM_RIGHT", "Bottom right"]]) + pickMine("myRollTime", "Roll panel stays", [[6, "6 seconds"], [15, "15 seconds"], [45, "45 seconds"], [0, "Until I close it"]]) : ""}<div class="note"><span>Windows covering Owlbear’s bars?</span><button data-a="fit">Fit to my screen</button></div>`;
@@ -135,6 +139,7 @@ const F = {
   async psave() { const r = await saveParty(pname); toast(r.shared ? `Saved ${r.count}. Your other computer will have it in this room too.` : `Saved ${r.count} in this browser. It’s too big to share with your other computer, so use Save as file.`); await loadParties(); },
   pload: (d) => bring(d, false), prestore: (d) => bring(d, true), pdel: async (d) => { const p = parties[d.i]; if (sure !== p.name) { sure = p.name; return toast(`Tap Delete again to remove ${p.name}.`); } sure = ""; await deleteParty(p.name); await loadParties(); },
   pfile(d) { const p = parties[d.i], a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([partyFile(p)], { type: "application/json" })); a.download = `${p.name.replace(/[^\w -]+/g, "") || "party"}.party.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); },
+  skin(d) { mine.myTheme = d.v; setMine(role, { myTheme: d.v }); draw(); },
   fit: () => tell({ type: "fit" }), shut: () => closeWin("tracker"),
   none() {}, undo, next: () => nextTurn(), turn: (d) => nextTurn(d.id), card: (d) => showCard(d.id),
   ...noteActions(() => battle, () => units, dice),
@@ -189,16 +194,17 @@ let sure = "";
 const KEEP = "battle-cards:tracker-view", main = document.querySelector("main");
 function keepTab() { try { sessionStorage.setItem(KEEP, JSON.stringify({ tab, open, spread: [...spread], y: main.scrollTop })); } catch { /* starts on Fight */ } }
 main.addEventListener("scroll", keepTab, { passive: true });
-document.addEventListener("input", (e) => { if (e.target.id === "pname") pname = e.target.value; if (e.target.id === "gname") gname = e.target.value; if (e.target.dataset.amt) amts[e.target.dataset.amt] = e.target.value.replace(/\D/g, ""); });
+document.addEventListener("input", (e) => { if (e.target.id === "pname") pname = e.target.value; if (e.target.id === "gname") gname = e.target.value; if (e.target.dataset.init) typed[e.target.dataset.init] = e.target.value; if (e.target.dataset.amt) amts[e.target.dataset.amt] = e.target.value.replace(/\D/g, ""); });
 // Right-click (or a long press) on a monster's initiative types it in
 document.addEventListener("contextmenu", (e) => { const b = e.target.closest("button.init"); if (!b) return; e.preventDefault(); typing = b.dataset.k; draw(); });
-document.addEventListener("focusout", (e) => { if (typing && e.target.dataset?.init === typing && e.target.isConnected) { typing = null; setTimeout(draw, 0); } });
+document.addEventListener("focusout", (e) => { if (drawing) return; delete typed[e.target.dataset?.init]; if (typing && e.target.dataset?.init === typing && e.target.isConnected) { typing = null; setTimeout(draw, 0); } });
 document.addEventListener("keydown", (e) => { if (e.key !== "Enter") return; if (e.target.dataset?.amt) F.dmg({ k: e.target.dataset.amt }); if (e.target.dataset?.init || e.target.dataset?.rename) e.target.blur(); if (e.target.id === "gname" && picking?.size > 1) F.gmake(); });
 document.addEventListener("change", async (e) => {
   const t = e.target;
+  if (drawing) return; // the browser reports a half-typed box as changed when a redraw replaces it
   if (t.dataset.type) types[t.dataset.type] = t.value;
   if (t.dataset.rename) { const was = t.dataset.rename, name = t.value.trim().slice(0, 30); if (name && name !== was) { if (units.some((u) => u.grp === name)) toast("Another group has that name."); else { open = `g:${name}`; if (spread.delete(`g:${was}`)) spread.add(`g:${name}`); await act((us) => { for (const u of us) if (u.grp === was) u.grp = name; }); } } draw(); }
-  if (t.dataset.init) { const n = parseInt(t.value, 10); const k = t.dataset.init; typing = null; await act((us) => { const u = rowUnits(k, us).find((x) => x.in); if (u) setInit(us, u, Number.isFinite(n) && n > 0 ? n : null, S.groupInit && k.startsWith("g:")); }); draw(); }
+  if (t.dataset.init) { const n = parseInt(t.value, 10); const k = t.dataset.init; typing = null; delete typed[k]; await act((us) => { const u = rowUnits(k, us).find((x) => x.in); if (u) setInit(us, u, Number.isFinite(n) && n > 0 ? n : null, S.groupInit && k.startsWith("g:")); }); draw(); }
   if (t.dataset.m) { const v = t.value === "true" ? true : t.value === "false" ? false : t.value; mine[t.dataset.m] = v; setMine(role, { [t.dataset.m]: v }); draw(); }
   if (t.dataset.s) { const v = t.value === "true" ? true : t.value === "false" ? false : t.value; S[t.dataset.s] = v; await setSettings({ [t.dataset.s]: v }); }
   if (t.id === "pfile" && t.files[0]) { try { const p = await importParty(await t.files[0].text()); toast(`${p.name} is ready to load.`); } catch (x) { toast(x.message); } await loadParties(); }

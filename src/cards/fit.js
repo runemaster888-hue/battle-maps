@@ -1,4 +1,4 @@
-// Drag four steel bars until Owlbear's own bars are all outside them
+// Drag four bars until Owlbear's own bars are all outside them
 import { OBR, tell } from "./obr.js";
 import { PLUGIN } from "./model.js";
 import { DEFAULT_INSET, cleanInset } from "./layout.js";
