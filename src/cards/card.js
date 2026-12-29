@@ -1,9 +1,10 @@
-import { OBR, CARD, CHANNEL, SHOWN, act, undo, nextTurn, unitsFrom, isToken, getSettings, getBattle, canUndo, cardSize, giveSheet } from "./obr.js";
+import { OBR, CHANNEL, answerFor, closeWin, tell, act, undo, nextTurn, unitsFrom, isToken, getSettings, getBattle, canUndo, giveSheet } from "./obr.js";
 import { PLUGIN, BATTLE_KEY, ABIL, readUnit, buildCard, mod, signed, saveBonus, initBonus, maxOf, legendaryMax, left, useKey, canUse, hurt, heal, giveTemp, addCond, endConc, bloodied, order } from "./model.js";
 import { CONDITIONS, slug, speedText, atLevel } from "./parse.js";
 import { library, search, sheetFor, forget } from "./library.js";
 import { Dice } from "./dice.js";
 import * as pop from "./pop.js";
+import { followTheme } from "./theme.js";
 import { $, esc, rich, typeOptions, keepFocus, toast } from "./ui.js";
 
 let id = new URLSearchParams(location.search).get("id"), units = [], u = null, card = null, battle = {}, S = null, role = "PLAYER", lib = null, amt = "", type = "untyped", picking = false, q = "", compact = false, condN = "", condR = "";
@@ -31,7 +32,7 @@ function paint() {
   $("left").innerHTML = `<div class="head">${u.img ? `<img src="${esc(u.img)}" alt="">` : ""}<div><h1>${esc(u.name)}</h1><p class="soft">${esc([info.species, info.alignment, s.cr != null && s.cr !== "" && !u.party ? `CR ${s.cr}` : s.level ? `Level ${s.level}` : ""].filter(Boolean).join(" · "))}</p><p><b>AC ${u.ac}</b> · ${gm ? `<label class="ini"><b>Initiative</b><input id="inib" inputmode="numeric" value="${signed(initBonus(u))}"></label>` : `<b>Initiative ${signed(initBonus(u))}</b>`}${u.init ? ` · rolled ${u.init}` : ""}</p></div></div>
    <div class="hp"><strong>${u.hp}</strong> <span class="soft">of ${u.maxHp} HP</span>${u.temp ? ` <b class="temp">+${u.temp} temp</b>` : ""}<i class="hpbar ${bloodied(u) ? "low" : ""}"><u style="width:${pct}%"></u></i>
     <div class="row"><input id="amt" inputmode="numeric" placeholder="0" aria-label="Amount" value="${esc(amt)}"><select id="type" aria-label="Damage type">${typeOptions(type)}</select></div>
-    <div class="three"><button class="go" data-a="dmg">Damage</button><button class="ok" data-a="heal">Heal</button><button data-a="temp">Temp HP</button></div>
+    <div class="three"><button class="bad" data-a="dmg">Damage</button><button class="ok" data-a="heal">Heal</button><button data-a="temp">Temp HP</button></div>
     ${u.chk ? `<div class="note hot"><span>${esc(u.conc)}: DC ${u.chk} Con save</span>${u.party ? `<span class="row"><button data-a="held">Held</button><button data-a="lost">Lost it</button></span>` : `<button data-a="conc">Roll ${signed(saveBonus(u, "con"))}</button>`}</div>` : u.conc ? `<div class="note"><span>Concentrating on ${esc(u.conc)}</span><button data-a="drop">End</button></div>` : ""}</div>
    <div class="stats">${ABIL.map((a) => `<div><small>${cap(a)} ${s[a] ?? 10}</small><button data-a="check" data-k="${a}" aria-label="Roll a ${cap(a)} check">${signed(mod(s[a]))}</button><button data-a="save" data-k="${a}">Save ${signed(saveBonus(u, a))}</button></div>`).join("")}</div>
    <h3>Effects</h3><div class="chips">${u.conds.map((c, i) => `<button data-a="uncond" data-i="${i}" aria-label="Remove ${esc(c.n)}">${esc(c.n)}${c.r ? ` · ${c.r} rd` : ""} ×</button>`).join("")}</div>
@@ -64,8 +65,8 @@ const ab = (d) => card.sections[d.s].items[d.i];
 const d20 = async (label, bonus) => { const s = await getSettings(), r = await dice.roll([{ id: "x", label, f: signed(bonus).replace("−", "-"), adv: 0 }], { mode: s.dice, target: s.priv ? "self" : "everyone", popup: s.popup }); if (r.note) toast(r.note); return r.r.x; };
 const log1 = (line) => { toast(line); return act(() => ({ log: [line] })); };
 const F = {
-  undo, next: () => nextTurn(), close: () => OBR.popover.close(CARD),
-  async size() { compact = !compact; try { localStorage.setItem(`${PLUGIN}:compact`, compact ? "1" : "0"); } catch { /* fine */ } const s = await cardSize(compact); await OBR.popover.setWidth(CARD, s.width); draw(); },
+  undo, next: () => nextTurn(), close: () => closeWin("card"),
+  async size() { compact = !compact; try { localStorage.setItem(`${PLUGIN}:compact`, compact ? "1" : "0"); } catch { /* fine */ } draw(); tell({ type: "arrange" }); },
   dmg: () => hp((x, n) => hurt(x, [[n, type]])), heal: () => hp(heal), temp: () => hp(giveTemp),
   async check(d) { const r = await d20(`${cap(d.k)} check`, mod(u.stats[d.k])); return log1(`${u.name} ${cap(d.k)} check: ${r.text} = ${r.total}.`); },
   async save(d) { const r = await d20(`${cap(d.k)} save`, saveBonus(u, d.k)); return log1(`${u.name} ${cap(d.k)} save: ${r.text} = ${r.total}.`); },
@@ -99,23 +100,28 @@ document.addEventListener("change", (e) => {
 });
 document.addEventListener("keydown", (e) => { if (e.key === "Enter") { if (e.target.id === "amt") F.dmg(); if (e.target.id === "inib") e.target.blur(); if (e.target.id === "cond" || e.target.id === "condr") F.addcond(); } });
 
+// Reopened when the window moves: same creature, same scroll
+const KEEP = "battle-cards:card-view";
+$("card").addEventListener("scroll", () => { try { sessionStorage.setItem(KEEP, JSON.stringify({ id, y: $("card").scrollTop })); } catch { /* starts at the top */ } }, { passive: true });
 OBR.onReady(async () => {
   try { compact = localStorage.getItem(`${PLUGIN}:compact`) === "1"; } catch { /* default */ }
   $("conds").innerHTML = CONDITIONS.map((c) => `<option value="${c}">`).join("");
   role = await OBR.player.getRole(); S = await getSettings(); battle = await getBattle();
+  followTheme(); answerFor("card");
   pop.setup({ units: () => units, dice });
-  const go = (to) => { if (to === id) return; id = to; picking = false; amt = ""; $("card").scrollTop = 0; read(); };
+  const go = (to) => { if (to === id) return; id = to; tell({ type: "card-id", id }); picking = false; amt = ""; $("card").scrollTop = 0; read(); };
   OBR.broadcast.onMessage(CHANNEL, async ({ data }) => {
-    if (data?.type === "show") { OBR.broadcast.sendMessage(SHOWN, {}, { destination: "LOCAL" }); go(data.id); }
+    if (data?.type === "show") { go(data.id); }
     if (data?.type === "turn" && !pop.isOpen() && S.follow) { const x = units.find((y) => y.id === data.id); if (x) go(data.id); }
     if (data?.type === "undo") draw();
     if (data?.type === "books") { forget(); lib = await library(); draw(); }
   });
   OBR.scene.items.onChange((items) => read(items.filter(isToken)));
   OBR.scene.onMetadataChange((m) => { battle = m[BATTLE_KEY] || {}; draw(); });
-  OBR.scene.onReadyChange((r) => { if (!r) OBR.popover.close(CARD); });
   OBR.room.onMetadataChange(async () => { S = await getSettings(); });
+  tell({ type: "hello", win: "card" });
   await read();
+  try { const w = JSON.parse(sessionStorage.getItem(KEEP)); if (w?.id === id) $("card").scrollTop = w.y; } catch { /* fresh */ }
   dice.start();
   lib = await library(); draw();
 });

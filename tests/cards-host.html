@@ -44,11 +44,13 @@ window.addEventListener("message", (e) => {
     case "OBR_ROOM_GET_METADATA": data = { metadata: W.__room }; break; case "OBR_ROOM_SET_METADATA": Object.assign(W.__room, clone(d.update ?? d.metadata)); emit("OBR_ROOM_METADATA_SUBSCRIBE", "OBR_ROOM_METADATA_EVENT_CHANGE", { metadata: W.__room }); break;
     case "OBR_SCENE_GRID_GET_DPI": data = { dpi: 150 }; break; case "OBR_VIEWPORT_GET_WIDTH": data = { width: innerWidth }; break; case "OBR_VIEWPORT_GET_HEIGHT": data = { height: innerHeight }; break;
     case "OBR_SCENE_LOCAL_GET_ALL_ITEMS": data = { items: W.__local }; break; case "OBR_SCENE_LOCAL_ADD_ITEMS": W.__local.push(...d.items); break; case "OBR_SCENE_LOCAL_DELETE_ITEMS": W.__local = W.__local.filter((i) => !d.ids.includes(i.id)); break;
+    case "OBR_THEME_GET_THEME": data = { theme: W.__theme || { mode: "DARK", primary: { main: "#bb99ff", light: "#cbf", dark: "#96f", contrastText: "#1a1426" }, secondary: { main: "#f8a" }, background: { default: "#1b1e2e", paper: "#222639" }, text: { primary: "#ffffff", secondary: "#b9bccb", disabled: "#777" } } }; break;
+    case "OBR_SCENE_ITEMS_ADD_ITEMS": W.__items.push(...clone(d.items)); W.changed(); break; case "OBR_SCENE_GRID_SNAP_POSITION": data = { position: d.position }; break; case "OBR_VIEWPORT_INVERSE_TRANSFORM_POINT": data = { point: d.point }; break; case "OBR_ACTION_CLOSE": W.__actionClosed = (W.__actionClosed || 0) + 1; break;
     case "OBR_CONTEXT_MENU_CREATE": { const c = d.contextMenu ?? d; W.__menus[c.id] = c; break; }
-    case "OBR_POPOVER_OPEN": { const n = d.id.split("/").pop(), a = d.anchorPosition, t = d.transformOrigin; W.__pops = { ...W.__pops, [n]: d }; frames.get(n)?.el.remove();
+    case "OBR_POPOVER_OPEN": { const n = d.id.split("/").pop().replace("win-", ""), a = d.anchorPosition, t = d.transformOrigin; W.__pops = { ...W.__pops, [n]: d }; frames.get(n)?.el.remove();
       const left = t.horizontal === "RIGHT" ? a.left - d.width : t.horizontal === "CENTER" ? a.left - d.width / 2 : a.left, top = t.vertical === "CENTER" ? a.top - d.height / 2 : a.top;
-      frame(n, d.url, `left:${left}px;top:${top}px;width:${d.width}px;height:${d.height}px;` + (d.hidePaper ? "color-scheme:dark;" : "z-index:3;")); break; }
-    case "OBR_POPOVER_CLOSE": { const n = d.id.split("/").pop(); frames.get(n)?.el.remove(); frames.delete(n); break; }
+      frame(n, d.url, `left:${left}px;top:${top}px;width:${d.width}px;height:${d.height}px;` + "z-index:3;"); break; }
+    case "OBR_POPOVER_CLOSE": { const n = d.id.split("/").pop().replace("win-", ""); frames.get(n)?.el.remove(); frames.delete(n); break; }
     case "OBR_SCENE_LOCAL_UPDATE_ITEMS": W.__localUpdates = (W.__localUpdates || 0) + 1; for (const u of d.updates) Object.assign(W.__local.find((i) => i.id === u.id) || {}, u); break;
     case "OBR_POPOVER_SET_WIDTH": frames.get("card").el.style.width = d.width + "px"; break;
     case "OBR_BROADCAST_SEND_MESSAGE": setTimeout(() => broadcast(d.channel, d.data), 1); break;
@@ -56,5 +58,10 @@ window.addEventListener("message", (e) => {
   if (m.nonce) post(name, `${m.id}_RESPONSE${m.nonce}`, data);
 });
 W.menu = (id, ids) => post("bg", "OBR_CONTEXT_MENU_EVENT_CLICK", { id, context: { items: W.__items.filter((i) => ids.includes(i.id)), selectionBounds: {} }, elementId: "x" });
-fetch("test-items.json").then((r) => r.json()).then((items) => { W.__items = items; frame("bg", "background.html", "width:1px;height:1px;left:0;top:0;"); frame("tracker", "tracker.html", "left:12px;top:72px;width:400px;height:680px;z-index:2;"); });
+fetch("test-items.json").then((r) => r.json()).then((items) => { W.__items = items; frame("bg", "background.html", "width:1px;height:1px;left:0;top:0;"); });
+// Owlbear's own bars, on every edge, to catch anything that covers them
+const BARS = { action: "left:8px;top:8px;width:420px;height:52px", tools: "left:8px;top:120px;width:52px;height:400px", toolsR: "right:8px;top:120px;width:52px;height:400px", dock: "left:25%;right:25%;bottom:8px;height:64px", top: "left:35%;right:30%;top:8px;height:52px" };
+for (const [k, css] of Object.entries(BARS)) { const e = document.createElement("div"); e.className = "bar"; e.dataset.k = k; e.style.cssText = `position:absolute;border-radius:16px;background:#222639;${css}`; document.body.append(e); }
+W.covered = () => { const out = []; for (const f of document.querySelectorAll("iframe")) { if (f.id === "bg" || f.id === "fit") continue; const a = f.getBoundingClientRect(); for (const b of document.querySelectorAll(".bar")) { const r = b.getBoundingClientRect(); if (a.left < r.right && a.right > r.left && a.top < r.bottom && a.bottom > r.top) out.push(`${f.id}/${b.dataset.k}`); } if (a.left < 0 || a.top < 0 || a.right > innerWidth || a.bottom > innerHeight) out.push(f.id + "/offscreen"); } return out; };
+W.clickAction = () => emit("OBR_ACTION_IS_OPEN_SUBSCRIBE", "OBR_ACTION_IS_OPEN_EVENT_CHANGE", { isOpen: true });
 </script></body></html>

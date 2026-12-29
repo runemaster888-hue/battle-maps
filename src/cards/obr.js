@@ -5,8 +5,7 @@ import { PLUGIN, UNIT_KEY, BATTLE_KEY, SETTINGS_KEY, K, hasSheet, readUnit, writ
 
 export { OBR };
 export const CHANNEL = `${PLUGIN}/local`;
-export const CARD = `${PLUGIN}/card`;
-export const DEFAULTS = { dice: "auto", priv: true, popup: true, bars: true, barsPlayers: "party", playerTracker: true, enemyHp: "words", follow: true, partyHud: "all", partySide: "LEFT", anim: true, death: true };
+export const DEFAULTS = { dice: "auto", priv: true, popup: true, bars: true, barsPlayers: "party", playerTracker: true, enemyHp: "words", follow: true, partyHud: "all", partySide: "LEFT", hudSize: "S", anim: true, death: true };
 
 export const isToken = (i) => i.type === "IMAGE" && (i.layer === "CHARACTER" || i.layer === "MOUNT");
 export const isUnit = (i) => isToken(i) && (hasSheet(i.metadata) || !!i.metadata?.[UNIT_KEY]?.in);
@@ -16,7 +15,7 @@ export async function getSettings() { return { ...DEFAULTS, ...((await OBR.room.
 export async function setSettings(patch) { await OBR.room.setMetadata({ [SETTINGS_KEY]: { ...(await getSettings()), ...patch } }); }
 export async function getBattle() { return (await OBR.scene.getMetadata())[BATTLE_KEY] || { on: false, round: 1, turn: null }; }
 
-const box = (name) => `${PLUGIN}:${name}:${OBR.room.id}`;
+export const box = (name) => `${PLUGIN}:${name}:${OBR.room.id}`;
 const load = (name) => { try { return JSON.parse(localStorage.getItem(box(name)) || "[]"); } catch { return []; } };
 const save = (name, v) => { try { localStorage.setItem(box(name), JSON.stringify(v)); } catch { /* storage blocked: no history */ } };
 export const getLog = () => load("log");
@@ -74,23 +73,10 @@ export async function giveSheet(ids, { meta, own }) {
   });
 }
 
-// ------------------------------------------------------------ windows
+// ------------------------------------------------------------ windows (opened by the background page)
 
-export async function cardSize(compact) {
-  const [w, h] = await Promise.all([OBR.viewport.getWidth(), OBR.viewport.getHeight()]).catch(() => [1280, 800]);
-  return { vw: w, width: Math.round(Math.min(compact ? 420 : 900, w - 24)), height: Math.round(Math.max(420, Math.min(h - 150, 940))) };
-}
-// Show a unit's card: reuse the open window if there is one. The answer has its own channel and
-// one lasting listener, because unsubscribing would silence the channel for the whole page.
 export const SHOWN = `${PLUGIN}/shown`;
-let answer = null;
-export async function showCard(id) {
-  if (!answer) { answer = () => {}; OBR.broadcast.onMessage(SHOWN, () => answer()); }
-  const seen = await new Promise((res) => { answer = () => res(true); setTimeout(() => res(false), 300); tell({ type: "show", id }); });
-  if (seen) return;
-  let compact = false; try { compact = localStorage.getItem(`${PLUGIN}:compact`) === "1"; } catch { /* default */ }
-  const s = await cardSize(compact), battle = await getBattle().catch(() => ({}));
-  // leave the boss bars showing above the card
-  const top = 72 + 64 * (battle.on ? unitsFrom(await OBR.scene.items.getItems(isToken)).filter((u) => u.boss && u.in).slice(0, 3).length : 0);
-  await OBR.popover.open({ id: CARD, url: new URL(`card.html?id=${encodeURIComponent(id)}`, location.href).href, width: s.width, height: Math.max(420, s.height - (top - 72)), anchorReference: "POSITION", anchorPosition: { left: s.vw - 12, top }, transformOrigin: { horizontal: "RIGHT", vertical: "TOP" }, disableClickAway: true });
-}
+export const showCard = (id) => tell({ type: "open-card", id });
+export const closeWin = (win) => tell({ type: "close", win });
+// Our windows answer "are you still there?" on a channel of its own
+export const answerFor = (win) => OBR.broadcast.onMessage(CHANNEL, ({ data }) => { if (data?.type === "ping" && data.win === win) OBR.broadcast.sendMessage(SHOWN, { win }, { destination: "LOCAL" }); });

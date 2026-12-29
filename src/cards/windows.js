@@ -1,0 +1,67 @@
+// Background only: opens, moves and closes our windows, using layout.js for the places.
+import { OBR, SHOWN, tell, getSettings, getBattle, unitsFrom, isToken, box } from "./obr.js";
+import { PLUGIN } from "./model.js";
+import { layout } from "./layout.js";
+import { hudState } from "./hudstate.js";
+
+const ID = (w) => `${PLUGIN}/win-${w}`, open = {}; // window -> the place it was opened at
+const local = (k, d) => { try { return JSON.parse(localStorage.getItem(`${PLUGIN}:${k}`)) ?? d; } catch { return d; } };
+let role = "PLAYER", waiting = {}, size = "", card = null; // card: the creature the card is on
+const since = {}; // when each window was opened: a page still loading can't answer yet
+export const setCard = (id) => { card = id; };
+export const hello = (win) => { if (win === "card" && card) tell({ type: "show", id: card }); };
+export const setRole = (r) => { role = r; };
+
+// A window can also be closed by Owlbear itself (Escape), so ask before trusting `open`
+const alive = (win) => Date.now() - (since[win] || 0) < 4000 ? Promise.resolve(true) : new Promise((res) => { waiting[win] = () => res(true); setTimeout(() => res(false), 300); tell({ type: "ping", win }); });
+async function show(win, r, url) {
+  const key = [r.x, r.y, r.w, r.h].join();
+  if (open[win] === key) return;
+  if (open[win]) await OBR.popover.close(ID(win));
+  open[win] = key; since[win] = Date.now();
+  await OBR.popover.open({ id: ID(win), url: new URL(url, location.href).href, width: r.w, height: r.h, hidePaper: true, disableClickAway: true, marginThreshold: 0, anchorReference: "POSITION", anchorPosition: { left: r.x, top: r.y }, transformOrigin: { horizontal: "LEFT", vertical: "TOP" } });
+}
+async function hide(win) { if (open[win]) { delete open[win]; await OBR.popover.close(ID(win)); } }
+
+let job = Promise.resolve();
+const queue = (fn) => { job = job.then(fn).catch((e) => console.warn("[battle-cards] windows", e)); return job; };
+async function places() {
+  const [vw, vh] = await Promise.all([OBR.viewport.getWidth(), OBR.viewport.getHeight()]);
+  size = `${vw}x${vh}`;
+  const ready = await OBR.scene.isReady(), s = await getSettings();
+  const st = ready ? hudState(unitsFrom(await OBR.scene.items.getItems(isToken)), s, await getBattle(), role) : { bosses: [], party: [] };
+  return { st, L: layout({ vw, vh, inset: local("inset", null), party: st.party.length, side: s.partySide, size: s.hudSize, bosses: st.bosses.length, tracker: !!open.tracker, compact: !!local("compact", 0) }) };
+}
+const cardUrl = () => `card.html?id=${encodeURIComponent(card || "")}`;
+async function pass() {
+  const { st, L } = await places();
+  await (st.party.length ? show("party", L.party, "hud.html?mode=party") : hide("party"));
+  await (st.bosses.length ? show("boss", L.boss, "hud.html?mode=boss") : hide("boss"));
+  for (const [win, r, url] of [["tracker", L.tracker, "tracker.html"], ["card", L.card, cardUrl()]]) {
+    if (!open[win] || open[win] === [r.x, r.y, r.w, r.h].join()) continue;
+    if (await alive(win)) await show(win, r, url); else delete open[win];
+  }
+}
+let soon = null;
+export const arrange = () => { clearTimeout(soon); soon = setTimeout(() => queue(pass), 60); };
+export const openCard = (id) => queue(async () => {
+  card = id;
+  if (open.card && (await alive("card"))) return tell({ type: "show", id });
+  delete open.card;
+  await show("card", (await places()).L.card, cardUrl());
+});
+export const toggleTracker = () => queue(async () => {
+  if (open.tracker && (await alive("tracker"))) await hide("tracker");
+  else { open.tracker = "new"; const { L } = await places(); delete open.tracker; await show("tracker", L.tracker, "tracker.html"); }
+  await pass();
+});
+export const closeWindow = (win) => queue(async () => { await hide(win); await pass(); });
+// Drag-to-fit: a see-through sheet over the whole window, so it's the one thing that covers the bars
+export const openFit = () => queue(async () => { const [vw, vh] = await Promise.all([OBR.viewport.getWidth(), OBR.viewport.getHeight()]); await hide("fit"); await show("fit", { x: 0, y: 0, w: vw, h: vh }, "fit.html"); });
+
+export function startWindows() {
+  OBR.broadcast.onMessage(SHOWN, ({ data }) => waiting[data?.win]?.());
+  // the browser window changed size: put everything back inside the frame
+  setInterval(async () => { try { if (Object.keys(open).length && `${await OBR.viewport.getWidth()}x${await OBR.viewport.getHeight()}` !== size) arrange(); } catch { /* scene changing */ } }, 2000);
+}
+export { box };

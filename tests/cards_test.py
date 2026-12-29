@@ -8,10 +8,10 @@ def ok(c, what, extra=''):
     print(('ok   ' if c else 'FAIL ') + what, extra if not c else ''); 
     if not c: fails.append(what)
 with sync_playwright() as p:
-    b = p.chromium.launch(); g = b.new_page(viewport={'width': 1440, 'height': 900}); er = []
-    g.on('pageerror', lambda e: er.append(str(e))); g.on('console', lambda m: er.append(m.text) if m.type == 'error' and 'fonts' not in m.text and 'ERR_' not in m.text else None)
+    b = p.chromium.launch(); b_ctx = b; g = b.new_page(viewport={'width': 1440, 'height': 900}); er = []
+    g.set_default_timeout(6000); g.on('pageerror', lambda e: er.append(str(e))); g.on('console', lambda m: er.append(m.text) if m.type == 'error' and 'fonts' not in m.text and 'ERR_' not in m.text else None)
     g.goto('http://localhost:8765/battle-maps/cards/host.html'); g.wait_for_timeout(1500)
-    T = g.frame_locator('#tracker'); C = g.frame_locator('#card'); w = lambda ms=250: g.wait_for_timeout(ms)
+    g.evaluate('window.clickAction()'); g.wait_for_timeout(1300); T = g.frame_locator('#tracker'); C = g.frame_locator('#card'); w = lambda ms=250: g.wait_for_timeout(ms)
     it = lambda i: g.evaluate('i => window.__items.find(x => x.id === i)', i)['metadata']
     hp = lambda i: it(i).get(F + 'Z005')
     own = lambda i: it(i).get(U, {})
@@ -86,9 +86,9 @@ with sync_playwright() as p:
     # boss bar, party list, effects, death
     T.locator('[data-v=fight]').click(); T.locator('[data-a=card][data-id=dragon]').click(); w(600)
     ok(C.locator('#inib').input_value() == '+12', 'boss initiative bonus filled in from the stat block', C.locator('#inib').input_value())
-    C.locator('[data-a=boss]').click(); w(900); B = g.frame_locator('#hud-boss'); Q = g.frame_locator('#hud-party')
+    C.locator('[data-a=boss]').click(); w(900); B = g.frame_locator('#boss'); Q = g.frame_locator('#party')
     ok('Vharax' in B.locator('body').inner_text() and '256' in B.locator('body').inner_text(), 'boss bar on screen')
-    ok(Q.locator('.mate').count() == 2 and 'Tamsin' in Q.locator('body').inner_text(), 'party list on screen')
+    ok(Q.locator('.shield').count() == 2 and '>19<' in Q.locator('#hud').inner_html() and '>16<' in Q.locator('#hud').inner_html(), 'party shields on screen, with AC')
     C.locator('#cond').fill('Poisoned'); C.locator('[data-a=addcond]').click(); w(400)
     ok(g.evaluate("window.__local.filter(i => i.type === 'EFFECT' && i.attachedTo === 'dragon').length") == 1, 'poisoned dragon has a moving effect')
     C.locator('[data-a=close]').click(); w(200); T.locator('[data-a=card][data-id=dragon]').click(); w(900); g.screenshot(path=f'{OUT}/11-hud.png')
@@ -96,7 +96,31 @@ with sync_playwright() as p:
     T.locator('.who[data-id=gob2]').click(); T.locator('#amt').fill('30'); T.locator('#type').select_option('untyped'); T.locator('.quick [data-a=dmg]').click(); w(500)
     ok(g.evaluate("window.__local.some(i => i.type === 'EFFECT' && i.attachedTo === 'gob2' && i.uniforms.length)"), 'death effect plays'); w(1800)
     ok(g.evaluate("!window.__local.some(i => i.type === 'EFFECT' && i.attachedTo === 'gob2') && window.__local.filter(i => i.type === 'LINE' && i.attachedTo === 'gob2').length == 2"), 'then leaves a crossed-out token')
-    C.locator('[data-a=boss]').click(); w(600); ok(g.locator('#hud-boss').count() == 0, 'boss bar closes'); T.locator('[data-v=settings]').click(); T.locator('#s-partyHud').select_option('off'); w(600); ok(g.locator('#hud-party').count() == 0, 'party list can be turned off'); T.locator('#s-partyHud').select_option('all'); w(400)
+    C.locator('[data-a=boss]').click(); w(600); ok(g.locator('#boss').count() == 0, 'boss bar closes'); T.locator('[data-v=settings]').click(); T.locator('#s-partyHud').select_option('off'); w(600); ok(g.locator('#party').count() == 0, 'party list can be turned off'); T.locator('#s-partyHud').select_option('all'); w(700); T.locator('[data-v=fight]').click(); T.locator('[data-a=card][data-id=dragon]').click(); w(900)
+    # nothing of ours touches Owlbear's bars, whichever side the shields are on, at any window size
+    C.locator('[data-a=boss]').click(); w(700); T.locator('[data-v=settings]').click()
+    for size in [(1920, 1080), (1440, 900), (1366, 650), (1100, 700)]:
+        g.set_viewport_size({'width': size[0], 'height': size[1]}); w(2600)
+        for side in ['TOP', 'BOTTOM', 'LEFT', 'RIGHT']:
+            T.locator('#s-partySide').select_option(side); w(1300); bad = g.evaluate('window.covered()'); n = g.locator('iframe').count(); ok(not bad and n == 5, f'{size[0]}x{size[1]} shields {side.lower()}: bars clear', (bad, n))
+            if size[0] == 1440: g.screenshot(path=f'{OUT}/20-{side}.png')
+    g.set_viewport_size({'width': 1440, 'height': 900}); w(2600); T.locator('[data-v=settings]').click(); T.locator('#s-hudSize').select_option('L'); w(900); ok(not g.evaluate('window.covered()'), 'large shields still clear'); g.screenshot(path=f'{OUT}/21-large.png'); T.locator('#s-hudSize').select_option('S'); w(700); T.locator('#s-partySide').select_option('LEFT'); w(900)
+    # fitting by dragging
+    T.locator('[data-v=settings]').click(); T.locator('[data-a=fit]').click(); w(900); Z = g.frame_locator('#fit'); g.screenshot(path=f'{OUT}/22-fit.png'); bb = Z.locator('#e-l').bounding_box(); g.mouse.move(bb['x'] + 10, 300); g.mouse.down(); g.mouse.move(150, 300, steps=4); g.mouse.up(); Z.locator('#save').click(); w(1200)
+    ok(g.evaluate("document.querySelector('#party').getBoundingClientRect().left") == 150, 'dragging the left edge moves our windows in'); g.evaluate("localStorage.removeItem('io.github.runemaster888-hue.battle-cards:inset'); window.changed()"); w(1800)
+    rects = lambda: g.evaluate("['tracker','card'].map(i => { const r = document.getElementById(i).getBoundingClientRect(); return [r.left, r.right] })")
+    ok(rects() == [[180, 584], [592, 1372]], 'windows return to their places side by side', rects())
+    for side in ['TOP', 'RIGHT', 'LEFT']: T.locator('[data-v=settings]').click(); T.locator('#s-partySide').select_option(side); w(250)
+    w(1800); ok(rects() == [[180, 584], [592, 1372]] and g.locator('iframe').count() == 5, 'quick changes don’t strand a window', rects())
+    # save the party, take a hit, restore; then load into another scene
+    T.locator('[data-v=party]').click(); w(300); before = hp('ber'); T.locator('[data-a=psave]').click(); w(600); ok('Your other computer' in T.locator('#toast').inner_text(), 'party saved and shared through the room', T.locator('#toast').inner_text()); g.screenshot(path=f'{OUT}/23-party.png')
+    size = g.evaluate("JSON.stringify(window.__room).length"); ok(size < 9000, 'room data stays small', size)
+    g.evaluate("(k) => { window.__items.find(i => i.id === 'ber').metadata[k] = 1; window.changed(); }", F + 'Z005'); T.locator('[data-a=pload]').click(); w(500); ok('already here' in T.locator('#toast').inner_text() and hp('ber') == 1, 'loading doesn’t duplicate or overwrite'); T.locator('[data-a=prestore]').click(); w(500); ok(hp('ber') == before, 'restore puts HP back', hp('ber'))
+    g.evaluate("localStorage.removeItem('io.github.runemaster888-hue.battle-cards:parties'); window.__old = window.__items; window.__items = window.__items.filter(i => i.layer === 'MAP'); window.changed()"); w(600); T.locator('[data-v=party]').click(); w(500); T.locator('[data-a=pload]').click(); w(600)
+    n = g.evaluate("window.__items.filter(i => i.type === 'IMAGE' && i.layer === 'CHARACTER').map(i => [i.text.plainText, i.createdUserId, !!i.metadata['rodeo.ddb-forge-bridge/link'], i.id, !!i.metadata['%s']?.in])" % U); ok(sorted(x[0] for x in n) == ['Orrin', 'Tamsin'] and all(x[2] and x[3] not in ('ber', 'ally') and not x[4] for x in n), 'party loads into a new scene on the other computer, links intact', n)
+    g.evaluate("window.__items = window.__old; window.changed()"); w(800)
+    g.evaluate("window.__theme = { mode: 'LIGHT', primary: { main: '#7a4fd0', contrastText: '#fff' }, secondary: { main: '#f8a' }, background: { default: '#eceef4', paper: '#fafbff' }, text: { primary: '#1d2030', secondary: '#565b70' } }"); g.evaluate('window.clickAction()'); w(900); ok(g.locator('#tracker').count() == 0, 'clicking the icon again closes the tracker'); g.evaluate('window.clickAction()'); w(1300); g.screenshot(path=f'{OUT}/24-light.png'); g.evaluate("window.__theme = null"); g.evaluate('window.clickAction()'); w(700); g.evaluate('window.clickAction()'); w(1300)
+    g.evaluate("window.menu('io.github.runemaster888-hue.battle-cards/open', ['dragon'])"); w(900); C.locator('[data-a=boss]').click(); w(700)
     # library import and giving a bare token stats
     T.locator('[data-v=library]').click(); w(500)
     if XML:
@@ -111,7 +135,7 @@ with sync_playwright() as p:
     C.locator('[data-a=size]').click(); w(400); ok(C.locator('#card').evaluate('e => e.scrollWidth <= e.clientWidth'), 'compact card has no sideways scroll'); g.screenshot(path=f'{OUT}/9-compact.png')
     ok(not er, 'no page errors', er)
     # a player's view
-    q = b.new_page(viewport={'width': 1200, 'height': 800}); q.goto('http://localhost:8765/battle-maps/cards/host.html?role=PLAYER'); q.wait_for_timeout(1000)
+    q = b.new_page(viewport={'width': 1200, 'height': 800}); q.goto('http://localhost:8765/battle-maps/cards/host.html?role=PLAYER'); q.wait_for_timeout(1000); q.evaluate('window.clickAction()'); q.wait_for_timeout(1200)
     q.evaluate("""() => { for (const i of window.__items) if (i.id !== 'bare' && i.id !== 'map') { i.metadata['%s'] = { in: true }; i.metadata['%sinit'] = 5; } window.__items.find(i => i.id === 'gob1').metadata['%sZ005'] = 3; window.changed(); }""" % (U, F, F)); q.wait_for_timeout(300)
     t = q.frame_locator('#tracker').locator('body').inner_text(); ok('Lich' not in t, 'players don’t see hidden tokens'); ok('Bloodied' in t and '3/10' not in t and 'AC' not in t, 'players see words, not enemy numbers', t); ok('Next turn' not in t and 'Undo' not in t, 'players get no GM buttons'); q.screenshot(path=f'{OUT}/10-player.png')
     # the real thing: FightClub5eXML's own free-rules compendium
@@ -128,7 +152,7 @@ with sync_playwright() as p:
         with r.expect_download() as dl: r.click('#save')
         t = open(dl.value.path()).read(); open(f'{OUT}/index.md', 'w').write(t); ok('Adult Red Dragon | 17 | Huge dragon | 19 | 256 | legendary, caster, flies' in t and 'Failure' not in t, 'guide index has names and numbers, no rules text'); print('     index size', len(t))
         # through the tracker's Library, then Battle Tokens can see it
-        cx = b.new_context(viewport={'width': 1440, 'height': 900}); h = cx.new_page(); h.on('pageerror', lambda e: er.append(str(e))); h.goto('http://localhost:8765/battle-maps/cards/host.html'); h.wait_for_timeout(1000); X = h.frame_locator('#tracker'); X.locator('[data-v=library]').click(); X.locator('#file').set_input_files(os.environ['FCSRD']); X.locator('.book').wait_for(timeout=20000)
+        cx = b.new_context(viewport={'width': 1440, 'height': 900}); h = cx.new_page(); h.on('pageerror', lambda e: er.append(str(e))); h.goto('http://localhost:8765/battle-maps/cards/host.html'); h.wait_for_timeout(1000); h.evaluate('window.clickAction()'); h.wait_for_timeout(1200); X = h.frame_locator('#tracker'); X.locator('[data-v=library]').click(); X.locator('#file').set_input_files(os.environ['FCSRD']); X.locator('.book').wait_for(timeout=20000)
         h.evaluate("window.menu('io.github.runemaster888-hue.battle-cards/open', ['bare'])"); h.wait_for_timeout(1500); Y = h.frame_locator('#card'); Y.locator('#q').fill('lich'); h.wait_for_timeout(300); print('     ', Y.locator('.hit').first.inner_text().replace('\n', ' ')); Y.locator('.hit').first.click(); h.wait_for_timeout(900)
         t = Y.locator('#card').inner_text(); ok('Level 5' in t and 'Eldritch Burst' in t and 'Legendary actions' in t and Y.locator('#inib').input_value() == '+17', 'lich from the compendium works on a card', t[:400]); h.screenshot(path=f'{OUT}/13-lich.png')
         k = h.evaluate("window.__items.find(i => i.id === 'bare').metadata"); print('     token size', len(json.dumps(k)))

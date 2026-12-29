@@ -1,11 +1,17 @@
 {
   "manifest_version": 1,
   "name": "Battle Cards",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "5.5e turn order and unit cards: full stat blocks, damage and healing, spells that roll, and Dice+.",
   "author": "Matt",
   "icon": "/battle-maps/cards/icon.svg",
   "homepage_url": "https://github.com/runemaster888-hue/battle-maps",
-  "action": { "title": "Battle Cards", "icon": "/battle-maps/cards/icon.svg", "popover": "/battle-maps/cards/tracker.html", "width": 400, "height": 680 },
+  "action": {
+    "title": "Battle Cards",
+    "icon": "/battle-maps/cards/icon.svg",
+    "popover": "/battle-maps/cards/launcher.html",
+    "width": 260,
+    "height": 96
+  },
   "background_url": "/battle-maps/cards/background.html"
 }
