@@ -1,0 +1,57 @@
+<!doctype html><html><body style="margin:0;background:#4b5a4a">
+<!-- Fake Owlbear room for Battle Cards: background + tracker + card window + a pretend Dice+.
+     Copy to docs/cards/host.html and run tests/cards_test.py. ?role=PLAYER for a player. -->
+<script>
+const origin = location.origin, role = new URLSearchParams(location.search).get("role") || "GM";
+const W = window; W.__room = {}; W.__scene = {}; W.__items = []; W.__local = []; W.__menus = {}; W.__sel = []; W.__dicePlus = true; W.__rolls = []; W.__force = []; W.__sent = [];
+const frames = new Map(); // name -> { el, subs:Set, chan:Set }
+const clone = (x) => JSON.parse(JSON.stringify(x));
+function frame(name, url, css) {
+  const el = document.createElement("iframe"); el.id = name; el.style.cssText = "position:absolute;border:0;border-radius:10px;" + css;
+  const u = new URL(url, location.href); u.searchParams.set("obrref", btoa(origin + " room1"));
+  frames.set(name, { el, subs: new Set(), chan: new Set() }); document.body.append(el);
+  el.onload = () => post(name, "OBR_READY", { ref: "r", userId: "u1" }); el.src = u;
+}
+const post = (name, id, data) => frames.get(name)?.el.contentWindow?.postMessage({ id, data: clone(data) }, origin);
+const emit = (sub, id, data) => { for (const [n, f] of frames) if (f.subs.has(sub)) post(n, id, data); };
+W.changed = () => emit("OBR_SCENE_ITEMS_SUBSCRIBE", "OBR_SCENE_ITEMS_EVENT_CHANGE", { items: W.__items });
+function broadcast(channel, data) {
+  W.__sent.push(channel);
+  for (const [n, f] of frames) if (f.chan.has(channel)) post(n, "OBR_BROADCAST_MESSAGE_" + channel, { data, connectionId: "c1" });
+  if (!W.__dicePlus) return;
+  if (channel === "dice-plus/isReady" && data.ready === undefined) setTimeout(() => broadcast(channel, { requestId: data.requestId, ready: true, timestamp: 1 }), 30);
+  if (channel === "dice-plus/roll-request") {
+    W.__rolls.push(data);
+    if (W.__diceError) return setTimeout(() => broadcast(data.source + "/roll-error", { rollId: data.rollId, error: "Test error", notation: data.diceNotation }), 50);
+    const groups = data.diceNotation.split(", ").map((t) => { const m = /^(\d+)d(\d+)(kh1|kl1)?#(\w+)$/.exec(t); if (!m) throw Error("bad notation " + t);
+      const vals = Array.from({ length: +m[1] }, () => (W.__force.length && m[2] === "20" ? W.__force.shift() : 1 + Math.floor(Math.random() * m[2]))), pick = m[3] === "kh1" ? Math.max(...vals) : Math.min(...vals), k = vals.indexOf(pick);
+      return { description: m[4], diceType: "d" + m[2], dice: vals.map((v, i) => ({ value: v, kept: !m[3] || i === k })), total: m[3] ? pick : vals.reduce((a, b) => a + b, 0) }; });
+    setTimeout(() => broadcast(data.source + "/roll-result", { rollId: data.rollId, result: { rollId: data.rollId, groups, totalValue: groups.reduce((s, g) => s + g.total, 0) } }), W.__delay || 80);
+  }
+}
+window.addEventListener("message", (e) => {
+  const m = e.data; if (!m?.id) return; const src = [...frames].find(([, f]) => f.el.contentWindow === e.source); if (!src) return; const [name, f] = src; let data = {}, d = m.data;
+  if (/_SUBSCRIBE$/.test(m.id) && !/UNSUBSCRIBE/.test(m.id)) m.id === "OBR_BROADCAST_SUBSCRIBE" ? f.chan.add(d.channel) : f.subs.add(m.id);
+  if (m.id === "OBR_BROADCAST_UNSUBSCRIBE") f.chan.delete(d.channel);
+  switch (m.id) {
+    case "OBR_PLAYER_GET_ROLE": data = { role }; break; case "OBR_PLAYER_GET_NAME": data = { name: "Matt" }; break; case "OBR_PLAYER_GET_ID": data = { id: "u1" }; break;
+    case "OBR_PLAYER_GET_SELECTION": data = { selection: W.__sel }; break; case "OBR_PLAYER_SELECT": W.__sel = d.items; break;
+    case "OBR_SCENE_IS_READY": data = { ready: true }; break;
+    case "OBR_SCENE_ITEMS_GET_ALL_ITEMS": data = { items: W.__items }; break; case "OBR_SCENE_ITEMS_GET_ITEMS": data = { items: W.__items.filter((i) => d.ids.includes(i.id)) }; break;
+    case "OBR_SCENE_ITEMS_UPDATE_ITEMS": for (const u of d.updates) Object.assign(W.__items.find((i) => i.id === u.id), clone(u)); W.changed(); break;
+    case "OBR_SCENE_ITEMS_GET_ITEM_BOUNDS": { const i = W.__items.find((x) => x.id === d.ids[0]); data = { bounds: { width: 150, height: 150, center: i.position, min: i.position, max: i.position } }; break; }
+    case "OBR_SCENE_GET_METADATA": data = { metadata: W.__scene }; break; case "OBR_SCENE_SET_METADATA": Object.assign(W.__scene, clone(d.update ?? d.metadata)); emit("OBR_SCENE_METADATA_SUBSCRIBE", "OBR_SCENE_METADATA_EVENT_CHANGE", { metadata: W.__scene }); break;
+    case "OBR_ROOM_GET_METADATA": data = { metadata: W.__room }; break; case "OBR_ROOM_SET_METADATA": Object.assign(W.__room, clone(d.update ?? d.metadata)); emit("OBR_ROOM_METADATA_SUBSCRIBE", "OBR_ROOM_METADATA_EVENT_CHANGE", { metadata: W.__room }); break;
+    case "OBR_SCENE_GRID_GET_DPI": data = { dpi: 150 }; break; case "OBR_VIEWPORT_GET_WIDTH": data = { width: innerWidth }; break; case "OBR_VIEWPORT_GET_HEIGHT": data = { height: innerHeight }; break;
+    case "OBR_SCENE_LOCAL_GET_ALL_ITEMS": data = { items: W.__local }; break; case "OBR_SCENE_LOCAL_ADD_ITEMS": W.__local.push(...d.items); break; case "OBR_SCENE_LOCAL_DELETE_ITEMS": W.__local = W.__local.filter((i) => !d.ids.includes(i.id)); break;
+    case "OBR_CONTEXT_MENU_CREATE": { const c = d.contextMenu ?? d; W.__menus[c.id] = c; break; }
+    case "OBR_POPOVER_OPEN": W.__pop = d; frames.get("card")?.el.remove(); frame("card", d.url, `right:12px;top:72px;width:${d.width}px;height:${d.height}px;`); break;
+    case "OBR_POPOVER_CLOSE": frames.get("card")?.el.remove(); frames.delete("card"); break;
+    case "OBR_POPOVER_SET_WIDTH": frames.get("card").el.style.width = d.width + "px"; break;
+    case "OBR_BROADCAST_SEND_MESSAGE": setTimeout(() => broadcast(d.channel, d.data), 1); break;
+  }
+  if (m.nonce) post(name, `${m.id}_RESPONSE${m.nonce}`, data);
+});
+W.menu = (id, ids) => post("bg", "OBR_CONTEXT_MENU_EVENT_CLICK", { id, context: { items: W.__items.filter((i) => ids.includes(i.id)), selectionBounds: {} }, elementId: "x" });
+fetch("test-items.json").then((r) => r.json()).then((items) => { W.__items = items; frame("bg", "background.html", "width:1px;height:1px;left:0;top:0;"); frame("tracker", "tracker.html", "left:12px;top:72px;width:400px;height:680px;"); });
+</script></body></html>

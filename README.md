@@ -215,3 +215,11 @@ Maps and tokens are stored in the browser's local storage, per browser. Tokens a
 between the GM's computers through Owlbear scenes (`src/tokens/sync.js`, merge rules in
 `src/tokens/library.js`; `python3 tests/sync_test.py` runs two fake computers). Maps aren't:
 use **Save file** / **Download JSON** to move one.
+
+## Battle Cards (`docs/cards/`)
+
+5.5e turn order and unit cards for Owlbear Rodeo. Add `https://runemaster888-hue.github.io/battle-maps/cards/manifest.json`.
+
+- Reads and writes the same token metadata as Forge! (`com.battle-system.forge/Z001`…), so Battle Tokens and the D&D Beyond bridge work with it unchanged. Its own state is under `io.github.runemaster888-hue.battle-cards/`.
+- `src/cards/parse.js` turns stat-block text into rolls, `model.js` holds the rules, `dice.js` talks to Dice+ (`dice-plus/roll-request`) with a built-in roller as backup, `library.js` loads SRD 5.2 and the GM's own Fight Club 5e files. Those files stay in the GM's browser: never commit them here.
+- Test: `node build.mjs`, copy `tests/cards-host.html` to `docs/cards/host.html`, run `node tests/make_cards_items.mjs docs/cards/test-items.json`, serve the folder that holds `battle-maps/` (a link to `docs/`) on port 8765, then `python3 tests/cards_test.py`.
