@@ -45,13 +45,16 @@ window.addEventListener("message", (e) => {
     case "OBR_SCENE_GRID_GET_DPI": data = { dpi: 150 }; break; case "OBR_VIEWPORT_GET_WIDTH": data = { width: innerWidth }; break; case "OBR_VIEWPORT_GET_HEIGHT": data = { height: innerHeight }; break;
     case "OBR_SCENE_LOCAL_GET_ALL_ITEMS": data = { items: W.__local }; break; case "OBR_SCENE_LOCAL_ADD_ITEMS": W.__local.push(...d.items); break; case "OBR_SCENE_LOCAL_DELETE_ITEMS": W.__local = W.__local.filter((i) => !d.ids.includes(i.id)); break;
     case "OBR_CONTEXT_MENU_CREATE": { const c = d.contextMenu ?? d; W.__menus[c.id] = c; break; }
-    case "OBR_POPOVER_OPEN": W.__pop = d; frames.get("card")?.el.remove(); frame("card", d.url, `right:12px;top:72px;width:${d.width}px;height:${d.height}px;`); break;
-    case "OBR_POPOVER_CLOSE": frames.get("card")?.el.remove(); frames.delete("card"); break;
+    case "OBR_POPOVER_OPEN": { const n = d.id.split("/").pop(), a = d.anchorPosition, t = d.transformOrigin; W.__pops = { ...W.__pops, [n]: d }; frames.get(n)?.el.remove();
+      const left = t.horizontal === "RIGHT" ? a.left - d.width : t.horizontal === "CENTER" ? a.left - d.width / 2 : a.left, top = t.vertical === "CENTER" ? a.top - d.height / 2 : a.top;
+      frame(n, d.url, `left:${left}px;top:${top}px;width:${d.width}px;height:${d.height}px;` + (d.hidePaper ? "color-scheme:dark;" : "z-index:3;")); break; }
+    case "OBR_POPOVER_CLOSE": { const n = d.id.split("/").pop(); frames.get(n)?.el.remove(); frames.delete(n); break; }
+    case "OBR_SCENE_LOCAL_UPDATE_ITEMS": W.__localUpdates = (W.__localUpdates || 0) + 1; for (const u of d.updates) Object.assign(W.__local.find((i) => i.id === u.id) || {}, u); break;
     case "OBR_POPOVER_SET_WIDTH": frames.get("card").el.style.width = d.width + "px"; break;
     case "OBR_BROADCAST_SEND_MESSAGE": setTimeout(() => broadcast(d.channel, d.data), 1); break;
   }
   if (m.nonce) post(name, `${m.id}_RESPONSE${m.nonce}`, data);
 });
 W.menu = (id, ids) => post("bg", "OBR_CONTEXT_MENU_EVENT_CLICK", { id, context: { items: W.__items.filter((i) => ids.includes(i.id)), selectionBounds: {} }, elementId: "x" });
-fetch("test-items.json").then((r) => r.json()).then((items) => { W.__items = items; frame("bg", "background.html", "width:1px;height:1px;left:0;top:0;"); frame("tracker", "tracker.html", "left:12px;top:72px;width:400px;height:680px;"); });
+fetch("test-items.json").then((r) => r.json()).then((items) => { W.__items = items; frame("bg", "background.html", "width:1px;height:1px;left:0;top:0;"); frame("tracker", "tracker.html", "left:12px;top:72px;width:400px;height:680px;z-index:2;"); });
 </script></body></html>

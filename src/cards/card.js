@@ -27,7 +27,7 @@ function paint() {
   if (!u) { $("left").innerHTML = `<p class="empty">That token isn’t in this scene any more.</p>`; $("right").innerHTML = ""; return; }
   if (!u.sheet || picking) return paintPicker();
   const pct = (100 * u.hp) / (u.maxHp || 1), s = u.stats, info = u.info, gm = role === "GM";
-  const facts = [["Speed", speedText(s)], ["Skills", info.skills], ["Senses", info.senses], ["Languages", info.languages], ["Resists", info.resistance], ["Immune", info.immunity], ["Vulnerable", info.vulnerable], ["Can’t be", info.conditionImmunity]].filter(([, v]) => v);
+  const facts = [["Speed", speedText(s)], ["Skills", info.skills], ["Senses", info.senses], ["Languages", info.languages], ["Resists", info.resistance], ["Immune", info.immunity], ["Vulnerable", info.vulnerable], ["Can’t be", info.conditionImmunity], ["Gear", (u.lists.inventory || []).map((x) => x.name).join(", ")]].filter(([, v]) => v);
   $("left").innerHTML = `<div class="head">${u.img ? `<img src="${esc(u.img)}" alt="">` : ""}<div><h1>${esc(u.name)}</h1><p class="soft">${esc([info.species, info.alignment, s.cr != null && s.cr !== "" && !u.party ? `CR ${s.cr}` : s.level ? `Level ${s.level}` : ""].filter(Boolean).join(" · "))}</p><p><b>AC ${u.ac}</b> · ${gm ? `<label class="ini"><b>Initiative</b><input id="inib" inputmode="numeric" value="${signed(initBonus(u))}"></label>` : `<b>Initiative ${signed(initBonus(u))}</b>`}${u.init ? ` · rolled ${u.init}` : ""}</p></div></div>
    <div class="hp"><strong>${u.hp}</strong> <span class="soft">of ${u.maxHp} HP</span>${u.temp ? ` <b class="temp">+${u.temp} temp</b>` : ""}<i class="hpbar ${bloodied(u) ? "low" : ""}"><u style="width:${pct}%"></u></i>
     <div class="row"><input id="amt" inputmode="numeric" placeholder="0" aria-label="Amount" value="${esc(amt)}"><select id="type" aria-label="Damage type">${typeOptions(type)}</select></div>
@@ -37,14 +37,14 @@ function paint() {
    <h3>Effects</h3><div class="chips">${u.conds.map((c, i) => `<button data-a="uncond" data-i="${i}" aria-label="Remove ${esc(c.n)}">${esc(c.n)}${c.r ? ` · ${c.r} rd` : ""} ×</button>`).join("")}</div>
    <div class="row fx"><input id="cond" list="conds" placeholder="Condition or effect" aria-label="Condition or effect" value="${esc(condN)}"><input id="condr" inputmode="numeric" placeholder="Rounds" aria-label="Rounds, blank for no limit" value="${esc(condR)}"><button data-a="addcond">Add</button></div>
    <dl>${facts.map(([a, b]) => `<dt>${a}</dt><dd>${esc(b)}</dd>`).join("")}</dl>
-   ${gm ? `<div class="chips">${card.sections.some((x) => x.key === "legendary") ? `<button data-a="lair" aria-pressed="${u.lair}">In its lair</button>` : ""}<button data-a="rest">Reset uses</button>${u.ddb ? "" : `<button data-a="pick">Change stat block</button>`}</div>` : ""}`;
+   ${gm ? `<div class="chips">${card.sections.some((x) => x.key === "legendary") ? `<button data-a="lair" aria-pressed="${u.lair}">In its lair</button>` : ""}${u.party ? "" : `<button data-a="boss" aria-pressed="${u.boss}">Boss bar</button>`}<button data-a="side" aria-pressed="${u.party}">In the party</button><button data-a="rest">Reset uses</button>${u.ddb ? "" : `<button data-a="pick">Change stat block</button>`}</div>` : ""}`;
   $("right").innerHTML = (card.sections.map((sec, si) => `<section><div class="sh"><h2>${sec.title}</h2>${sec.key === "legendary" ? pips("la", legendaryMax(u), "Legendary action") : ""}</div>${sec.items.map((a, i) => item(a, si, i)).join("")}</section>`).join("") + spells())
    || `<p class="empty">${u.ddb ? "Numbers here come from D&D Beyond. HP, saves and effects work now, and monsters can target this character." : "This token has numbers but no traits or actions."}</p>`;
 }
 function item(a, si, i) {
   const why = canUse(u, a), roll = a.kind === "attack" || a.kind === "save", max = a.uses && maxOf(u, a.uses), casts = a.casts && findSpell(a.casts);
   const act1 = a.uses?.kind === "recharge" && why ? `<button data-a="rc" data-s="${si}" data-i="${i}">Recharge</button>` : roll ? `<button data-a="open" data-s="${si}" data-i="${i}" ${why ? "disabled" : ""}>Roll</button>` : casts ? `<button data-a="lcast" data-s="${si}" data-i="${i}" ${why ? "disabled" : ""}>Cast</button>` : a.heal ? `<button data-a="selfheal" data-s="${si}" data-i="${i}" ${why ? "disabled" : ""}>Heal</button>` : a.la || a.perRound ? `<button data-a="use" data-s="${si}" data-i="${i}" ${why ? "disabled" : ""}>Use</button>` : "";
-  return `<div class="it ${why ? "spent" : ""}"><b>${esc(a.base)}${a.uses?.kind === "recharge" ? ` <small>Recharge ${a.uses.from}${a.uses.from < 6 ? "–6" : ""}</small>` : ""}</b><span class="row">${a.uses ? pips(useKey(a), max, a.base) : ""}${act1}</span><p>${rich(a.text)}</p>${why ? `<p class="why">${why}</p>` : ""}</div>`;
+  return `<div class="it ${why ? "spent" : ""}"><b>${esc(a.base)}${a.uses?.kind === "recharge" ? ` <small>Recharge ${a.uses.from}${a.uses.from < 6 ? "–6" : ""}</small>` : ""}</b><span class="row">${a.uses ? pips(useKey(a), max, a.base) : ""}${act1}</span>${/\blairs?$/i.test(a.base) ? `<details ${u.lair ? "open" : ""}><summary>Lair effects</summary><p>${rich(a.text)}</p></details>` : `<p>${rich(a.text)}</p>`}${why ? `<p class="why">${why}</p>` : ""}</div>`;
 }
 const findSpell = (n) => { const x = lib?.spells.get(slug(n)); return x || null; };
 function spells() {
@@ -55,7 +55,7 @@ function spells() {
 function paintPicker() {
   $("left").innerHTML = `<div class="head">${u.img ? `<img src="${esc(u.img)}" alt="">` : ""}<div><h1>${esc(u.name)}</h1><p class="soft">${u.sheet ? "Pick a different stat block. HP resets to full." : "This token has no stats yet. Pick a monster to give it some."}</p></div></div>${u.sheet ? `<div class="chips"><button data-a="unpick">Keep the current one</button></div>` : ""}`;
   const hits = lib ? search(lib, q) : [];
-  $("right").innerHTML = `<label class="find">Find a monster<input id="q" value="${esc(q)}" placeholder="Try ${esc(u.name.replace(/\s*\d+$/, ""))}" autocomplete="off"></label>${!lib ? `<p class="soft">Loading monsters…</p>` : q ? hits.map((m) => `<button class="hit" data-a="give" data-k="${lib.monsters.indexOf(m)}"><b>${esc(m.name)}</b><small>CR ${esc(m.cr)} · ${esc(cap(m.size))} ${esc(m.type)} · ${m.hp} HP · ${esc(m.book === "srd-2024" ? "Free rules" : m.bookName)}</small></button>`).join("") || `<p class="soft">Nothing called that. Load a Fight Club file in the tracker’s Library tab to add more.</p>` : `<p class="soft">${lib.monsters.length} monsters to choose from.</p>`}`;
+  $("right").innerHTML = `<label class="find">Find a monster<input id="q" value="${esc(q)}" placeholder="Try ${esc(u.name.replace(/\s*\d+$/, ""))}" autocomplete="off"></label>${!lib ? `<p class="soft">Loading monsters…</p>` : q ? hits.map((m) => `<button class="hit" data-a="give" data-k="${lib.monsters.indexOf(m)}"><b>${esc(m.name)}</b><small>CR ${esc(m.cr)} · ${esc(cap(m.size))} ${esc(m.type)} · ${m.hp} HP · ${esc((m.book === "srd-2024" ? "Free rules" : m.bookName) + (m.old ? " · 2014 rules" : ""))}</small></button>`).join("") || `<p class="soft">Nothing called that. Load a Fight Club file in the tracker’s Library tab to add more.</p>` : `<p class="soft">${lib.monsters.length} monsters to choose from.</p>`}`;
 }
 
 const mine = (us) => us.find((x) => x.id === id);
@@ -80,6 +80,8 @@ const F = {
   spell(d) { const s = card.spells[d.i], sp = findSpell(s.name); const a = sp ? pop.spellAbility(sp, card.caster) : { name: s.name, base: s.name, kind: "use", dmg: [], conds: [], text: s.text || "", missing: !s.text }; a.uses = s.uses || null; return pop.openAbility(id, a, { level: s.level || sp?.level }); },
   lcast(d) { const l = ab(d), sp = findSpell(l.casts), lv = +(/level (\d) version/i.exec(l.text) || [])[1] || sp.level; const a = pop.spellAbility(sp, card.caster); return pop.openAbility(id, { ...a, name: `${l.base}: ${sp.name}`, la: l.la, perRound: l.perRound, key: l.key }, { level: lv }); },
   lair: () => act((us) => { const x = mine(us); x.lair = !x.lair; }),
+  boss: () => act((us) => { const x = mine(us); x.boss = !x.boss; }),
+  side: () => act((us) => { const x = mine(us); x.side = x.party ? "foe" : "party"; if (x.side === "party") x.boss = false; }),
   rest: () => act((us) => { mine(us).used = {}; return { log: [`${u.name}: all uses reset.`] }; }),
   pick() { picking = true; q = ""; draw(); $("q")?.focus(); }, unpick() { picking = false; draw(); },
   async give(d) {

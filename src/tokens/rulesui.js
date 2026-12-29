@@ -1,7 +1,7 @@
 // Battle Tokens: browse open rules content (SRD 5.2, SRD 5.1, and third-party open books
 // via Open5e) to start a token from a monster, or add traits, actions, spells and gear.
 
-import { BUNDLED, LIVE, LIVE_SPELLS, ATTRIBUTION, loadBundled, loadLive, contentBase, chips, spellEntry, monsterSheet, mod } from "./rules.js";
+import { BUNDLED, LIVE, LIVE_SPELLS, LOADED, loadLoaded, ATTRIBUTION, loadBundled, loadLive, contentBase, chips, spellEntry, monsterSheet, mod } from "./rules.js";
 import { crNumber } from "./forge.js";
 
 const h = (tag, attrs = {}, ...kids) => {
@@ -54,6 +54,7 @@ function modal(titleText, body, buttons, cls = "") {
 function booksFor(kind) {
   const included = BUNDLED.map((b) => ({ ...b, live: false }));
   if (kind === "items") return { included, online: [] };
+  included.push({ ...LOADED, live: false });
   return { included, online: (kind === "spells" ? LIVE_SPELLS : LIVE).map((b) => ({ ...b, live: true })) };
 }
 function bookSelect(kind, value, onChange) {
@@ -63,9 +64,10 @@ function bookSelect(kind, value, onChange) {
   if (online.length) s.append(h("optgroup", { label: "Online, from Open5e" }, online.map((b) => h("option", { value: b.key, selected: b.key === value }, `${b.name} (${b.publisher})`))));
   return s;
 }
-const bookInfo = (key) => [...BUNDLED, ...LIVE, ...LIVE_SPELLS].find((b) => b.key === key);
+const bookInfo = (key) => [...BUNDLED, LOADED, ...LIVE, ...LIVE_SPELLS].find((b) => b.key === key);
 
 async function loadBook(key, kind, progress) {
+  if (key === LOADED.key) return loadLoaded();
   if (BUNDLED.some((b) => b.key === key)) return loadBundled(key, contentBase());
   return loadLive(key, kind === "spells" ? "spells" : "creatures", progress);
 }
@@ -73,6 +75,7 @@ async function loadBook(key, kind, progress) {
 function credit(key) {
   const b = bookInfo(key);
   if (!b) return null;
+  if (key === LOADED.key) return h("p", { class: "rules-credit" }, "From files you loaded in Battle Cards’ Library tab. They stay in this browser.");
   if (!b.publisher) {
     return h("p", { class: "rules-credit" }, `${b.name} · © Wizards of the Coast · CC-BY-4.0 · `,
       h("a", { href: "#", onclick: (e) => { e.preventDefault(); creditsDialog(); } }, "Credits"));

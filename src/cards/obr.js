@@ -6,7 +6,7 @@ import { PLUGIN, UNIT_KEY, BATTLE_KEY, SETTINGS_KEY, K, hasSheet, readUnit, writ
 export { OBR };
 export const CHANNEL = `${PLUGIN}/local`;
 export const CARD = `${PLUGIN}/card`;
-export const DEFAULTS = { dice: "auto", priv: true, popup: true, bars: true, barsPlayers: "party", playerTracker: true, enemyHp: "words", follow: true };
+export const DEFAULTS = { dice: "auto", priv: true, popup: true, bars: true, barsPlayers: "party", playerTracker: true, enemyHp: "words", follow: true, partyHud: "all", partySide: "LEFT", anim: true, death: true };
 
 export const isToken = (i) => i.type === "IMAGE" && (i.layer === "CHARACTER" || i.layer === "MOUNT");
 export const isUnit = (i) => isToken(i) && (hasSheet(i.metadata) || !!i.metadata?.[UNIT_KEY]?.in);
@@ -89,6 +89,8 @@ export async function showCard(id) {
   const seen = await new Promise((res) => { answer = () => res(true); setTimeout(() => res(false), 300); tell({ type: "show", id }); });
   if (seen) return;
   let compact = false; try { compact = localStorage.getItem(`${PLUGIN}:compact`) === "1"; } catch { /* default */ }
-  const s = await cardSize(compact);
-  await OBR.popover.open({ id: CARD, url: new URL(`card.html?id=${encodeURIComponent(id)}`, location.href).href, width: s.width, height: s.height, anchorReference: "POSITION", anchorPosition: { left: s.vw - 12, top: 72 }, transformOrigin: { horizontal: "RIGHT", vertical: "TOP" }, disableClickAway: true });
+  const s = await cardSize(compact), battle = await getBattle().catch(() => ({}));
+  // leave the boss bars showing above the card
+  const top = 72 + 64 * (battle.on ? unitsFrom(await OBR.scene.items.getItems(isToken)).filter((u) => u.boss && u.in).slice(0, 3).length : 0);
+  await OBR.popover.open({ id: CARD, url: new URL(`card.html?id=${encodeURIComponent(id)}`, location.href).href, width: s.width, height: Math.max(420, s.height - (top - 72)), anchorReference: "POSITION", anchorPosition: { left: s.vw - 12, top }, transformOrigin: { horizontal: "RIGHT", vertical: "TOP" }, disableClickAway: true });
 }

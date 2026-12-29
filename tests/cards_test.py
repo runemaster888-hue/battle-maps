@@ -71,7 +71,7 @@ with sync_playwright() as p:
     C.locator('#cond').fill('poisoned'); C.locator('#condr').fill('1'); C.locator('[data-a=addcond]').click(); w(); ok(own('lich')['conds'] == [{'n': 'Poisoned', 'r': 1}], 'adds a timed condition', own('lich'))
     lab = g.evaluate("window.__local.filter(i => i.type === 'LABEL').map(i => i.text.plainText)"); ok('Poisoned 1' in lab, 'condition shows on the token', lab)
     C.locator('#next').click(); w(400); ok('conds' not in own('lich'), 'condition ends after its turn', own('lich'))
-    ok(g.evaluate("window.__local.filter(i => i.shapeType === 'CIRCLE').length") == 1, 'one turn ring on the map'); n = g.evaluate('window.__local.length'); ok(n < 30, 'no piled-up bars', n)
+    ok(g.evaluate("window.__local.filter(i => i.shapeType === 'CIRCLE' && i.style.strokeColor === '#ff7457').length") == 1, 'one turn ring on the map'); n = g.evaluate('window.__local.length'); ok(n < 30, 'no piled-up bars', n)
     # player spell on enemies + legendary resistance
     g.evaluate('window.__force = [2, 2]; window.__sel = ["lich"]')
     T.locator('[data-a=group]').click(); w(); T.locator('#g-dc').fill('16'); T.locator('#g-amt').fill('28'); T.locator('#g-type').select_option('fire'); w(100)
@@ -83,10 +83,24 @@ with sync_playwright() as p:
     # Dice+ failing or missing
     g.evaluate('window.__diceError = true'); C.locator('[data-a=save][data-k=con]').click(); w(500); ok('built-in dice rolled' in C.locator('#toast').inner_text() or 'Con save' in C.locator('#toast').inner_text(), 'falls back if Dice+ errors'); g.evaluate('window.__diceError = false; window.__dicePlus = false')
     T.locator('[data-v=settings]').click(); w(1800); ok('isn’t answering' in T.locator('#settings').inner_text(), 'settings notice Dice+ is missing'); g.evaluate('window.__dicePlus = true'); T.locator('[data-a=dicecheck]').click(); w(400); ok('Dice+ is connected' in T.locator('#settings').inner_text(), 'and when it returns'); g.screenshot(path=f'{OUT}/6-settings.png')
+    # boss bar, party list, effects, death
+    T.locator('[data-v=fight]').click(); T.locator('[data-a=card][data-id=dragon]').click(); w(600)
+    ok(C.locator('#inib').input_value() == '+12', 'boss initiative bonus filled in from the stat block', C.locator('#inib').input_value())
+    C.locator('[data-a=boss]').click(); w(900); B = g.frame_locator('#hud-boss'); Q = g.frame_locator('#hud-party')
+    ok('Vharax' in B.locator('body').inner_text() and '256' in B.locator('body').inner_text(), 'boss bar on screen')
+    ok(Q.locator('.mate').count() == 2 and 'Tamsin' in Q.locator('body').inner_text(), 'party list on screen')
+    C.locator('#cond').fill('Poisoned'); C.locator('[data-a=addcond]').click(); w(400)
+    ok(g.evaluate("window.__local.filter(i => i.type === 'EFFECT' && i.attachedTo === 'dragon').length") == 1, 'poisoned dragon has a moving effect')
+    C.locator('[data-a=close]').click(); w(200); T.locator('[data-a=card][data-id=dragon]').click(); w(900); g.screenshot(path=f'{OUT}/11-hud.png')
+    C.locator('[data-a=uncond]').first.click(); w(200)
+    T.locator('.who[data-id=gob2]').click(); T.locator('#amt').fill('30'); T.locator('#type').select_option('untyped'); T.locator('.quick [data-a=dmg]').click(); w(500)
+    ok(g.evaluate("window.__local.some(i => i.type === 'EFFECT' && i.attachedTo === 'gob2' && i.uniforms.length)"), 'death effect plays'); w(1800)
+    ok(g.evaluate("!window.__local.some(i => i.type === 'EFFECT' && i.attachedTo === 'gob2') && window.__local.filter(i => i.type === 'LINE' && i.attachedTo === 'gob2').length == 2"), 'then leaves a crossed-out token')
+    C.locator('[data-a=boss]').click(); w(600); ok(g.locator('#hud-boss').count() == 0, 'boss bar closes'); T.locator('[data-v=settings]').click(); T.locator('#s-partyHud').select_option('off'); w(600); ok(g.locator('#hud-party').count() == 0, 'party list can be turned off'); T.locator('#s-partyHud').select_option('all'); w(400)
     # library import and giving a bare token stats
     T.locator('[data-v=library]').click(); w(500)
     if XML:
-        T.locator('#file').set_input_files(XML); w(900); ok('1 monsters, 1 spells' in T.locator('#library').inner_text(), 'Fight Club file loads', T.locator('#library').inner_text())
+        T.locator('#file').set_input_files(XML); w(900); ok('1 monsters, 1 spells, 0 items' in T.locator('#library').inner_text(), 'Fight Club file loads', T.locator('#library').inner_text())
     g.evaluate("window.menu('io.github.runemaster888-hue.battle-cards/open', ['bare'])"); w(900); ok('no stats yet' in C.locator('#left').inner_text(), 'bare token offers a monster search')
     if XML:
         C.locator('#q').fill('bog'); w(300); g.screenshot(path=f'{OUT}/7-pick.png'); C.locator('.hit').first.click(); w(600); t = C.locator('#card').inner_text()
@@ -100,5 +114,26 @@ with sync_playwright() as p:
     q = b.new_page(viewport={'width': 1200, 'height': 800}); q.goto('http://localhost:8765/battle-maps/cards/host.html?role=PLAYER'); q.wait_for_timeout(1000)
     q.evaluate("""() => { for (const i of window.__items) if (i.id !== 'bare' && i.id !== 'map') { i.metadata['%s'] = { in: true }; i.metadata['%sinit'] = 5; } window.__items.find(i => i.id === 'gob1').metadata['%sZ005'] = 3; window.changed(); }""" % (U, F, F)); q.wait_for_timeout(300)
     t = q.frame_locator('#tracker').locator('body').inner_text(); ok('Lich' not in t, 'players don’t see hidden tokens'); ok('Bloodied' in t and '3/10' not in t and 'AC' not in t, 'players see words, not enemy numbers', t); ok('Next turn' not in t and 'Undo' not in t, 'players get no GM buttons'); q.screenshot(path=f'{OUT}/10-player.png')
+    # the real thing: FightClub5eXML's own free-rules compendium
+    if os.environ.get('FCSRD'):
+        r = b.new_page(viewport={'width': 760, 'height': 1000}); r.on('pageerror', lambda e: er.append(str(e))); r.goto('http://localhost:8765/battle-maps/cards/compendium.html'); r.set_input_files('#file', os.environ['FCSRD']); r.wait_for_selector('#save', timeout=20000)
+        ours = json.load(open(os.path.join(os.path.dirname(__file__), '../public/content/srd-2024.json')))['monsters']; got = {m['name']: m for m in r.evaluate('window.__books()[0].monsters')}
+        miss = [m['name'] for m in ours if m['name'] not in got]; ok(len(miss) <= 3, f'compendium has the free monsters ({len(got)})', miss)
+        for k in ['ac', 'hp', 'cr', 'abilities']:
+            bad = [(m['name'], m[k], got[m['name']][k]) for m in ours if m['name'] in got and m[k] != got[m['name']][k]]; ok(len(bad) < 5, f'{k} matches our copy', bad[:6])
+        for k in ['actions', 'bonus', 'reactions', 'legendary']:
+            bad = [(m['name'], [a[0] for a in m[k]], [a[0] for a in got[m['name']][k]]) for m in ours if m['name'] in got and len(m[k]) != len(got[m['name']][k])]; ok(len(bad) < 8, f'{k} counts match', bad[:5]); print('     differs:', len(bad))
+        bad = [(m['name'], m['speed'], got[m['name']]['speed']) for m in ours if m['name'] in got and not m['name'].startswith('Were') and any(m['speed'][x] != got[m['name']]['speed'][x] for x in ['walk', 'fly', 'swim'])]; ok(len(bad) < 5, 'speeds match', bad[:5])
+        r.fill('#q', 'lich'); r.locator('.pickrow input').first.check(); r.screenshot(path=f'{OUT}/12-compendium.png')
+        with r.expect_download() as dl: r.click('#save')
+        t = open(dl.value.path()).read(); open(f'{OUT}/index.md', 'w').write(t); ok('Adult Red Dragon | 17 | Huge dragon | 19 | 256 | legendary, caster, flies' in t and 'Failure' not in t, 'guide index has names and numbers, no rules text'); print('     index size', len(t))
+        # through the tracker's Library, then Battle Tokens can see it
+        cx = b.new_context(viewport={'width': 1440, 'height': 900}); h = cx.new_page(); h.on('pageerror', lambda e: er.append(str(e))); h.goto('http://localhost:8765/battle-maps/cards/host.html'); h.wait_for_timeout(1000); X = h.frame_locator('#tracker'); X.locator('[data-v=library]').click(); X.locator('#file').set_input_files(os.environ['FCSRD']); X.locator('.book').wait_for(timeout=20000)
+        h.evaluate("window.menu('io.github.runemaster888-hue.battle-cards/open', ['bare'])"); h.wait_for_timeout(1500); Y = h.frame_locator('#card'); Y.locator('#q').fill('lich'); h.wait_for_timeout(300); print('     ', Y.locator('.hit').first.inner_text().replace('\n', ' ')); Y.locator('.hit').first.click(); h.wait_for_timeout(900)
+        t = Y.locator('#card').inner_text(); ok('Level 5' in t and 'Eldritch Burst' in t and 'Legendary actions' in t and Y.locator('#inib').input_value() == '+17', 'lich from the compendium works on a card', t[:400]); h.screenshot(path=f'{OUT}/13-lich.png')
+        k = h.evaluate("window.__items.find(i => i.id === 'bare').metadata"); print('     token size', len(json.dumps(k)))
+        z = cx.new_page(); z.goto('http://localhost:8765/battle-maps/tokens/editor.html'); z.wait_for_timeout(1200)
+        n = z.evaluate("async () => { const db = await new Promise(r => { const q = indexedDB.open('battle-cards', 1); q.onsuccess = () => r(q.result); }); return await new Promise(r => { const q = db.transaction('books').objectStore('books').getAll(); q.onsuccess = () => r(q.result[0].monsters.length); }); }"); ok(n > 300, 'Battle Tokens can read the same files')
+        z.locator('button', has_text='New').first.click(); z.wait_for_timeout(400); z.locator('button', has_text='From a monster').click(); z.wait_for_timeout(600); z.locator('select.rules-book').select_option('fightclub'); z.wait_for_timeout(900); z.locator('.rules-q').fill('lich'); z.wait_for_timeout(300); z.locator('.rules-row').first.click(); z.wait_for_timeout(500); ok('Eldritch Burst' in z.locator('.statblock').inner_text(), 'and offers them in its monster browser'); z.screenshot(path=f'{OUT}/14-tokens.png'); ok(not er, 'still no page errors', er)
     b.close()
 print('\nFAILED:' if fails else '\nall passed', fails or ''); sys.exit(bool(fails))

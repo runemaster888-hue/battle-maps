@@ -20,7 +20,7 @@ const num = (v, d = 0) => (Number.isFinite(+v) && v !== "" && v != null ? +v : d
 const crNum = (cr) => { const m = /^(\d+)\/(\d+)$/.exec(String(cr ?? "")); return m ? m[1] / m[2] : num(cr); };
 
 export const hasSheet = (meta) => !!meta && (num(meta[K.maxHp]) > 0 || num(meta[K.hp]) > 0);
-export const isParty = (meta) => !!meta?.[DDB_LINK]?.ddbId || meta?.[UNIT_KEY]?.side === "party";
+export const isParty = (meta) => (meta?.[UNIT_KEY]?.side ? meta[UNIT_KEY].side === "party" : !!meta?.[DDB_LINK]?.ddbId);
 
 export function readUnit(item) {
   const m = item.metadata || {}, own = m[UNIT_KEY] || {}, sheet = fromForge(m);
@@ -30,7 +30,7 @@ export function readUnit(item) {
     sheet: hasSheet(m), party: isParty(m), ddb: !!m[DDB_LINK]?.ddbId,
     hp: num(m[K.hp], maxHp), maxHp, temp: num(m[K.temp]), init: num(m[K.init]) || null, ac: num(s.ac, 10),
     stats: s, info: sheet.info, lists: sheet.lists,
-    in: !!own.in, used: { ...own.used }, conds: (own.conds || []).map((c) => ({ ...c })), conc: own.conc || null, chk: own.chk || 0, lair: !!own.lair, boss: !!own.boss, side: own.side || null, initBonus: own.initBonus ?? null,
+    in: !!own.in, used: { ...own.used }, conds: (own.conds || []).map((c) => ({ ...c })), conc: own.conc || null, chk: own.chk || 0, lair: !!own.lair, boss: !!own.boss, side: own.side || null, initBonus: own.initBonus ?? null, laMax: own.laMax || 0,
   };
   u.prof = num(s.prof, 2);
   u.level = num(s.level) || Math.max(1, Math.round(crNum(s.cr)));
@@ -43,7 +43,7 @@ export function writeUnit(u) {
   const used = Object.fromEntries(Object.entries(u.used).filter(([, v]) => v > 0));
   if (Object.keys(used).length) own.used = used;
   if (u.conds.length) own.conds = u.conds;
-  for (const k of ["conc", "chk", "lair", "boss", "side"]) if (u[k]) own[k] = u[k];
+  for (const k of ["conc", "chk", "lair", "boss", "side", "laMax"]) if (u[k]) own[k] = u[k];
   if (u.initBonus != null) own.initBonus = u.initBonus;
   return { [K.hp]: u.hp, [K.temp]: u.temp, [K.init]: u.init || 0, [UNIT_KEY]: own };
 }
@@ -54,7 +54,15 @@ export function saveBonus(u, ab) {
   const m = new RegExp(`\\b${ab}\\w*\\s*([+\\-−]\\s*\\d+)`, "i").exec(u.info.savingThrows || "");
   return m ? +m[1].replace("−", "-").replace(/\s/g, "") : mod(u.stats[ab]);
 }
-export const initBonus = (u) => u.initBonus ?? mod(u.stats.dex);
+// Initiative isn't in Forge's sheet. When a token carries an unedited stat block, its scores and
+// CR say which monster it is, whatever the token is called.
+let inits = new Map();
+const print = (a, cr) => [...ABIL.map((x) => a[x] ?? 10), crNum(cr)].join("|");
+export function setInitTable(monsters) {
+  inits = new Map();
+  for (const x of monsters) { if (x.init == null) continue; const k = print(x.abilities, x.cr); inits.set(k, inits.has(k) && inits.get(k) !== x.init ? null : x.init); }
+}
+export const initBonus = (u) => u.initBonus ?? (u.party ? null : inits.get(print(u.stats, u.stats.cr))) ?? mod(u.stats.dex);
 
 // ------------------------------------------------------------ the card's sections
 
@@ -93,7 +101,7 @@ export function buildCard(u) {
   return out;
 }
 export const maxOf = (u, uses) => (u.lair && uses.lair ? uses.lair : uses.max);
-export const legendaryMax = (u) => (u.lair ? 4 : 3);
+export const legendaryMax = (u) => (u.laMax || 3) + (u.lair ? 1 : 0);
 export const left = (u, key, max) => Math.max(0, max - (u.used[key] || 0));
 export const useKey = (a) => a.uses?.key || a.key;
 

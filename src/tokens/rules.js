@@ -7,6 +7,7 @@
 //
 // Everything is converted to one compact "monster" shape, then to a battletoken.
 
+import { listBooks } from "../cards/fightclub.js";
 import { guessBody, guessBeast, guessElement, crNumber } from "./forge.js";
 
 export const BUNDLED = [
@@ -297,7 +298,16 @@ export function findMonster(monsters, name) {
     || null;
 }
 
+// Monsters from the Fight Club files the GM loaded in Battle Cards (kept in this browser)
+export const LOADED = { key: "fightclub", name: "Your Fight Club files", short: "Your files" };
+export async function loadLoaded() {
+  const books = await listBooks();
+  const byAge = (old) => books.flatMap((b) => b.monsters.filter((m) => !!m.old === old));
+  return { monsters: [...byAge(false), ...byAge(true)], spells: books.flatMap((b) => b.spells) };
+}
+
 async function monstersOf(book, base) {
+  if (book === LOADED.key) return (await loadLoaded()).monsters;
   if (BUNDLED.some((b) => b.key === book)) return (await loadBundled(book, base)).monsters;
   if (LIVE.some((b) => b.key === book)) return (await loadLive(book)).monsters;
   return null;
@@ -324,11 +334,13 @@ export function applyMonster(token, m, { look = true, size = true } = {}) {
 // Resolve one token's pending monster. Returns { token, missing }
 export async function resolveToken(token, base = contentBase()) {
   if (!token?.pending) return { token, missing: null };
-  const books = token.book ? [token.book] : BUNDLED.map((b) => b.key);
-  for (const b of books) {
-    let list = null;
-    try { list = await monstersOf(b, base); } catch { list = null; }
-    const m = list && findMonster(list, token.monster);
+  const books = token.book ? [token.book] : [BUNDLED[0].key, LOADED.key, ...BUNDLED.slice(1).map((b) => b.key)];
+  const lists = [];
+  for (const b of books) lists.push(await monstersOf(b, base).catch(() => null));
+  // an exact name in any book beats a near match in an earlier one
+  const want = squash(token.monster);
+  for (const exact of [true, false]) for (const list of lists) {
+    const m = list && (exact ? list.find((x) => squash(x.name) === want) : findMonster(list, token.monster));
     if (m) return { token: applyMonster(token, m, token.pending), missing: null };
   }
   return { token: { ...token, pending: null }, missing: `${token.monster}${token.book ? ` (${token.book})` : ""}` };

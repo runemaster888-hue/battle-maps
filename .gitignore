@@ -7,3 +7,7 @@ docs/host.html
 docs/tokens/host.html
 docs/cards/host.html
 docs/cards/test-items.json
+
+# book content never belongs in this public repo
+compendium-index*.md
+*compendium*.xml

@@ -221,5 +221,7 @@ use **Save file** / **Download JSON** to move one.
 5.5e turn order and unit cards for Owlbear Rodeo. Add `https://runemaster888-hue.github.io/battle-maps/cards/manifest.json`.
 
 - Reads and writes the same token metadata as Forge! (`com.battle-system.forge/Z001`…), so Battle Tokens and the D&D Beyond bridge work with it unchanged. Its own state is under `io.github.runemaster888-hue.battle-cards/`.
-- `src/cards/parse.js` turns stat-block text into rolls, `model.js` holds the rules, `dice.js` talks to Dice+ (`dice-plus/roll-request`) with a built-in roller as backup, `library.js` loads SRD 5.2 and the GM's own Fight Club 5e files. Those files stay in the GM's browser: never commit them here.
+- `src/cards/parse.js` turns stat-block text into rolls, `model.js` holds the rules, `dice.js` talks to Dice+ (`dice-plus/roll-request`) with a built-in roller as backup, `fightclub.js` reads Fight Club 5e compendiums the GM loads and `library.js` combines them with SRD 5.2. Loaded files stay in the GM's browser (IndexedDB `battle-cards`), and Battle Tokens reads them from there as book `fightclub`. Never commit them, or an index made from them, here.
+- `fx.js` has the condition and death shaders (`node tests/cards_fx.mjs sheet.png` draws them all), `overlay.js` puts bars and effects on tokens, `hud.js` is the boss bars and party list, and `compendium.html` makes the name-only guide index.
+- `public/content/init-2024.json` (initiative bonuses) comes from SRD 5.2.1, CC-BY-4.0.
 - Test: `node build.mjs`, copy `tests/cards-host.html` to `docs/cards/host.html`, run `node tests/make_cards_items.mjs docs/cards/test-items.json`, serve the folder that holds `battle-maps/` (a link to `docs/`) on port 8765, then `python3 tests/cards_test.py`.

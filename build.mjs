@@ -17,7 +17,7 @@ cpSync("public", out, { recursive: true });
 cpSync("examples", `${out}/examples`, { recursive: true });
 writeFileSync(`${out}/.nojekyll`, "");
 await build({
-  entryPoints: { editor: "src/editor/editor.js", popover: "src/obr/popover.js", background: "src/obr/background.js", "tokens/editor": "src/tokens/editor.js", "tokens/popover": "src/tokens/popover.js", "tokens/background": "src/tokens/background.js", "cards/tracker": "src/cards/tracker.js", "cards/card": "src/cards/card.js", "cards/background": "src/cards/background.js" },
+  entryPoints: { editor: "src/editor/editor.js", popover: "src/obr/popover.js", background: "src/obr/background.js", "tokens/editor": "src/tokens/editor.js", "tokens/popover": "src/tokens/popover.js", "tokens/background": "src/tokens/background.js", "cards/tracker": "src/cards/tracker.js", "cards/card": "src/cards/card.js", "cards/background": "src/cards/background.js", "cards/hud": "src/cards/hud.js", "cards/compendium": "src/cards/compendium.js" },
   outdir: out,
   bundle: true,
   format: "esm",

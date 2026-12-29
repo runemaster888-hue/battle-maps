@@ -53,7 +53,8 @@ lava cavern, arena). Start from the closest one.
    bosses. Give each creature marker `token` + `count`. When a creature is an SRD monster as
    written (or nearly), reference it with `"monster": "<exact SRD name>"` and write only the
    guide's changes; the extension fills the full sheet. Format: the Tokens section of
-   `references/format.md`.
+   `references/format.md`. A monster from Matt's own books works the same way with `"book": "fightclub"`:
+   see "Matt's compendium" below.
 5. **Check**: `node battlemap.mjs check map.json` (add `--assets` when using his
    FA pictures). Fix every warning (most often: a door not on a wall, something outside the
    map, or an asset name that isn't in his list).
@@ -85,6 +86,25 @@ following "Matt's asset folder" in `references/format.md`: search with
 and run `check --assets` before delivering. Never ask for or handle the images themselves; his
 browser loads them from his folder. The list is his private inventory: don't paste it in full
 or put it in his public repo.
+
+## Matt's compendium
+
+Matt loads his own Fight Club compendium into **Battle Cards** (his 5.5e tracker, same repo). It
+stays in his browser. For planning, he keeps `compendium-index.md` with the campaign: every
+monster's name, CR, size, type, AC, HP and environment by book, plus spell and magic item names.
+There is no rules text in it.
+
+- When the index is available (Project files, an attachment, or his Drive canon folder), use it
+  to pick encounter monsters, spells and treasure beyond the SRD. Match by CR, environment and type.
+- In a map's tokens write `"monster": "<exact name from the index>", "book": "fightclub"` plus only
+  the guide's changes. Battle Tokens fills in the stat block from his files when the map loads.
+  The checker can't see his files, so copy the spelling exactly.
+- In the guide, name the monster and its book with the index's CR, AC and HP. Don't write out
+  abilities from memory: 5.5e versions differ from older ones. Say "full stat block on its Battle Card".
+- If a guide has to rework one (a variant, a phase change), ask Matt to paste that stat block:
+  Battle Cards → Library → Make a guide index for Claude → pick it → Copy.
+- Never put the index or any stat block from his books in his public repo.
+- No index around? Use SRD monsters as usual and mention once that the index would widen the choice.
 
 ## Setup (once per session)
 

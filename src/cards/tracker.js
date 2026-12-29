@@ -41,10 +41,11 @@ function row(u, gm) {
 }
 function paintLibrary() {
   $("library").innerHTML = `<h3>Free 5.5e rules</h3><p class="soft">${srd ? (srd.failed ? "Couldn’t load the free monsters and spells. Check your connection and reopen this." : `${srd.srd.monsters} monsters and ${srd.srd.spells} spells, always here.`) : "Loading…"}</p>
-   <h3>Your Fight Club files</h3><p class="soft">Load a finished compendium (.xml) for books you own. It stays in this browser, so load it once on each computer.</p>
+   <h3>Your Fight Club files</h3><p class="soft">Load a finished compendium (.xml), or single source files, for books you own. They stay in this browser, so load them once on each computer. Battle Tokens uses them too.</p>
    <label class="file go">Choose files<input id="file" type="file" accept=".xml,text/xml,application/xml" multiple></label>
-   ${books.map((b) => `<div class="book"><span><b>${esc(b.name)}</b><small>${b.monsters.length} monsters, ${b.spells.length} spells</small></span><button data-a="rmbook" data-k="${esc(b.key)}">Remove</button></div>`).join("")}
+   ${books.map((b) => `<div class="book"><span><b>${esc(b.name)}</b><small>${b.monsters.length} monsters, ${b.spells.length} spells, ${b.items?.length || 0} items</small></span><button data-a="rmbook" data-k="${esc(b.key)}">Remove</button></div>`).join("")}
    <p class="soft">To use a monster, right-click a token and choose Battle card, then search for it.</p>
+   <p><a href="${new URL("compendium.html", location.href)}" target="_blank" rel="noopener">Make a guide index for Claude</a></p>
    <p class="legal">This work includes material from the System Reference Document 5.2 (“SRD 5.2”) by Wizards of the Coast LLC, available at dndbeyond.com/srd, licensed under the Creative Commons Attribution 4.0 International License.</p>`;
 }
 const pick = (k, label, opts) => `<label class="set"><span>${label}</span><select id="s-${k}" data-s="${k}">${opts.map(([v, t]) => `<option value="${v}" ${String(S[k]) === String(v) ? "selected" : ""}>${t}</option>`).join("")}</select></label>`;
@@ -52,7 +53,8 @@ function paintSettings() {
   const yn = [[true, "Yes"], [false, "No"]];
   $("settings").innerHTML = `<h3>Dice</h3><div class="note"><span>${diceOk == null ? "Looking for Dice+…" : diceOk ? "Dice+ is connected." : "Dice+ isn’t answering in this room."}</span><button data-a="dicecheck">Check</button></div>
    ${pick("dice", "Roll with", [["auto", "Dice+ when it’s here"], ["here", "Built-in dice"]])}${pick("priv", "Who sees my rolls", [[true, "Only me"], [false, "Everyone"]])}${pick("popup", "Show the Dice+ result pop-up", yn)}
-   <h3>Tokens</h3>${pick("bars", "HP bars on tokens", yn)}${pick("barsPlayers", "Bars players can see", [["party", "Party only"], ["all", "Everyone’s"], ["none", "None"]])}
+   <h3>Tokens</h3>${pick("bars", "HP bars on tokens", yn)}${pick("barsPlayers", "Bars players can see", [["party", "Party only"], ["all", "Everyone’s"], ["none", "None"]])}${pick("anim", "Moving effects for conditions", yn)}${pick("death", "Death effect at 0 HP", yn)}
+   <h3>On screen</h3>${pick("partyHud", "Party health list", [["all", "Everyone sees it"], ["gm", "Only me"], ["off", "Off"]])}${pick("partySide", "Party list side", [["LEFT", "Left"], ["RIGHT", "Right"]])}<p class="soft">Boss bars show for any creature marked Boss on its card once the battle starts.</p>
    <h3>Players</h3>${pick("playerTracker", "Players see the turn order", yn)}${pick("enemyHp", "Enemy health they see", [["words", "Words, like Bloodied"], ["numbers", "Numbers"], ["none", "Nothing"]])}
    <h3>Card</h3>${pick("follow", "Card follows the turn", yn)}`;
 }
@@ -87,7 +89,7 @@ document.addEventListener("change", async (e) => {
   if (t.dataset.init) { const n = parseInt(t.value, 10); await act((us) => { us.find((u) => u.id === t.dataset.init).init = Number.isFinite(n) && n > 0 ? n : null; }); }
   if (t.dataset.s) { const v = t.value === "true" ? true : t.value === "false" ? false : t.value; S[t.dataset.s] = v; await setSettings({ [t.dataset.s]: v }); }
   if (t.id === "file") {
-    for (const f of [...t.files]) { toast(`Reading ${f.name}…`); try { const r = await importFile(f); toast(`${r.name}: ${r.monsters} monsters and ${r.spells} spells loaded.`); OBR.broadcast.sendMessage(CHANNEL, { type: "books" }, { destination: "LOCAL" }); } catch (x) { toast(x.message); break; } }
+    for (const f of [...t.files]) { toast(`Reading ${f.name}…`); try { const r = await importFile(f); toast(`${r.name}: ${r.monsters} monsters, ${r.spells} spells and ${r.items} items loaded.`); OBR.broadcast.sendMessage(CHANNEL, { type: "books" }, { destination: "LOCAL" }); } catch (x) { toast(x.message); break; } }
     await loadLib();
   }
 });
@@ -103,6 +105,7 @@ OBR.onReady(async () => {
   OBR.player.onChange((p) => { if (p.role !== role) { role = p.role; draw(); } });
   OBR.broadcast.onMessage(CHANNEL, ({ data }) => { if (data?.type === "log" || data?.type === "undo") draw(); });
   await read();
+  if (role === "GM") library().then(draw);
   await dice.start(); diceOk = dice.ready;
 });
 export { DDB_LINK };
