@@ -2,7 +2,6 @@
 import { OBR, act, say, getSettings, setSettings } from "./obr.js";
 import { signed, saveBonus, spend, canUse, hurt, heal, adjust, addCond, endConc, left, order } from "./model.js";
 import { ABIL, TYPES, parseSpell, atLevel } from "./parse.js";
-import { terms } from "./dice.js";
 import { showRoll, newRoll, tone } from "./rolls.js";
 import { $, esc, rich, typeOptions, toast } from "./ui.js";
 
@@ -72,6 +71,7 @@ export function draw() {
   if (whens.length && P.stage !== "done") body += `<h3>Extra damage</h3><div class="chips">${whens.map((w) => `<button data-p="when" data-v="${esc(w)}" aria-pressed="${P.when.has(w)}">${esc(cap(w))}</button>`).join("")}</div>`;
   if (raw.conds?.length && aim) body += `<h3>Also apply</h3><div class="chips">${raw.conds.map((c) => `<button data-p="cond" data-v="${c.n}" aria-pressed="${P.on.has(c.n)}">${c.n}</button>`).join("")}</div>`;
   const foot = P.busy ? `<button disabled>Rolling${P.s.dice === "here" ? "" : " in Dice+"}…</button><button data-p="skip">Skip</button>`
+    : P.stage === "pick" && a.kind === "attack" && !picked.length ? `<button class="go" data-p="loose" data-v="hit" ${block ? "disabled" : ""}>${block || "Attack"}</button>${a.dmg.length ? `<button data-p="loose" data-v="dmg">${critDue(P.by, a) ? "Critical damage" : "Damage"}</button>` : ""}`
     : P.stage === "pick" ? `<button class="go" data-p="go" ${block || (raw.custom && !picked.length) ? "disabled" : ""}>${block || (aim && !picked.length && !raw.custom ? "Roll without a target" : a.kind === "attack" ? "Roll to hit" : aim ? "Roll" : sp ? "Cast" : "Use")}</button>`
     : P.stage === "hit" && a.dmg.length && P.res.some((r) => r.hit) ? `<button class="go" data-p="dmg">Roll damage</button><button data-p="apply">Done</button>`
     : `<button class="go" data-p="apply" ${P.res.some((r) => r.hit == null) ? "disabled" : ""}>${a.kind === "heal" ? "Apply healing" : a.dmg.length && P.stage === "done" ? "Apply damage" : "Done"}</button>`;
@@ -139,35 +139,40 @@ function panel(a, r) {
   { priv: P.priv, hidden: (u && !u.visible) || xs.some((q) => !q.u.visible) });
 }
 
-// Just the dice: to hit and damage in one go, nobody targeted
-let rolling = 0;
-export async function quick(by, a, { adv = 0, priv = null, paid = false } = {}) {
-  if (rolling) { if (Date.now() - rolling > 3000) ctx.dice.cancel?.(); return; } // a second click while Dice+ is slow stops waiting for it
-  const u = unit(by), s = await getSettings(), why = u && !paid ? canUse(u, a) : "";
+// Just the dice, nobody targeted. Attacks are two separate rolls: part "hit" and part "dmg".
+// A natural 20 is kept until its damage is rolled, since a 20 always hits.
+let job = null;
+const due = new Map(); // "token:attack" -> { crit, adv }
+const dueKey = (by, a) => `${by}:${a.base}`;
+export const critDue = (by, a) => !!due.get(dueKey(by, a))?.crit;
+export const forgetCrits = () => due.clear();
+export async function quick(by, a, opts = {}) {
+  const part = a.kind === "attack" ? opts.part || "hit" : "all";
+  if (job && part === "dmg" && job.part === "hit") await job.done; // Damage pressed while the attack is still rolling
+  if (job) { if (Date.now() - job.t > 3000) ctx.dice.cancel?.(); return; } // a second click while Dice+ is slow stops waiting for it
+  const mine = { part, t: Date.now() }; let free;
+  mine.done = new Promise((r) => { free = r; }); job = mine;
+  try { await quickRoll(by, a, { ...opts, part }); } finally { job = null; free(); ctx.redraw?.(); }
+}
+async function quickRoll(by, a, { part, adv = 0, crit = null, priv = null, paid = false }) {
+  const u = unit(by), s = await getSettings(), pays = u && !paid && part !== "dmg", why = pays ? canUse(u, a) : "";
   if (why) return toast(why);
-  rolling = Date.now();
-  try {
-    const only = priv ?? s.priv, opts = { mode: s.dice, target: only ? "self" : "everyone", popup: s.popup }, minus = (n) => signed(n).replace("−", "-");
-    const isAdv = (w) => /attack roll had advantage/i.test(w), dmg = (a.dmg || []).filter((d) => !d.when || !isAdv(d.when) || adv > 0).map((d, i) => ({ ...d, id: `d${i}`, extra: d.when && !isAdv(d.when) ? d.when : "" }));
-    const rows = [...(a.kind === "attack" ? [{ id: "hit", label: a.base, f: minus(a.hit), adv }] : []), ...(a.kind === "heal" ? [{ id: "heal", label: "Healing", f: a.heal }] : dmg.map((d) => ({ id: d.id, label: d.t, f: d.f })))];
-    if (u && !paid && (a.uses || a.la || a.perRound || a.conc)) await payFor(a, by);
-    const out = await ctx.dice.roll(rows, opts), r = out.r, crit = r.hit?.nat === 20; let note = out.note;
-    if (crit) { // the same damage dice once more, without the flat part
-      const more = dmg.map((d) => ({ id: d.id, label: d.t, f: terms(d.f).dice.map((t) => `${t.sign < 0 ? "-" : "+"}${t.n}d${t.s}`).join("") })).filter((x) => x.f);
-      if (more.length) { const c = await ctx.dice.roll(more, opts); note ||= c.note; for (const x of more) r[x.id] = { total: r[x.id].total + c.r[x.id].total, text: `${r[x.id].text} + ${c.r[x.id].text} critical` }; }
-    }
-    const sure = dmg.filter((d) => !d.extra), blocks = [], total = sure.reduce((n, d) => n + r[d.id].total, 0);
-    if (r.hit) blocks.push({ l: adv > 0 ? "To hit, advantage" : adv < 0 ? "To hit, disadvantage" : "To hit", n: r.hit.total, s: r.hit.text, tone: tone(r.hit.nat) });
-    if (a.kind === "save") blocks.push({ l: `${cap(a.ab)} save`, n: `DC ${a.dc}`, s: a.half && dmg.length ? "half on a success" : "" });
-    if (r.heal) blocks.push({ l: "Healing", n: r.heal.total, s: r.heal.text });
-    if (sure.length) blocks.push({ l: crit ? "Critical damage" : "Damage", n: total, s: byType(sure.map((d) => [r[d.id].total, d.t])) });
-    const maths = sure.map((d) => r[d.id].text).join(" · ");
-    const list = dmg.filter((d) => d.extra).map((d) => ({ l: `+${r[d.id].total} ${d.t}`, n: "", s: d.extra }));
-    const line = `${u ? `${u.name}, ` : ""}${a.base}: ${blocks.map((b) => (/^To hit/.test(b.l) ? `${b.n} to hit${crit ? " (critical)" : b.tone === "fumble" ? " (natural 1)" : ""}` : `${b.l === "Damage" || b.l === "Critical damage" ? `${b.n} damage, ${b.s} (${maths})` : b.l === "Healing" ? `heals ${b.n}` : `${b.n} ${b.l}`}`)).join(", ")}.`;
-    say([line]);
-    const shown = await showRoll({ who: u?.name || "", img: u?.img, what: a.name, blocks, list, foot: [maths && `Dice: ${maths}`, a.conds?.length && a.kind !== "heal" ? `Can cause ${a.conds.map((c) => c.n).join(", ")}` : ""].filter(Boolean).join(" · ") }, { priv: only, hidden: u && !u.visible });
-    if (note || !shown) toast([shown ? "" : line, note].filter(Boolean).join(" "));
-  } finally { rolling = 0; }
+  const was = part === "dmg" ? due.get(dueKey(by, a)) : null, big = part === "dmg" && (crit ?? !!was?.crit);
+  const only = priv ?? s.priv, isAdv = (w) => /attack roll had advantage/i.test(w), dmg = part === "hit" || a.kind === "heal" ? [] : (a.dmg || []).map((d, i) => ({ ...d, id: `d${i}`, extra: d.when && !(isAdv(d.when) && was?.adv > 0) ? d.when : "" }));
+  const rows = part === "hit" ? [{ id: "hit", label: a.base, f: signed(a.hit).replace("−", "-"), adv }] : a.kind === "heal" ? [{ id: "heal", label: "Healing", f: a.heal }] : dmg.map((d) => ({ id: d.id, label: d.t, f: d.f, crit: big }));
+  if (pays && (a.uses || a.la || a.perRound || a.conc)) await payFor(a, by);
+  const out = await ctx.dice.roll(rows, { mode: s.dice, target: only ? "self" : "everyone", popup: s.popup }), r = out.r;
+  if (part === "hit") { const k = dueKey(by, a), had = due.get(k); if (r.hit.nat === 20 || had?.crit || adv > 0) due.set(k, { crit: r.hit.nat === 20 || !!had?.crit, adv }); else due.delete(k); }
+  if (part === "dmg") due.delete(dueKey(by, a));
+  const sure = dmg.filter((d) => !d.extra), blocks = [], said = [], total = sure.reduce((n, d) => n + r[d.id].total, 0), maths = sure.map((d) => r[d.id].text).join(" · ");
+  if (r.hit) { const t = tone(r.hit.nat); blocks.push({ l: adv > 0 ? "To hit, advantage" : adv < 0 ? "To hit, disadvantage" : "To hit", n: r.hit.total, s: r.hit.text, tone: t }); said.push(`${r.hit.total} to hit (${r.hit.text})${t === "crit" ? ", critical" : t === "fumble" ? ", natural 1" : ""}`); }
+  if (a.kind === "save") { blocks.push({ l: `${cap(a.ab)} save`, n: `DC ${a.dc}`, s: a.half && dmg.length ? "half on a success" : "" }); said.push(`DC ${a.dc} ${cap(a.ab)} save`); }
+  if (r.heal) { blocks.push({ l: "Healing", n: r.heal.total, s: r.heal.text }); said.push(`heals ${r.heal.total}`); }
+  if (sure.length) { blocks.push({ l: big ? "Critical damage" : "Damage", n: total, s: byType(sure.map((d) => [r[d.id].total, d.t])), tone: big ? "crit" : "" }); said.push(`${total} ${big ? "critical " : ""}damage, ${byType(sure.map((d) => [r[d.id].total, d.t]))} (${maths})`); }
+  const list = dmg.filter((d) => d.extra).map((d) => ({ l: `+${r[d.id].total} ${d.t}`, n: "", s: d.extra })), line = `${u ? `${u.name}, ` : ""}${a.base}: ${said.join(", ")}.`;
+  say([line]);
+  const shown = await showRoll({ who: u?.name || "", img: u?.img, what: a.name, blocks, list, foot: [maths && `Dice: ${maths}`, part !== "hit" && a.conds?.length && a.kind !== "heal" ? `Can cause ${a.conds.map((c) => c.n).join(", ")}` : ""].filter(Boolean).join(" · ") }, { priv: only, hidden: u && !u.visible });
+  if (out.note || !shown) toast([shown ? "" : line, out.note].filter(Boolean).join(" "));
 }
 
 const F = {
@@ -186,6 +191,12 @@ const F = {
     const r = P.res[b.i]; r.hit = false;
     await act((units) => { const x = units.find((y) => y.id === r.id); x.used["traits:legendary-resistance"] = (x.used["traits:legendary-resistance"] || 0) + 1; return { log: [`${x.name} uses Legendary Resistance.`] }; });
     draw();
+  },
+  // An attack with nobody picked: the window stays open for the other half
+  async loose(part) {
+    const a = live(), p = P; if (part === "hit") await pay();
+    await quick(p.by, { ...a, dmg: a.dmg.map((d) => ({ ...d, when: "" })) }, { part, adv: p.m, priv: p.priv, paid: true });
+    if (P === p) draw();
   },
   async go() {
     const a = live();

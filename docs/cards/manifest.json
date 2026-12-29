@@ -1,7 +1,7 @@
 {
   "manifest_version": 1,
   "name": "Battle Cards",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "description": "5.5e turn order and unit cards: full stat blocks, damage and healing, spells that roll, and Dice+.",
   "author": "Matt",
   "icon": "/battle-maps/cards/icon.svg",

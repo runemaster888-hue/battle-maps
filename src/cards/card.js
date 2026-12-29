@@ -44,9 +44,16 @@ function paint() {
   $("right").innerHTML = (card.sections.map((sec, si) => `<section><div class="sh"><h2>${sec.title}</h2>${sec.key === "legendary" ? pips("la", legendaryMax(u), "Legendary action") : ""}</div>${sec.items.map((a, i) => item(a, si, i)).join("")}</section>`).join("") + spells())
    || `<p class="empty">${u.ddb ? "Numbers here come from D&D Beyond. HP, saves and effects work now, and monsters can target this character." : "This token has numbers but no traits or actions."}</p>`;
 }
+// Attacks get a button for each roll. Damage stays available when the uses are spent, since the attack paid for it.
+function rollBtns(a, at, why, dmgOnly = false) {
+  const btn = (part, label, tip, off, cls = "") => `<button data-a="quick" data-part="${part}" ${at} class="${cls}" title="${tip} Right-click to choose targets." ${off ? "disabled" : ""}>${label}</button>`;
+  if (a.kind !== "attack") return btn("all", a.dmg.length ? "Damage" : "Use", a.dmg.length ? "Rolls the damage and shows the save DC." : "Shows the save DC.", why);
+  const crit = pop.critDue(id, a);
+  return (dmgOnly ? "" : btn("hit", "Attack", "Shift-click for advantage, Alt-click for disadvantage.", why)) + (a.dmg.length ? btn("dmg", crit ? "Crit damage" : "Damage", crit ? "Alt-click for normal damage." : "Shift-click for critical damage.", false, crit ? "critdue" : "") : "");
+}
 function item(a, si, i) {
   const why = canUse(u, a), roll = a.kind === "attack" || a.kind === "save", max = a.uses && maxOf(u, a.uses), casts = a.casts && findSpell(a.casts);
-  const act1 = a.uses?.kind === "recharge" && why ? `<button data-a="rc" data-s="${si}" data-i="${i}">Recharge</button>` : roll ? `<button data-a="quick" data-s="${si}" data-i="${i}" title="Click to roll. Shift-click for advantage, Alt-click for disadvantage, right-click to choose targets." ${why ? "disabled" : ""}>Roll</button>` : casts ? `<button data-a="lcast" data-s="${si}" data-i="${i}" ${why ? "disabled" : ""}>Cast</button>` : a.heal ? `<button data-a="selfheal" data-s="${si}" data-i="${i}" ${why ? "disabled" : ""}>Heal</button>` : a.la || a.perRound ? `<button data-a="use" data-s="${si}" data-i="${i}" ${why ? "disabled" : ""}>Use</button>` : "";
+  const act1 = a.uses?.kind === "recharge" && why ? `<button data-a="rc" data-s="${si}" data-i="${i}">Recharge</button>${a.kind === "attack" ? rollBtns(a, `data-s="${si}" data-i="${i}"`, why, true) : ""}` : roll ? rollBtns(a, `data-s="${si}" data-i="${i}"`, why) : casts ? `<button data-a="lcast" data-s="${si}" data-i="${i}" ${why ? "disabled" : ""}>Cast</button>` : a.heal ? `<button data-a="selfheal" data-s="${si}" data-i="${i}" ${why ? "disabled" : ""}>Heal</button>` : a.la || a.perRound ? `<button data-a="use" data-s="${si}" data-i="${i}" ${why ? "disabled" : ""}>Use</button>` : "";
   return `<div class="it ${why ? "spent" : ""}"><b>${esc(a.base)}${a.uses?.kind === "recharge" ? ` <small>Recharge ${a.uses.from}${a.uses.from < 6 ? "–6" : ""}</small>` : ""}</b><span class="row">${a.uses ? pips(useKey(a), max, a.base) : ""}${act1}</span>${/\blairs?$/i.test(a.base) ? `<details ${u.lair ? "open" : ""}><summary>Lair effects</summary><p>${rich(a.text)}</p></details>` : `<p>${rich(a.text)}</p>`}${why ? `<p class="why">${why}</p>` : ""}</div>`;
 }
 const findSpell = (n) => { const x = lib?.spells.get(slug(n)); return x || null; };
@@ -81,7 +88,7 @@ const F = {
   addcond() { const n = condN.trim(), r = parseInt(condR, 10) || null; if (!n) return toast("Type a condition or effect first."); condN = condR = ""; const nice = CONDITIONS.find((c) => c.toLowerCase() === n.toLowerCase()) || n.slice(0, 40); return act((us) => { addCond(mine(us), nice, { r }); return { log: [`${u.name}: ${nice}${r ? ` for ${r} rounds` : ""}.`] }; }); },
   pip: (d) => act((us) => { const x = mine(us), m = +d.m, i = +d.i, n = Math.max(0, m - (x.used[d.k] || 0)); x.used[d.k] = i < n ? m - i : m - i - 1; }),
   rc: (d) => act((us) => { const x = mine(us), a = ab(d), r = 1 + Math.floor(Math.random() * 6), ok = r >= a.uses.from; if (ok) delete x.used[useKey(a)]; const l = `${x.name}: ${a.base} recharge roll ${r}, ${ok ? "ready" : "not yet"}.`; toast(l); return { log: [l] }; }),
-  open: (d) => pop.openAbility(id, ab(d)), quick: (d, e) => pop.quick(id, ab(d), { adv: e?.shiftKey ? 1 : e?.altKey ? -1 : 0 }), use: (d) => pop.openAbility(id, { ...ab(d), conds: [] }),
+  open: (d) => pop.openAbility(id, ab(d)), quick: (d, e) => pop.quick(id, ab(d), { part: d.part, ...(d.part === "dmg" ? { crit: e?.shiftKey ? true : e?.altKey ? false : null } : { adv: e?.shiftKey ? 1 : e?.altKey ? -1 : 0 }) }), use: (d) => pop.openAbility(id, { ...ab(d), conds: [] }),
   selfheal: (d) => pop.openAbility(id, ab(d)),
   spell(d) { const s = card.spells[d.i], sp = findSpell(s.name); const a = sp ? pop.spellAbility(sp, card.caster) : { name: s.name, base: s.name, kind: "use", dmg: [], conds: [], text: s.text || "", missing: !s.text }; a.uses = s.uses || null; return pop.openAbility(id, a, { level: s.level || sp?.level }); },
   lcast(d) { const l = ab(d), sp = findSpell(l.casts), lv = +(/level (\d) version/i.exec(l.text) || [])[1] || sp.level; const a = pop.spellAbility(sp, card.caster); return pop.openAbility(id, { ...a, name: `${l.base}: ${sp.name}`, la: l.la, perRound: l.perRound, key: l.key }, { level: lv }); },
@@ -98,7 +105,7 @@ const F = {
   die: (d) => pop.rollLoose(d.f, u?.name || "Roll", u),
 };
 document.addEventListener("click", (e) => { const b = e.target.closest("[data-a]"); if (b && !b.disabled) Promise.resolve(F[b.dataset.a]?.(b.dataset, e)).catch((x) => toast(x?.message || "That didn’t work.")); });
-// Right-click (or a long press) on Roll chooses targets first
+// Right-click (or a long press) on Attack or Damage chooses targets first
 document.addEventListener("contextmenu", (e) => { const b = e.target.closest("[data-a=quick]"); if (!b) return; e.preventDefault(); if (!b.disabled) F.open(b.dataset); });
 document.addEventListener("input", (e) => { const t = e.target; if (t.id === "amt") amt = t.value.replace(/\D/g, ""); if (t.id === "cond") condN = t.value; if (t.id === "condr") condR = t.value.replace(/\D/g, ""); if (t.id === "q") { q = t.value; draw(); } });
 document.addEventListener("change", (e) => {
@@ -115,7 +122,7 @@ OBR.onReady(async () => {
   $("conds").innerHTML = CONDITIONS.map((c) => `<option value="${c}">`).join("");
   role = await OBR.player.getRole(); S = await getSettings(); battle = await getBattle();
   followTheme(); answerFor("card");
-  pop.setup({ units: () => units, dice });
+  pop.setup({ units: () => units, dice, redraw: () => draw() });
   const go = (to) => { if (to === id) return; id = to; tell({ type: "card-id", id }); picking = false; amt = ""; $("card").scrollTop = 0; read(); };
   OBR.broadcast.onMessage(CHANNEL, async ({ data }) => {
     if (data?.type === "show") { go(data.id); }
@@ -124,7 +131,7 @@ OBR.onReady(async () => {
     if (data?.type === "books") { forget(); lib = await library(); draw(); }
   });
   OBR.scene.items.onChange((items) => read(items.filter(isToken)));
-  OBR.scene.onMetadataChange((m) => { battle = m[BATTLE_KEY] || {}; draw(); });
+  OBR.scene.onMetadataChange((m) => { const was = battle?.turn; battle = m[BATTLE_KEY] || {}; if (battle.turn !== was) pop.forgetCrits(); draw(); });
   OBR.room.onMetadataChange(async () => { S = await getSettings(); });
   tell({ type: "hello", win: "card" });
   await read();

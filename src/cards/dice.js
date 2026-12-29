@@ -16,12 +16,14 @@ export function terms(f) {
 }
 
 // A request is a list of rows: { id, label, f, adv?, crit? }. Returns { [id]: { total, nat, text } }
-const labelOf = (r, i) => (String(r.label || "Roll").replace(/[^A-Za-z0-9]/g, "").slice(0, 24) || "Roll") + (i ? `x${i + 1}` : "");
+const word = (r) => String(r.label || "Roll").replace(/[^A-Za-z0-9]/g, "").slice(0, 24) || "Roll";
 export function plan(rows) {
-  const jobs = [];
-  rows.forEach((r, i) => {
-    if (r.adv != null) { jobs.push({ row: r, label: labelOf(r, i), n: r.adv ? 2 : 1, s: 20, keep: r.adv > 0 ? "kh1" : r.adv < 0 ? "kl1" : "", sign: 1 }); return; }
-    terms(r.f).dice.forEach((t) => jobs.push({ row: r, label: labelOf(r, i) + (jobs.some((j) => j.row === r) ? `p${jobs.length}` : ""), n: t.n * (r.crit ? 2 : 1), s: t.s, keep: "", sign: t.sign }));
+  const jobs = [], used = new Map();
+  // Labels must differ to match results back, but only repeats get a letter: "fire", "fireB"
+  const labelOf = (r) => { const w = word(r), n = used.get(w) || 0; used.set(w, n + 1); return n ? w + (n < 26 ? String.fromCharCode(65 + n) : `n${n}`) : w; };
+  rows.forEach((r) => {
+    if (r.adv != null) { jobs.push({ row: r, label: labelOf(r), n: r.adv ? 2 : 1, s: 20, keep: r.adv > 0 ? "kh1" : r.adv < 0 ? "kl1" : "", sign: 1 }); return; }
+    terms(r.f).dice.forEach((t) => jobs.push({ row: r, label: labelOf(r), n: t.n * (r.crit ? 2 : 1), s: t.s, keep: "", sign: t.sign }));
   });
   return jobs;
 }
