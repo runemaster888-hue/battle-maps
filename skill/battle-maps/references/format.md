@@ -218,8 +218,13 @@ How his FA collection is laid out (names are unique, so the name alone is enough
   Red, Walnut; also Metal. One square wide: `Stairs_Stone_Slate_A_1x3` (B 1x2, C–F 1x1); two
   wide: `Stairs_Stone_Slate_Wide_A_2x3` (B 2x2, C/D 2x1); plus `_Turn_`, `_Railing_`,
   `_Platform_` and `_Corner_In_`/`_Corner_Out_` pieces. Ladders: `Ladders/` (wood, metal, rope,
-  step, A-frame, broken). Which end of FA's stair pictures is the top hasn't been checked: say
-  which stairs to eyeball the first time, and record the answer here.
+  step, A-frame, broken). FA stair pictures climb toward the top of the image: the top edge is
+  the top of the stairs (Matt checked this on the Silent Night Dock Level), the same as the
+  built-in drawing with `variant` 0. Turn a flight with `rotation` (180 puts the top at the bottom
+  edge), never with `variant`: the picture ignores `variant`, so the built-in preview and the
+  picture in Owlbear would point opposite ways. On the lowest floor, turn the stairs so the foot
+  faces the way in; on the highest floor, turn them so the top does. A flight that joins two maps
+  sits in the same place and points the same way on both.
 - Skip `_Path` pictures and `/Paths/` folders (strips for drawing along a line; the search
   hides them) and wall pieces (fog walls come from the map's own walls; keep using those).
 

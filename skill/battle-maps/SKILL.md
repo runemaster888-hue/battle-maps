@@ -133,6 +133,9 @@ verify the layout. Say in your reply that the preview is a schematic.
   see-through but impassable; archways are open; doors (secret ones too) open with Smoke's door tool.
 - Wall torches go just inside the wall (0.35 from the wall line). Braziers, campfires,
   lanterns, candles, forges and crystals light themselves; don't add duplicate `lights`.
+- Stairs: the top edge of an FA stair picture is the top of the stairs. Turn a flight with
+  `rotation`, never `variant`, and keep a flight that joins two maps in the same place and
+  pointing the same way on both (details under "Matt's asset folder" in `references/format.md`).
 - Use `lighting: "dark"` underground, `"night"`/`"dusk"` when the guide's scene is set then.
 - Keep `seed` fixed once a map exists so re-renders look the same.
 - Ground uses CC0 photo textures by default (water, marsh and lava stay painted). Leave
