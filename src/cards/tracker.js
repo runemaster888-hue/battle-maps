@@ -1,5 +1,7 @@
-import { OBR, act, undo, nextTurn, showCard, unitsFrom, isToken, getSettings, setSettings, getBattle, getLog, canUndo, CHANNEL, answerFor, closeWin, tell } from "./obr.js";
+import { OBR, act, undo, nextTurn, showCard, unitsFrom, isToken, getSettings, setSettings, getBattle, getLog, canUndo, CHANNEL, answerFor, closeWin, tell, turnOpts } from "./obr.js";
 import { order, initBonus, hurt, heal, giveTemp, bloodied, signed, DDB_LINK, BATTLE_KEY } from "./model.js";
+import { slots, activeIds, isDown, setInit, makeGroup, groupAlike, takeOut, baseName } from "./turns.js";
+import { notesHtml, noteActions } from "./notes.js";
 import { listBooks, removeBook, importFile, library, forget } from "./library.js";
 import { Dice } from "./dice.js";
 import * as pop from "./pop.js";
@@ -7,40 +9,80 @@ import { listParties, saveParty, loadParty, deleteParty, partyFile, importParty 
 import { followTheme } from "./theme.js";
 import { $, esc, typeOptions, keepFocus, toast } from "./ui.js";
 
-let units = [], battle = { on: false, round: 1, turn: null }, role = "PLAYER", me = "", ready = false, S = null, tab = "fight", open = null, amt = "", type = "untyped", books = [], parties = null, pname = "Party", srd = null, diceOk = null;
-const dice = new Dice(OBR);
+let units = [], battle = { on: false, round: 1, turn: null }, role = "PLAYER", me = "", ready = false, S = null, tab = "fight", open = null, typing = null, armed = null, picking = null, gname = "", books = [], parties = null, pname = "Party", srd = null, diceOk = null;
+const dice = new Dice(OBR), amts = {}, types = {}, spread = new Set(); // by row: amounts typed, damage types, groups unfolded
+let acting = new Set();
+// A row is a creature (its id) or a group ("g:Goblin")
+const rowUnits = (k, us = units) => (k.startsWith("g:") ? us.filter((u) => u.grp === k.slice(2) && !u.party) : us.filter((u) => u.id === k));
+const dom = (k) => k.replace(/[^\w-]/g, "_");
 
 const hpText = (u) => role === "GM" || u.party || S.enemyHp === "numbers" ? `${u.hp}/${u.maxHp}${u.temp ? ` +${u.temp}` : ""}` : S.enemyHp === "words" ? (!u.hp ? "Down" : bloodied(u) ? "Bloodied" : u.hp < u.maxHp ? "Hurt" : "Unhurt") : "";
 const barFor = (u) => role === "GM" || u.party || S.enemyHp === "numbers";
 function draw() { keepFocus(paint); }
 function paint() {
-  const gm = role === "GM", list = order(units).filter((u) => gm || u.visible);
+  const gm = role === "GM", seen = units.filter((u) => gm || u.visible), list = slots(seen, S.groupInit);
+  acting = activeIds(units, battle, S.groupInit);
   document.body.classList.toggle("player", !gm);
   $("tabs").hidden = !gm;
   for (const b of $("tabs").children) b.setAttribute("aria-pressed", b.dataset.v === tab);
   for (const t of ["fight", "party", "library", "settings"]) $(t).hidden = tab !== t;
   if (!ready) { $("fight").innerHTML = `<p class="empty">Open a scene to run a fight.</p>`; return; }
   if (!gm && !S.playerTracker) { $("fight").innerHTML = `<p class="empty">Your GM is keeping the turn order hidden.</p>`; return; }
-  const others = units.filter((u) => !u.in && u.sheet), noInit = list.filter((u) => u.init == null);
-  $("fight").innerHTML = `${gm ? `<div class="bar2"><b>${battle.on ? `Round ${battle.round}` : "Not started"}</b><button data-a="undo" ${canUndo() ? "" : "disabled"}>Undo</button><button class="go" data-a="next" ${list.length ? "" : "disabled"}>${battle.on ? "Next turn" : "Start"}</button></div>` : battle.on ? `<div class="bar2"><b>Round ${battle.round}</b></div>` : ""}
-   ${gm && noInit.length ? `<div class="note"><span>${noInit.length} without initiative</span><button data-a="rollinit">Roll for ${noInit.some((u) => !u.party) ? "monsters" : "them"}</button></div>` : ""}
-   ${list.map((u) => row(u, gm)).join("") || `<p class="empty">${gm ? "Nobody is in the fight yet. Right-click tokens and choose Add to battle, or add everyone below." : "No fight right now."}</p>`}
-   ${gm ? `<div class="chips tools">${others.length ? `<button data-a="addall">Add all ${others.length} tokens with stats</button>` : ""}<button data-a="group" ${units.length ? "" : "disabled"}>Player spell or save</button>${list.length ? `<button data-a="end">End battle</button>` : ""}</div>
+  const party = units.filter((u) => u.party && u.sheet && !u.in), others = units.filter((u) => !u.party && !u.in && !u.res && u.sheet), noInit = list.filter((x) => x.init == null), foes = noInit.some((x) => !x.units[0].party);
+  // with shared initiative off, groups get their own section so the whole group can still be hit at once
+  const loose = S.groupInit || !gm ? [] : [...new Set(units.filter((u) => u.in && u.grp && !u.party).map((u) => u.grp))], held = new Map();
+  if (gm) for (const u of units) if (u.res) { const k = u.grp ? `g:${u.grp}` : u.id; held.set(k, [...(held.get(k) || []), u]); }
+  $("fight").innerHTML = `${gm ? `<div class="bar2"><b>${battle.on ? `Round ${battle.round}` : "Not started"}</b><button data-a="undo" ${canUndo() ? "" : "disabled"}>Undo</button><button class="go" data-a="next" ${list.length ? "" : "disabled"}>${battle.on ? "Next turn" : "Start"}</button></div>${notesHtml(battle, units)}` : battle.on ? `<div class="bar2"><b>Round ${battle.round}</b></div>` : ""}
+   ${gm && party.length ? `<button class="wide1 ${battle.on ? "" : "go"}" data-a="addparty">Add party to battle (${party.length})</button>` : ""}
+   ${gm && noInit.length ? `<div class="note"><span>${noInit.length} without initiative</span><button data-a="rollinit">Roll for ${foes ? "monsters" : "them"}</button></div>` : ""}
+   ${picking ? pickPanel() : ""}
+   ${list.map((x) => (x.grp ? groupRow(x.grp, x.units, gm, x) : row(x.units[0], gm))).join("") || `<p class="empty">${gm ? "Nobody is in the fight yet. Right-click tokens and choose Add to battle, or add them here." : "No fight right now."}</p>`}
+   ${loose.length ? `<h3>Groups</h3>${loose.map((g) => groupRow(g, units.filter((u) => u.in && u.grp === g && !u.party), gm, null)).join("")}` : ""}
+   ${held.size ? `<h3>In reserve</h3>${[...held].map(([k, l]) => `<div class="book"><span><b>${esc(l[0].grp || l[0].name)}${l.length > 1 ? ` ×${l.length}` : ""}</b><small>Hidden and out of the turn order</small></span><span class="row"><button data-a="unhold" data-k="${esc(k)}">Cancel</button><button class="go" data-a="bringin" data-k="${esc(k)}">Bring in</button></span></div>`).join("")}` : ""}
+   ${gm ? `<div class="chips tools">${others.length ? `<button data-a="addall">Add ${others.length} other${others.length > 1 ? "s" : ""}</button>` : ""}${units.filter((u) => !u.party && u.sheet).length > 1 ? `<button data-a="gstart" aria-pressed="${!!picking}">Group enemies</button>` : ""}<button data-a="group" ${units.length ? "" : "disabled"}>Player spell or save</button>${list.length ? `<button data-a="end">End battle</button>` : ""}</div>
    <h3>Log</h3><ol class="log">${getLog().slice(0, 12).map((l) => `<li>${esc(l)}</li>`).join("") || "<li>Rolls and damage show up here.</li>"}</ol>` : ""}`;
+  const t = typing && $(`i-${dom(typing)}`); if (t && document.activeElement !== t && !t.dataset.on) { t.dataset.on = 1; t.focus(); t.select(); }
   if (tab === "party") paintParty();
   if (tab === "library") paintLibrary();
   if (tab === "settings") paintSettings();
 }
-function row(u, gm) {
-  const turn = battle.on && battle.turn === u.id, pct = u.maxHp ? (100 * u.hp) / u.maxHp : 0, tags = [u.conc && `Concentrating: ${u.conc}`, ...u.conds.map((c) => c.n + (c.r ? ` (${c.r})` : ""))].filter(Boolean), mine = gm || (u.party && u.owner === me);
-  return `<article class="u ${turn ? "turn" : ""} ${u.hp ? "" : "down"} ${u.visible ? "" : "hid"}">
-    ${gm ? `<input id="i-${u.id}" class="init" data-init="${u.id}" inputmode="numeric" aria-label="Initiative for ${esc(u.name)}" value="${u.init ?? ""}" placeholder="–">` : `<b class="init">${u.init ?? "–"}</b>`}
-    <button class="who" data-a="${gm ? "toggle" : mine ? "card" : "none"}" data-id="${u.id}" ${gm ? `aria-expanded="${open === u.id}"` : mine ? "" : "disabled"}>${u.img ? `<img src="${esc(u.img)}" alt="" loading="lazy">` : ""}<span><b>${esc(u.name)}</b><small>${[hpText(u), gm && `AC ${u.ac}`, ...tags, !u.visible && "Hidden"].filter(Boolean).map(esc).join(" · ")}</small></span></button>
-    ${gm ? `<button data-a="card" data-id="${u.id}">Card</button>` : ""}
+// Heroes type theirs in; for monsters a click rolls and a right-click types
+function initBox(k, u, v, gm, name) {
+  if (!gm) return `<b class="init">${v ?? "–"}</b>`;
+  if (u.party || typing === k) return `<input id="i-${dom(k)}" class="init" data-init="${esc(k)}" inputmode="numeric" aria-label="Initiative for ${esc(name)}" value="${v ?? ""}" placeholder="–">`;
+  return `<button id="i-${dom(k)}" class="init" data-a="roll1" data-k="${esc(k)}" title="Click to roll, right-click to type" aria-label="Initiative for ${esc(name)}: ${v ?? "not rolled"}. Click to roll, right-click to type.">${v ?? "Roll"}</button>`;
+}
+const controls = (k, all) => `<div class="hit4"><input id="a-${dom(k)}" class="amt" data-amt="${esc(k)}" inputmode="numeric" placeholder="0" aria-label="Amount" value="${esc(amts[k] || "")}"><select id="t-${dom(k)}" data-type="${esc(k)}" aria-label="Damage type">${typeOptions(types[k] || "untyped")}</select><button class="bad" data-a="dmg" data-k="${esc(k)}">Damage${all ? " all" : ""}</button><button class="ok" data-a="heal" data-k="${esc(k)}">Heal${all ? " all" : ""}</button></div>`;
+const tagsOf = (u) => [u.conc && `Concentrating: ${u.conc}`, ...u.conds.map((c) => c.n + (c.r ? ` (${c.r})` : ""))].filter(Boolean);
+function row(u, gm, inGroup = false) {
+  const turn = acting.has(u.id), pct = u.maxHp ? (100 * u.hp) / u.maxHp : 0, mine = gm || (u.party && u.owner === me), k = u.id;
+  return `<article class="u ${turn && !inGroup ? "turn" : ""} ${u.hp ? "" : "down"} ${u.visible ? "" : "hid"} ${inGroup ? "sub" : ""}">
+    ${inGroup ? "" : initBox(k, u, u.init, gm, u.name)}
+    <button class="who" data-a="${gm ? "toggle" : mine ? "card" : "none"}" data-id="${k}" data-k="${k}" ${gm ? `aria-expanded="${open === k}"` : mine ? "" : "disabled"}>${u.img ? `<img src="${esc(u.img)}" alt="" loading="lazy">` : ""}<span><b>${esc(u.name)}</b><small>${[hpText(u), gm && `AC ${u.ac}`, !inGroup && u.grp, ...tagsOf(u), !u.visible && "Hidden"].filter(Boolean).map(esc).join(" · ")}</small></span></button>
+    ${gm ? `<button data-a="card" data-id="${k}">Card</button>` : ""}
     ${barFor(u) ? `<i class="hpbar ${bloodied(u) ? "low" : ""}"><u style="width:${pct}%"></u></i>` : ""}
-    ${gm && u.chk ? `<div class="note wide"><span>Concentration: DC ${u.chk} Con save</span><button data-a="card" data-id="${u.id}">Resolve</button></div>` : ""}
-    ${gm && open === u.id ? `<div class="quick"><input id="amt" inputmode="numeric" placeholder="0" aria-label="Amount" value="${esc(amt)}"><select id="type" aria-label="Damage type">${typeOptions(type)}</select><button class="bad" data-a="dmg" data-id="${u.id}">Damage</button><button class="ok" data-a="heal" data-id="${u.id}">Heal</button><button data-a="temp" data-id="${u.id}">Temp</button><button data-a="turn" data-id="${u.id}">${turn ? "Restart turn" : "Take turn now"}</button><button data-a="find" data-id="${u.id}">Find on map</button><button data-a="leave" data-id="${u.id}">Remove</button></div>` : ""}
+    ${gm ? controls(k) : ""}
+    ${gm && u.chk ? `<div class="note wide"><span>Concentration: DC ${u.chk} Con save</span><button data-a="card" data-id="${k}">Resolve</button></div>` : ""}
+    ${gm && open === k ? `<div class="quick"><button data-a="temp" data-k="${k}">Temp HP</button><button data-a="find" data-id="${k}">Find on map</button><button data-a="leave" data-k="${k}">Remove</button>${inGroup ? `<button data-a="ungroup1" data-id="${k}">Leave group</button>` : `<button data-a="turn" data-id="${k}">${turn ? "Restart turn" : "Take turn now"}</button>${u.party ? "" : `<button data-a="hold" data-k="${k}">Hold in reserve</button>`}`}</div>` : ""}
   </article>`;
+}
+function groupRow(g, list, gm, slot) {
+  const k = `g:${g}`, up = list.filter((u) => !isDown(u)), turn = slot && list.some((u) => acting.has(u.id)), hp = list.reduce((n, u) => n + u.hp, 0), max = list.reduce((n, u) => n + u.maxHp, 0), show = spread.has(k), low = max && hp <= max / 2, tags = [...new Set(list.flatMap((u) => u.conds.map((c) => c.n)))];
+  return `<article class="u grp ${turn ? "turn" : ""} ${up.length ? "" : "down"} ${slot ? "" : "noinit"}">
+    ${slot ? initBox(k, list[0], slot.init, gm, g) : ""}
+    <button class="who" data-a="${gm ? "spread" : "none"}" data-k="${esc(k)}" ${gm ? `aria-expanded="${show}"` : "disabled"}><span class="faces">${list.slice(0, 3).map((u) => (u.img ? `<img src="${esc(u.img)}" alt="" loading="lazy">` : "")).join("")}</span><span><b>${gm ? `${show ? "▾" : "▸"} ` : ""}${esc(g)} ×${list.length}</b><small>${[`${up.length} of ${list.length} up`, barFor(list[0]) && `${hp}/${max} HP`, ...tags].filter(Boolean).map(esc).join(" · ")}</small></span></button>
+    ${gm ? `<button data-a="toggle" data-k="${esc(k)}" aria-expanded="${open === k}">Group</button>` : ""}
+    ${barFor(list[0]) ? `<i class="hpbar ${low ? "low" : ""}"><u style="width:${max ? (100 * hp) / max : 0}%"></u></i>` : ""}
+    ${gm ? controls(k, true) : ""}
+    ${gm && open === k ? `<div class="quick"><input id="gn" data-rename="${esc(g)}" aria-label="Group name" value="${esc(g)}"><button data-a="gsave" data-k="${esc(k)}">Player spell or save</button>${slot ? `<button data-a="turn" data-id="${(up[0] || list[0]).id}">${turn ? "Restart turn" : "Take turn now"}</button>` : ""}<button data-a="hold" data-k="${esc(k)}">Hold in reserve</button><button data-a="ungroup" data-k="${esc(k)}">Ungroup</button><button data-a="leave" data-k="${esc(k)}">Remove</button></div>` : ""}
+    ${gm && show ? `<div class="subs">${list.map((u) => row(u, gm, true)).join("")}</div>` : ""}
+  </article>`;
+}
+function pickPanel() {
+  const can = units.filter((u) => !u.party && u.sheet).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true })), names = {}; for (const u of can) if (!u.grp) names[baseName(u.name)] = (names[baseName(u.name)] || 0) + 1;
+  const alike = Object.values(names).filter((n) => n > 1).length;
+  return `<div class="picker"><h3>Group enemies</h3>${alike ? `<button class="wide1" data-a="galike">Group all look-alikes (${alike} group${alike > 1 ? "s" : ""})</button>` : ""}<div class="chips">${can.map((u) => `<button data-a="gpick" data-id="${u.id}" aria-pressed="${picking.has(u.id)}">${esc(u.name)}${u.grp ? ` <small>${esc(u.grp)}</small>` : ""}</button>`).join("")}</div>
+   <div class="row" style="margin-top:8px"><input id="gname" placeholder="Name (optional)" aria-label="Group name" value="${esc(gname)}" style="flex:1"><button data-a="gstart">Cancel</button><button class="go" data-a="gmake" ${picking.size > 1 ? "" : "disabled"}>Group ${picking.size || ""}</button></div></div>`;
 }
 const when = (t) => new Date(t).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 function paintParty() {
@@ -66,8 +108,9 @@ function paintSettings() {
   const yn = [[true, "Yes"], [false, "No"]];
   $("settings").innerHTML = `<h3>Dice</h3><div class="note"><span>${diceOk == null ? "Looking for Dice+…" : diceOk ? "Dice+ is connected." : "Dice+ isn’t answering in this room."}</span><button data-a="dicecheck">Check</button></div>
    ${pick("dice", "Roll with", [["auto", "Dice+ when it’s here"], ["here", "Built-in dice"]])}${pick("priv", "Who sees my rolls", [[true, "Only me"], [false, "Everyone"]])}${pick("popup", "Show the Dice+ result pop-up", yn)}
+   <h3>Turns</h3>${pick("groupInit", "Groups share one initiative", yn)}${pick("reminders", "Turn reminders", yn)}
    <h3>Tokens</h3>${pick("bars", "HP bars on tokens", yn)}${pick("barsPlayers", "Bars players can see", [["party", "Party only"], ["all", "Everyone’s"], ["none", "None"]])}${pick("anim", "Moving effects for conditions", yn)}${pick("death", "Death effect at 0 HP", yn)}
-   <h3>On screen</h3>${pick("partyHud", "Party shields", [["all", "Everyone sees it"], ["gm", "Only me"], ["off", "Off"]])}${pick("partySide", "Shields along the", [["TOP", "Top"], ["BOTTOM", "Bottom"], ["LEFT", "Left"], ["RIGHT", "Right"]])}${pick("hudSize", "Shield size", [["S", "Small"], ["M", "Medium"], ["L", "Large"]])}<div class="note"><span>Windows covering Owlbear’s bars?</span><button data-a="fit">Fit to my screen</button></div><p class="soft">Boss bars show for any creature marked Boss on its card once the battle starts.</p>
+   <h3>On screen</h3>${pick("partyHud", "Party shields", [["all", "Everyone sees it"], ["gm", "Only me"], ["off", "Off"]])}${pick("partySide", "Shields along the", [["TOP", "Top"], ["BOTTOM", "Bottom"], ["LEFT", "Left"], ["RIGHT", "Right"]])}${pick("hudSize", "Shield size", [["S", "Small"], ["M", "Medium"], ["L", "Large"]])}<div class="note"><span>Windows covering Owlbear’s bars?</span><button data-a="fit">Fit to my screen</button></div>${pick("bossNums", "Boss bars", [[true, "Bar and HP numbers"], [false, "Bar only"]])}${pick("upNext", "Up next bar", yn)}<p class="soft">Boss bars show for any creature marked Boss on its card once the battle starts.</p>
    <h3>Players</h3>${pick("playerTracker", "Players see the turn order", yn)}${pick("enemyHp", "Enemy health they see", [["words", "Words, like Bloodied"], ["numbers", "Numbers"], ["none", "Nothing"]])}
    <h3>Card</h3>${pick("follow", "Card follows the turn", yn)}`;
 }
@@ -80,14 +123,39 @@ const F = {
   pfile(d) { const p = parties[d.i], a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([partyFile(p)], { type: "application/json" })); a.download = `${p.name.replace(/[^\w -]+/g, "") || "party"}.party.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); },
   fit: () => tell({ type: "fit" }), shut: () => closeWin("tracker"),
   none() {}, undo, next: () => nextTurn(), turn: (d) => nextTurn(d.id), card: (d) => showCard(d.id),
-  toggle(d) { open = open === d.id ? null : d.id; keepTab(); amt = ""; draw(); if (open) $("amt")?.focus(); },
+  ...noteActions(() => battle, () => units, dice),
+  toggle(d) { open = open === d.k ? null : d.k; keepTab(); draw(); },
+  spread(d) { spread.has(d.k) ? spread.delete(d.k) : spread.add(d.k); keepTab(); draw(); },
   tab(d) { tab = d.v; keepTab(); draw(); if (tab === "settings") F.dicecheck(); if (tab === "library") loadLib(); if (tab === "party") loadParties(); },
-  dmg: (d) => hp(d.id, (u, n) => hurt(u, [[n, type]])), heal: (d) => hp(d.id, heal), temp: (d) => hp(d.id, giveTemp),
-  leave: (d) => act((us, b) => { const u = us.find((x) => x.id === d.id); u.in = false; u.init = null; if (b.turn === d.id) { const l = order(units), i = l.findIndex((x) => x.id === d.id); return { battle: { ...b, turn: l[(i + 1) % l.length]?.id === d.id ? null : l[(i + 1) % l.length]?.id || null } }; } }),
-  addall: () => act((us) => { for (const u of us) if (u.sheet) u.in = true; }),
+  dmg: (d) => hp(d.k, (u, n) => hurt(u, [[n, types[d.k] || "untyped"]]), true), heal: (d) => hp(d.k, heal), temp: (d) => hp(d.k, giveTemp),
+  leave: (d) => act((us, b) => takeOut(us, b, rowUnits(d.k, us).map((u) => u.id), turnOpts(S))),
+  addparty: () => act((us) => { const l = us.filter((u) => u.party && u.sheet && !u.in); for (const u of l) u.in = true; return { log: [`${l.map((u) => u.name).join(", ")} join${l.length > 1 ? "" : "s"} the battle.`] }; }),
+  addall: () => act((us) => { for (const u of us) if (u.sheet && !u.party && !u.res) u.in = true; }),
   rollinit: () => act((us) => {
-    const none = order(us).filter((u) => u.init == null), who = none.some((u) => !u.party) ? none.filter((u) => !u.party) : none, log = [];
-    for (const u of who) { const r = 1 + Math.floor(Math.random() * 20); u.init = Math.max(1, r + initBonus(u)); log.push(`${u.name} initiative: ${r} ${signed(initBonus(u))} = ${u.init}.`); }
+    const none = slots(us, S.groupInit).filter((x) => x.init == null), foes = none.filter((x) => !x.units[0].party);
+    return { log: (foes.length ? foes : none).map((x) => rollSlot(us, x)) };
+  }),
+  // one at a time, through Dice+ like any other roll; rolling over a number takes a second click
+  async roll1(d) {
+    const l = rowUnits(d.k).filter((u) => u.in), u = l[0]; if (!u) return;
+    if (l.some((x) => x.init != null) && !(armed?.k === d.k && Date.now() - armed.t < 4000)) { armed = { k: d.k, t: Date.now() }; return toast("Click again to reroll, or right-click to type a number."); }
+    armed = null;
+    const name = d.k.startsWith("g:") ? u.grp : u.name, b = initBonus(u), r = await dice.roll([{ id: "x", label: `${name} initiative`, f: signed(b).replace("−", "-"), adv: 0 }], { mode: S.dice, target: S.priv ? "self" : "everyone", popup: S.popup }), n = Math.max(1, r.r.x.total);
+    if (r.note) toast(r.note);
+    await act((us) => { setInit(us, us.find((x) => x.id === u.id), n, S.groupInit); return { log: [`${name} initiative: ${r.r.x.text} = ${n}.`] }; });
+  },
+  gstart() { picking = picking ? null : new Set(); gname = ""; draw(); }, gpick(d) { picking.has(d.id) ? picking.delete(d.id) : picking.add(d.id); draw(); },
+  async gmake() { const ids = [...picking], name = gname; picking = null; gname = ""; await act((us) => { const g = makeGroup(us, ids, { name, shared: S.groupInit }); return { log: g ? [`Grouped as ${g}.`] : [] }; }); draw(); },
+  async galike() { picking = null; await act((us) => ({ log: groupAlike(us, S.groupInit).map((g) => `Grouped as ${g}.`) })); draw(); },
+  ungroup: (d) => act((us) => { const l = rowUnits(d.k, us); for (const u of l) u.grp = ""; return { log: [`${d.k.slice(2)} ungrouped.`] }; }), ungroup1: (d) => act((us) => { us.find((u) => u.id === d.id).grp = ""; }),
+  gsave: (d) => pop.openGroup(rowUnits(d.k).filter((u) => u.hp > 0).map((u) => u.id)),
+  hold: (d) => act((us, b) => { const l = rowUnits(d.k, us), r = takeOut(us, b, l.map((u) => u.id), turnOpts(S)); for (const u of l) { u.res = true; u.visible = false; } return { ...r, log: [`${d.k.startsWith("g:") ? d.k.slice(2) : l[0].name} held in reserve.`, ...(r.log || [])] }; }),
+  unhold: (d) => act((us) => { for (const u of rowUnits(d.k, us)) u.res = false; }),
+  bringin: (d) => act((us) => {
+    const l = rowUnits(d.k, us).filter((u) => u.res), log = [`${l[0].grp || l[0].name}${l.length > 1 ? ` ×${l.length}` : ""} enter${l.length > 1 ? "" : "s"} the fight.`];
+    for (const u of l) { u.res = false; u.visible = true; u.in = true; u.init = null; }
+    const ids = new Set(l.map((u) => u.id));
+    for (const x of slots(us, S.groupInit)) if (x.init == null && x.units.some((u) => ids.has(u.id))) log.push(rollSlot(us, x));
     return { log };
   }),
   end: () => act((us) => { for (const u of us) { u.in = false; u.init = null; u.chk = 0; delete u.used.la; for (const k of Object.keys(u.used)) if (k.startsWith("ro:")) delete u.used[k]; } return { battle: { on: false, round: 1, turn: null }, log: ["The battle ends."] }; }),
@@ -96,21 +164,27 @@ const F = {
   async dicecheck() { diceOk = null; draw(); diceOk = await dice.check(); draw(); },
   async rmbook(d) { await removeBook(d.k); forget(); await loadLib(); },
 };
-const hp = (id, fn) => { const n = parseInt(amt, 10); if (!(n > 0)) return toast("Type an amount first."); amt = ""; return act((us) => ({ log: fn(us.find((u) => u.id === id), n) })); };
+function rollSlot(us, x) { const r = 1 + Math.floor(Math.random() * 20), u = x.units[0], b = initBonus(u), n = Math.max(1, r + b); setInit(us, u, n, S.groupInit); return `${x.name} initiative: ${r} ${signed(b)} = ${n}.`; }
+// On a group row this lands on every member; damage skips the ones already down
+const hp = (k, fn, hit = false) => { const n = parseInt(amts[k], 10); if (!(n > 0)) { $(`a-${dom(k)}`)?.focus(); return toast("Type an amount first."); } delete amts[k]; const grp = k.startsWith("g:"); return act((us) => ({ log: rowUnits(k, us).filter((u) => !grp || (u.in && (!hit || u.hp > 0))).flatMap((u) => fn(u, n)) })); };
 async function loadLib() { books = await listBooks(); draw(); srd = await library(); draw(); }
 
 document.addEventListener("click", (e) => { const b = e.target.closest("[data-a]"); if (b && !b.disabled) Promise.resolve(F[b.dataset.a]?.(b.dataset)).catch((x) => toast(x?.message || "That didn’t work.")); });
 let sure = "";
 // Windows are reopened when they have to move, so come back to the same tab, row and scroll
 const KEEP = "battle-cards:tracker-view", main = document.querySelector("main");
-function keepTab() { try { sessionStorage.setItem(KEEP, JSON.stringify({ tab, open, y: main.scrollTop })); } catch { /* starts on Fight */ } }
+function keepTab() { try { sessionStorage.setItem(KEEP, JSON.stringify({ tab, open, spread: [...spread], y: main.scrollTop })); } catch { /* starts on Fight */ } }
 main.addEventListener("scroll", keepTab, { passive: true });
-document.addEventListener("input", (e) => { if (e.target.id === "pname") pname = e.target.value; if (e.target.id === "amt") amt = e.target.value.replace(/\D/g, ""); });
-document.addEventListener("keydown", (e) => { if (e.key !== "Enter") return; if (e.target.id === "amt") F.dmg({ id: open }); if (e.target.dataset?.init) e.target.blur(); });
+document.addEventListener("input", (e) => { if (e.target.id === "pname") pname = e.target.value; if (e.target.id === "gname") gname = e.target.value; if (e.target.dataset.amt) amts[e.target.dataset.amt] = e.target.value.replace(/\D/g, ""); });
+// Right-click (or a long press) on a monster's initiative types it in
+document.addEventListener("contextmenu", (e) => { const b = e.target.closest("button.init"); if (!b) return; e.preventDefault(); typing = b.dataset.k; draw(); });
+document.addEventListener("focusout", (e) => { if (typing && e.target.dataset?.init === typing && e.target.isConnected) { typing = null; setTimeout(draw, 0); } });
+document.addEventListener("keydown", (e) => { if (e.key !== "Enter") return; if (e.target.dataset?.amt) F.dmg({ k: e.target.dataset.amt }); if (e.target.dataset?.init || e.target.dataset?.rename) e.target.blur(); if (e.target.id === "gname" && picking?.size > 1) F.gmake(); });
 document.addEventListener("change", async (e) => {
   const t = e.target;
-  if (t.id === "type") type = t.value;
-  if (t.dataset.init) { const n = parseInt(t.value, 10); await act((us) => { us.find((u) => u.id === t.dataset.init).init = Number.isFinite(n) && n > 0 ? n : null; }); }
+  if (t.dataset.type) types[t.dataset.type] = t.value;
+  if (t.dataset.rename) { const was = t.dataset.rename, name = t.value.trim().slice(0, 30); if (name && name !== was) { if (units.some((u) => u.grp === name)) toast("Another group has that name."); else { open = `g:${name}`; if (spread.delete(`g:${was}`)) spread.add(`g:${name}`); await act((us) => { for (const u of us) if (u.grp === was) u.grp = name; }); } } draw(); }
+  if (t.dataset.init) { const n = parseInt(t.value, 10); const k = t.dataset.init; typing = null; await act((us) => { const u = rowUnits(k, us).find((x) => x.in); if (u) setInit(us, u, Number.isFinite(n) && n > 0 ? n : null, S.groupInit && k.startsWith("g:")); }); draw(); }
   if (t.dataset.s) { const v = t.value === "true" ? true : t.value === "false" ? false : t.value; S[t.dataset.s] = v; await setSettings({ [t.dataset.s]: v }); }
   if (t.id === "pfile" && t.files[0]) { try { const p = await importParty(await t.files[0].text()); toast(`${p.name} is ready to load.`); } catch (x) { toast(x.message); } await loadParties(); }
   if (t.id === "file") {
@@ -131,7 +205,7 @@ OBR.onReady(async () => {
   OBR.player.onChange((p) => { if (p.role !== role) { role = p.role; draw(); } });
   OBR.broadcast.onMessage(CHANNEL, ({ data }) => { if (data?.type === "log" || data?.type === "undo") draw(); });
   let was = null; try { was = JSON.parse(sessionStorage.getItem(KEEP)); } catch { /* fresh */ }
-  if (was && role === "GM") { open = was.open; F.tab({ v: was.tab }); }
+  if (was && role === "GM") { open = was.open; for (const k of was.spread || []) spread.add(k); F.tab({ v: was.tab }); }
   await read();
   if (was) main.scrollTop = was.y;
   if (role === "GM") library().then(draw);

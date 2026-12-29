@@ -30,7 +30,7 @@ export function readUnit(item) {
     sheet: hasSheet(m), party: isParty(m), ddb: !!m[DDB_LINK]?.ddbId,
     hp: num(m[K.hp], maxHp), maxHp, temp: num(m[K.temp]), init: num(m[K.init]) || null, ac: num(s.ac, 10),
     stats: s, info: sheet.info, lists: sheet.lists,
-    in: !!own.in, used: { ...own.used }, conds: (own.conds || []).map((c) => ({ ...c })), conc: own.conc || null, chk: own.chk || 0, lair: !!own.lair, boss: !!own.boss, side: own.side || null, initBonus: own.initBonus ?? null, laMax: own.laMax || 0,
+    in: !!own.in, used: { ...own.used }, conds: (own.conds || []).map((c) => ({ ...c })), conc: own.conc || null, chk: own.chk || 0, lair: !!own.lair, boss: !!own.boss, side: own.side || null, initBonus: own.initBonus ?? null, laMax: own.laMax || 0, grp: own.grp || "", res: !!own.res,
   };
   u.prof = num(s.prof, 2);
   u.level = num(s.level) || Math.max(1, Math.round(crNum(s.cr)));
@@ -43,7 +43,7 @@ export function writeUnit(u) {
   const used = Object.fromEntries(Object.entries(u.used).filter(([, v]) => v > 0));
   if (Object.keys(used).length) own.used = used;
   if (u.conds.length) own.conds = u.conds;
-  for (const k of ["conc", "chk", "lair", "boss", "side", "laMax"]) if (u[k]) own[k] = u[k];
+  for (const k of ["conc", "chk", "lair", "boss", "side", "laMax", "grp", "res"]) if (u[k]) own[k] = u[k];
   if (u.initBonus != null) own.initBonus = u.initBonus;
   return { [K.hp]: u.hp, [K.temp]: u.temp, [K.init]: u.init || 0, [UNIT_KEY]: own };
 }
@@ -157,9 +157,9 @@ export function hurt(u, parts) {
 }
 export function heal(u, n) { const b = u.hp; u.hp = Math.min(u.maxHp || Infinity, u.hp + Math.max(0, n)); return [`${u.name} regains ${u.hp - b} HP.`]; }
 export function giveTemp(u, n) { u.temp = Math.max(u.temp, n); return [`${u.name} has ${u.temp} temporary HP.`]; }
-export function addCond(u, n, { r = null, src = null } = {}) {
+export function addCond(u, n, { r = null, src = null, sv = null } = {}) {
   const c = u.conds.find((x) => x.n === n);
-  if (c) { c.r = r == null || c.r == null ? null : Math.max(c.r, r); if (src) c.src = src; } else u.conds.push({ n, ...(r ? { r } : {}), ...(src ? { src } : {}) });
+  if (c) { c.r = r == null || c.r == null ? null : Math.max(c.r, r); if (src) c.src = src; if (sv) c.sv = sv; } else u.conds.push({ n, ...(r ? { r } : {}), ...(src ? { src } : {}), ...(sv ? { sv } : {}) });
 }
 // Stop concentrating; effects that came from it end on everyone
 export function endConc(u, units) {
@@ -197,18 +197,5 @@ export function endTurn(u, units) {
   const gone = u.conds.filter((c) => c.r === 0);
   if (gone.length) { u.conds = u.conds.filter((c) => c.r !== 0); log.push(`${u.name}: ${gone.map((c) => c.n).join(", ")} ends.`); }
   return log;
-}
-export function advance(units, battle, to = null) {
-  const list = order(units), log = [];
-  if (!list.length) return { battle, log };
-  const i = list.findIndex((u) => u.id === battle.turn);
-  let round = battle.round || 1, next;
-  if (to) next = list.find((u) => u.id === to);
-  else { next = list[(i + 1) % list.length]; if (i >= 0 && i + 1 >= list.length) round++; }
-  if (!next) return { battle, log };
-  if (i >= 0 && list[i].id !== next.id || (i >= 0 && !to)) log.push(...endTurn(list[i], units));
-  log.push(...startTurn(next));
-  log.unshift(`Round ${round}: ${next.name}.`);
-  return { battle: { on: true, round, turn: next.id }, log };
 }
 export { ABIL };

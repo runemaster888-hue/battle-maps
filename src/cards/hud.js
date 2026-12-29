@@ -14,8 +14,13 @@ function draw() {
   if (!S) return;
   const st = hudState(units, S, battle, role);
   document.body.className = `hud ${mode}`;
+  if (mode === "next") {
+    const n = st.next, who = (x, label, cls) => `<span class="nx1 ${cls}">${x.img ? `<img src="${esc(x.img)}" alt="">` : ""}<span><small>${label}</small><b>${esc(x.name)}</b></span></span>`;
+    $("hud").innerHTML = n ? `<div class="nextbar"><strong>Round ${n.round}</strong>${n.now ? who(n.now, "Now", "now") : ""}${n.then.map((x, i) => who(x, i ? "Then" : "Up next", i ? "later" : "")).join("")}</div>` : "";
+    return;
+  }
   $("hud").innerHTML = mode === "boss"
-    ? st.bosses.map((u) => `<div class="bossbar"><b>${esc(u.name)}</b><span>${role === "GM" || S.enemyHp === "numbers" ? `${u.hp} / ${u.maxHp}` : !u.hp ? "Down" : bloodied(u) ? "Bloodied" : ""}</span>${bar(u)}<small>${esc(tags(u))}</small></div>`).join("")
+    ? st.bosses.map((u) => `<div class="bossbar"><b>${esc(u.name)}</b><span>${S.bossNums === false ? "" : role === "GM" || S.enemyHp === "numbers" ? `${u.hp} / ${u.maxHp}` : !u.hp ? "Down" : bloodied(u) ? "Bloodied" : ""}</span>${bar(u)}<small>${esc(tags(u))}</small></div>`).join("")
     : SHIELD_DEFS + st.party.map((u) => shield(u, { turn: battle.on && battle.turn === u.id, gm: role === "GM" })).join("");
   $("hud").className = mode === "party" && (S.partySide === "TOP" || S.partySide === "BOTTOM") ? "flat" : "";
 }

@@ -1,11 +1,12 @@
 // Reading and writing the fight in Owlbear. Every change goes through act(), which writes only
 // what changed and remembers the old values for Undo.
 import OBR from "@owlbear-rodeo/sdk";
-import { PLUGIN, UNIT_KEY, BATTLE_KEY, SETTINGS_KEY, K, hasSheet, readUnit, writeUnit, advance } from "./model.js";
+import { PLUGIN, UNIT_KEY, BATTLE_KEY, SETTINGS_KEY, K, hasSheet, readUnit, writeUnit } from "./model.js";
+import { advance } from "./turns.js";
 
 export { OBR };
 export const CHANNEL = `${PLUGIN}/local`;
-export const DEFAULTS = { dice: "auto", priv: true, popup: true, bars: true, barsPlayers: "party", playerTracker: true, enemyHp: "words", follow: true, partyHud: "all", partySide: "LEFT", hudSize: "S", anim: true, death: true };
+export const DEFAULTS = { dice: "auto", priv: true, popup: true, bars: true, barsPlayers: "party", playerTracker: true, enemyHp: "words", follow: true, partyHud: "all", partySide: "LEFT", hudSize: "S", anim: true, death: true, groupInit: true, reminders: true, upNext: true, bossNums: true };
 
 export const isToken = (i) => i.type === "IMAGE" && (i.layer === "CHARACTER" || i.layer === "MOUNT");
 export const isUnit = (i) => isToken(i) && (hasSheet(i.metadata) || !!i.metadata?.[UNIT_KEY]?.in);
@@ -27,16 +28,16 @@ let queue = Promise.resolve();
 // fn(units, battle) changes the units in place and may return { log, battle }
 export function act(fn) {
   const job = queue.then(async () => {
-    const units = unitsFrom(await OBR.scene.items.getItems(isToken)), before = new Map(units.map((u) => [u.id, writeUnit(u)]));
+    const units = unitsFrom(await OBR.scene.items.getItems(isToken)), whole = (u) => ({ ...writeUnit(u), "@visible": u.visible }), before = new Map(units.map((u) => [u.id, whole(u)]));
     const battle = await getBattle(), res = (await fn(units, battle)) || {};
     const changes = new Map(), old = {};
     for (const u of units) {
-      const b = before.get(u.id), a = writeUnit(u), diff = Object.keys(a).filter((k) => JSON.stringify(a[k]) !== JSON.stringify(b[k]));
+      const b = before.get(u.id), a = whole(u), diff = Object.keys(a).filter((k) => JSON.stringify(a[k]) !== JSON.stringify(b[k]));
       if (diff.length) { changes.set(u.id, Object.fromEntries(diff.map((k) => [k, a[k]]))); old[u.id] = diff; }
     }
     if (changes.size) {
       await OBR.scene.items.updateItems([...changes.keys()], (drafts) => {
-        for (const d of drafts) for (const [k, v] of Object.entries(changes.get(d.id))) { old[d.id][old[d.id].indexOf(k)] = [k, d.metadata[k] === undefined ? null : JSON.parse(JSON.stringify(d.metadata[k]))]; d.metadata[k] = v; }
+        for (const d of drafts) for (const [k, v] of Object.entries(changes.get(d.id))) { if (k === "@visible") { old[d.id][old[d.id].indexOf(k)] = [k, d.visible]; d.visible = v; continue; } old[d.id][old[d.id].indexOf(k)] = [k, d.metadata[k] === undefined ? null : JSON.parse(JSON.stringify(d.metadata[k]))]; d.metadata[k] = v; }
       });
     }
     if (res.battle) await OBR.scene.setMetadata({ [BATTLE_KEY]: res.battle });
@@ -51,7 +52,7 @@ export function undo() {
     const [last, ...rest] = load("undo");
     if (!last) return;
     await OBR.scene.items.updateItems(Object.keys(last.items), (drafts) => {
-      for (const d of drafts) for (const [k, v] of last.items[d.id]) if (v === null) delete d.metadata[k]; else d.metadata[k] = v;
+      for (const d of drafts) for (const [k, v] of last.items[d.id]) if (k === "@visible") d.visible = v; else if (v === null) delete d.metadata[k]; else d.metadata[k] = v;
     });
     if (last.battle) await OBR.scene.setMetadata({ [BATTLE_KEY]: last.battle });
     save("undo", rest); say(["Undid the last change."]); tell({ type: "undo" });
@@ -59,7 +60,8 @@ export function undo() {
   queue = job.catch(() => {});
   return job;
 }
-export const nextTurn = (to = null) => act((units, battle) => advance(units, battle, to));
+export const turnOpts = (s) => ({ shared: s.groupInit, reminders: s.reminders });
+export const nextTurn = (to = null) => act(async (units, battle) => advance(units, battle, { to, ...turnOpts(await getSettings()) }));
 
 export async function giveSheet(ids, { meta, own }) {
   await OBR.scene.items.updateItems(ids, (drafts) => {
@@ -68,7 +70,8 @@ export async function giveSheet(ids, { meta, own }) {
       for (const [k, v] of Object.entries(meta)) if (v === null) delete d.metadata[k]; else d.metadata[k] = JSON.parse(JSON.stringify(v));
       d.metadata[K.name] = label;
       d.metadata[K.temp] = 0;
-      d.metadata[UNIT_KEY] = { in: !!d.metadata[UNIT_KEY]?.in, ...own[UNIT_KEY] };
+      const { grp, res } = d.metadata[UNIT_KEY] || {};
+      d.metadata[UNIT_KEY] = { in: !!d.metadata[UNIT_KEY]?.in, ...(grp ? { grp } : {}), ...(res ? { res } : {}), ...own[UNIT_KEY] };
     }
   });
 }

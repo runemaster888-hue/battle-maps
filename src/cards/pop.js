@@ -18,11 +18,12 @@ export async function openAbility(casterId, a, extra = {}) {
   P.on = new Set(a.conds?.filter((c) => c.sure).map((c) => c.n));
   P.when = new Set();
   if (P.a.kind === "attack") P.t = P.t.slice(0, 1);
+  if (extra.targets) P.t = extra.targets.filter((i) => pool.includes(i));
   draw();
   if (!$("pop").open) $("pop").showModal();
 }
 // A save the players force: the GM types in the DC and their damage total
-export const openGroup = () => openAbility(null, { name: "Save or damage from a player", base: "a player’s spell", kind: "save", custom: true, ab: "dex", dc: 15, half: true, amount: "", type: "fire", dmg: [], conds: [], text: "" });
+export const openGroup = (ids) => openAbility(null, { name: "Save or damage from a player", base: "a player’s spell", kind: "save", custom: true, ab: "dex", dc: 15, half: true, amount: "", type: "fire", dmg: [], conds: [], text: "" }, ids ? { targets: ids } : {});
 
 function targets(by) {
   const all = ctx.units().filter((u) => u.id !== by && u.sheet), list = order(all);
@@ -51,7 +52,7 @@ export function draw() {
     if (raw.custom) body += `<div class="grid4"><label>Save<select id="g-ab" data-g="ab">${ABIL.map((x) => `<option value="${x}" ${x === raw.ab ? "selected" : ""}>${cap(x)}</option>`).join("")}</select></label><label>DC<input id="g-dc" data-g="dc" inputmode="numeric" value="${raw.dc}"></label><label>Damage<input id="g-amt" data-g="amount" inputmode="numeric" placeholder="Total" value="${raw.amount}"></label><label>Type<select id="g-type" data-g="type">${typeOptions(raw.type)}</select></label></div>
       <div class="chips"><button data-p="half" aria-pressed="${!!raw.half}">Half on a success</button></div>`;
     if (raw.up && sp.level) body += `<h3>Cast at level</h3><div class="chips">${Array.from({ length: 10 - sp.level }, (_, i) => sp.level + i).map((l) => `<button data-p="level" data-v="${l}" aria-pressed="${l === P.level}">${l}</button>`).join("")}</div>`;
-    if (aim) body += `<h3>Targets</h3><div class="chips">${list.map((x) => `<button data-p="tgt" data-v="${x.id}" aria-pressed="${picked.includes(x.id)}">${esc(x.name)}</button>`).join("") || `<p class="soft">No other tokens with stats in this scene.</p>`}</div>`;
+    if (aim) body += `<h3>Targets</h3><div class="chips">${a.kind === "attack" ? "" : [...new Set(list.map((x) => x.grp).filter(Boolean))].map((g) => { const m = list.filter((x) => x.grp === g && x.hp > 0); return m.length > 1 ? `<button data-p="grp" data-v="${esc(g)}" aria-pressed="${m.every((x) => picked.includes(x.id))}">All ${esc(g)} ×${m.length}</button>` : ""; }).join("")}${list.map((x) => `<button data-p="tgt" data-v="${x.id}" aria-pressed="${picked.includes(x.id)}">${esc(x.name)}</button>`).join("") || `<p class="soft">No other tokens with stats in this scene.</p>`}</div>`;
     if (a.kind === "attack") body += `<h3>Attack roll</h3><div class="chips">${[["Disadvantage", -1], ["Normal", 0], ["Advantage", 1]].map(([n, m]) => `<button data-p="mode" data-v="${m}" aria-pressed="${P.m === m}">${n}</button>`).join("")}</div>`;
   } else body += results(a);
   const whens = [...new Set(raw.dmg.map((d) => d.when).filter(Boolean))];
@@ -113,6 +114,7 @@ const F = {
   close() { $("pop").close(); },
   skip() { ctx.dice.cancel?.(); },
   tgt(v) { P.t = P.a.kind === "attack" ? (P.t.includes(v) ? [] : [v]) : P.t.includes(v) ? P.t.filter((i) => i !== v) : [...P.t, v]; draw(); },
+  grp(v) { const m = targets(P.by).filter((x) => x.grp === v && x.hp > 0).map((x) => x.id), on = m.every((i) => P.t.includes(i)); P.t = on ? P.t.filter((i) => !m.includes(i)) : [...new Set([...P.t, ...m])]; draw(); },
   mode(v) { P.m = +v; for (const d of P.a.dmg) if (d.when && /attack roll had advantage/i.test(d.when)) P.when[P.m > 0 ? "add" : "delete"](d.when); draw(); },
   level(v) { P.level = +v; draw(); },
   half() { P.a.half = !P.a.half; draw(); },
@@ -164,6 +166,7 @@ const F = {
   async apply() {
     const a = live(), { res, by, on, stage } = P, raw = P.a;
     $("pop").close();
+    const again = a.kind === "save" && /(?:repeats? the sav(?:e|ing throw)|make another \w+ saving throw)/i.test(raw.text || "") && /end of (?:each of )?(?:its|their|the target.s)(?: next)? turns?/i.test(raw.text) ? { ab: a.ab, dc: +a.dc, of: raw.base } : null;
     await act((units) => {
       const log = [];
       for (const r of res) {
@@ -171,7 +174,7 @@ const F = {
         if (a.kind === "heal") { log.push(...heal(x, r.heal)); continue; }
         log.push(`${x.name}: ${a.kind === "save" ? (r.hit ? "failed against" : "saved against") : a.kind === "auto" ? "hit by" : r.hit ? (r.crit ? "critically hit by" : "hit by") : "missed by"} ${a.base}${r.s && a.kind !== "auto" && !/rolls:/.test(r.s) ? ` (${r.s})` : ""}.`);
         if (stage === "done" && a.dmg.length && (r.hit || a.half)) log.push(...hurt(x, parts(a, r)));
-        if (r.hit) for (const c of on) { addCond(x, c, { r: raw.rounds || null, src: raw.conc ? `${by}:${raw.base}` : null }); log.push(`${x.name} is ${c}${raw.rounds ? ` for up to ${raw.rounds} rounds` : ""}.`); }
+        if (r.hit) for (const c of on) { addCond(x, c, { r: raw.rounds || null, src: raw.conc ? `${by}:${raw.base}` : null, sv: again }); log.push(`${x.name} is ${c}${raw.rounds ? ` for up to ${raw.rounds} rounds` : ""}.`); }
       }
       return { log };
     });

@@ -15,7 +15,7 @@ const keep = (l) => { try { localStorage.setItem(LOCAL, JSON.stringify(l)); retu
 // What a token needs to come back exactly: its art, size, owner and sheet. Fight-only state stays behind.
 export function snapshot(item) {
   const metadata = JSON.parse(JSON.stringify(item.metadata)), own = metadata[UNIT_KEY];
-  if (own) { delete own.in; delete own.chk; delete own.conc; own.conds = (own.conds || []).filter((c) => !c.src); if (!own.conds.length) delete own.conds; }
+  if (own) { delete own.in; delete own.chk; delete own.conc; delete own.grp; delete own.res; own.conds = (own.conds || []).filter((c) => !c.src); if (!own.conds.length) delete own.conds; }
   delete metadata[K.init];
   const { type, name, layer, scale, rotation, visible, locked, image, grid, text, textItemType, createdUserId, description } = item;
   return { was: item.id, type, name, layer, scale, rotation, visible, locked, image, grid, text, textItemType, createdUserId, ...(description ? { description } : {}), metadata };

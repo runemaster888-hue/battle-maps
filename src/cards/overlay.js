@@ -3,7 +3,8 @@
 import { OBR, unitsFrom, isUnit, getSettings, getBattle } from "./obr.js";
 import { buildShape, buildLabel, buildEffect, buildLine } from "@owlbear-rodeo/sdk";
 import { bloodied, PLUGIN } from "./model.js";
-import { sksl, deathSksl } from "./fx.js";
+import { activeIds } from "./turns.js";
+import { sksl, deathSksl, turnSksl } from "./fx.js";
 
 const drawn = new Map(); // token id -> { sig, ids, hp }
 const still = () => { try { return matchMedia("(prefers-reduced-motion: reduce)").matches; } catch { return false; } };
@@ -19,7 +20,7 @@ function box(item, dpi) {
 async function pass(role) {
   if (!(await OBR.scene.isReady())) return drawn.clear();
   const [items, s, battle, dpi] = await Promise.all([OBR.scene.items.getItems(isUnit), getSettings(), getBattle(), OBR.scene.grid.getDpi()]);
-  const units = new Map(unitsFrom(items).map((u) => [u.id, u])), gone = [], add = [];
+  const all = unitsFrom(items), units = new Map(all.map((u) => [u.id, u])), acting = activeIds(all, battle, s.groupInit), move = s.anim && !still(), gone = [], add = [];
   if (!drawn.size) { // anything left from before a reload
     const old = await OBR.scene.local.getItems((i) => i.metadata?.[`${PLUGIN}/overlay`]);
     gone.push(...old.map((i) => i.id));
@@ -28,9 +29,9 @@ async function pass(role) {
   for (const item of items) {
     const u = units.get(item.id), b = box(item, dpi);
     const bar = s.bars && u.maxHp > 0 && (role === "GM" || s.barsPlayers === "all" || (s.barsPlayers === "party" && u.party));
-    const turn = battle.on && battle.turn === u.id, tags = [u.conc && `◆ ${u.conc}`, ...u.conds.map((c) => c.n + (c.r ? ` ${c.r}` : ""))].filter(Boolean);
+    const turn = acting.has(u.id), tags = [u.conc && `◆ ${u.conc}`, ...u.conds.map((c) => c.n + (c.r ? ` ${c.r}` : ""))].filter(Boolean);
     const gone0 = s.death && u.maxHp > 0 && !u.hp, dead = gone0 && !u.party, code = s.anim && !still() && !dead ? sksl({ conds: u.conds.map((c) => c.n), conc: !!u.conc, down: gone0 && u.party }) : "";
-    const sig = JSON.stringify([code, dead, bar && [u.hp, u.maxHp, u.temp], turn, tags, Math.round(b.w), Math.round(b.h), item.rotation, item.visible]);
+    const sig = JSON.stringify([code, move, dead, bar && [u.hp, u.maxHp, u.temp], turn, tags, Math.round(b.w), Math.round(b.h), item.rotation, item.visible]);
     const was = drawn.get(item.id);
     if (was?.sig === sig) continue;
     if (was) gone.push(...was.ids);
@@ -43,7 +44,7 @@ async function pass(role) {
       made.push(finish(buildShape().shapeType("CIRCLE").width(side).height(side).position({ x: b.x, y: b.y }).fillColor("#101414").fillOpacity(0.55).strokeWidth(0), 0));
       for (const k of [1, -1]) made.push(finish(buildLine().startPosition({ x: -side * 0.26, y: -side * 0.26 * k }).endPosition({ x: side * 0.26, y: side * 0.26 * k }).position({ x: b.x, y: b.y }).strokeColor("#c8321e").strokeOpacity(0.95).strokeWidth(side * 0.075), 1));
     }
-    if (turn) made.push(finish(buildShape().shapeType("CIRCLE").width(side * 1.08).height(side * 1.08).position({ x: b.x, y: b.y }).fillOpacity(0).strokeColor("#ff7457").strokeOpacity(1).strokeWidth(dpi * 0.05), 1));
+    if (turn) made.push(move ? { ...effect(turnSksl), zIndex: 1 } : finish(buildShape().shapeType("CIRCLE").width(side * 0.96).height(side * 0.96).position({ x: b.x, y: b.y }).fillOpacity(0).strokeColor("#5aa9ff").strokeOpacity(1).strokeWidth(dpi * 0.02), 1));
     if (bar) {
       const f = Math.max(0, Math.min(1, u.hp / u.maxHp));
       made.push(finish(buildShape().shapeType("RECTANGLE").width(W).height(H).position({ x: b.x - W / 2, y }).fillColor("#061a1c").fillOpacity(0.9).strokeWidth(dpi * 0.012).strokeColor("#061a1c").strokeOpacity(1), 2));

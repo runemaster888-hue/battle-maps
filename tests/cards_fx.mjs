@@ -1,8 +1,8 @@
 // Compiles every condition effect and draws a contact sheet: node tests/cards_fx.mjs out.png
 import CanvasKitInit from "canvaskit-wasm"; import { writeFileSync } from "node:fs";
-import { sksl, deathSksl, LOOKS } from "../src/cards/fx.js";
+import { sksl, deathSksl, turnSksl, LOOKS } from "../src/cards/fx.js";
 const CK = await CanvasKitInit(), S = 150, names = [...Object.keys(LOOKS), "burning", "chilled", "blessed", "hexed", "hasted", "something odd"];
-const list = [...names.map((n) => [n, sksl({ conds: [n] })]), ["three+conc", sksl({ conds: ["poisoned", "restrained", "frightened", "stunned"], conc: true })], ["down", sksl({ down: true })], ...[0.1, 0.35, 0.65, 0.9].map((p) => [`death ${p}`, deathSksl, p])];
+const list = [...names.map((n) => [n, sksl({ conds: [n] })]), ["three+conc", sksl({ conds: ["poisoned", "restrained", "frightened", "stunned"], conc: true })], ["down", sksl({ down: true })], ["turn", turnSksl], ...[0.1, 0.35, 0.65, 0.9].map((p) => [`death ${p}`, deathSksl, p])];
 const cols = 8, surf = CK.MakeSurface(cols * S, Math.ceil(list.length / cols) * S), c = surf.getCanvas(); c.clear(CK.Color(70, 90, 70, 1)); let bad = 0;
 list.forEach(([n, code, prog], i) => {
   const e = CK.RuntimeEffect.Make(code, (m) => { bad++; console.log(n, m); }); if (!e) return;

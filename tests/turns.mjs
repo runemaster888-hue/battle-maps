@@ -1,0 +1,24 @@
+// Turn order, groups and reminders: node tests/turns.mjs
+import assert from "node:assert";
+import { slots, advance, takeOut, makeGroup, groupAlike, activeIds, upcoming, regenOf, baseName } from "../src/cards/turns.js";
+const mk = (id, name, init, x = {}) => ({ id, name, init, in: true, hp: 10, maxHp: 10, party: false, visible: true, sheet: true, stats: { dex: 10 }, info: {}, lists: {}, conds: [], used: {}, grp: "", img: "", conc: null, prof: 2, level: 1, ...x });
+const team = () => [mk("d", "Dragon", 20, { lists: { legendary: [{ name: "Pounce", description: "Moves." }], actions: [{ name: "Fire Breath (Recharge 5–6)", description: "Dexterity Saving Throw: DC 21. Failure: 59 (17d6) Fire damage." }] }, used: { "actions:fire-breath": 1 } }), mk("h", "Hero", 15, { party: true }), mk("g1", "Goblin 1", 12), mk("g2", "Goblin 2", 5), mk("g3", "Goblin 3", 9), mk("t", "Troll", 3, { hp: 4, lists: { traits: [{ name: "Regeneration", description: "The troll regains 15 Hit Points at the start of each of its turns. If the troll takes Acid or Fire damage, this trait doesn't function on the troll's next turn." }] } })];
+let u = team(); assert.equal(baseName("Goblin 12"), "Goblin"); assert.equal(baseName("Wolf B"), "Wolf"); assert.equal(baseName("Lich"), "Lich");
+assert.deepEqual(groupAlike(u, true), ["Goblin"]); assert.deepEqual(u.slice(2, 5).map((x) => x.init), [12, 12, 12]);
+assert.deepEqual(slots(u, true).map((s) => s.key), ["d", "h", "g:Goblin", "t"]); assert.equal(slots(u, false).length, 6);
+let b = { on: false }; const step = (o = {}) => { const r = advance(u, b, { shared: true, rnd: () => 6, ...o }); b = r.battle; return r; };
+step(); assert.equal(b.turn, "d"); assert.ok(b.notes.some((n) => /recharge roll 6, ready/.test(n.t))); assert.ok(!b.notes.some((n) => n.k === "la"));
+step(); assert.equal(b.turn, "h"); assert.ok(!b.notes, "no legendary nudge straight after the dragon's own turn");
+step(); assert.equal(b.turn, "g1"); assert.deepEqual([...activeIds(u, b, true)], ["g1", "g2", "g3"]); assert.ok(b.notes.some((n) => n.k === "la" && /3 legendary actions/.test(n.t)));
+u[2].hp = 0; assert.deepEqual([...activeIds(u, b, true)], ["g2", "g3"]);
+assert.deepEqual(upcoming(u, b, true), { round: 1, now: { name: "Goblin ×2", img: "", party: false }, then: [{ name: "Troll", img: "", party: false }, { name: "Dragon", img: "", party: false }, { name: "Hero", img: "", party: true }] });
+step(); const reg = b.notes.find((n) => n.k === "regen"); assert.equal(reg.n, 15); assert.match(reg.t, /Acid or Fire/);
+u[0].visible = false; assert.deepEqual(upcoming(u, b, true).then.map((x) => x.name), ["Hero", "Goblin ×2"], "hidden dragon stays off the big screen");
+u[1].hp = 0; u[1].conds = [{ n: "Paralyzed", r: 2, sv: { ab: "wis", dc: 16, of: "Hold Person" } }]; step(); assert.equal(b.round, 2); step(); assert.equal(b.turn, "h"); assert.ok(b.notes.some((n) => /death saving/.test(n.t)) && b.notes.some((n) => n.k === "save"));
+u[1].conds = []; for (const i of [3, 4]) u[i].hp = 0; step(); assert.equal(b.turn, "t", "a group that is all down is skipped");
+step({ reminders: false }); assert.equal(b.turn, "d"); assert.equal(b.round, 3); assert.ok(!b.notes);
+let r = takeOut(u, b, ["d"], { shared: true }); assert.equal(r.battle.turn, "h"); assert.equal(r.battle.round, 3);
+u = team(); b = { on: true, round: 4, turn: "t", pos: 3 }; r = takeOut(u, b, ["t"], { shared: true }); assert.equal(r.battle.turn, "d"); assert.equal(r.battle.round, 5, "removing the last creature on its turn starts the next round");
+u = team(); b = { on: true, round: 2, turn: "gone", pos: 10 }; step({ shared: false }); assert.equal(b.turn, "g3", "a deleted token doesn't restart the round"); assert.equal(b.round, 2);
+u = team(); assert.equal(makeGroup(u, ["g1", "t", "h"], {}), "Group"); assert.equal(u[1].grp, ""); assert.equal(makeGroup(u, ["g2", "g3"], { name: "Group" }), "Group 2"); assert.equal(regenOf(u[0]), null);
+console.log("turns ok");

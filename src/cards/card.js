@@ -1,6 +1,8 @@
 import { OBR, CHANNEL, answerFor, closeWin, tell, act, undo, nextTurn, unitsFrom, isToken, getSettings, getBattle, canUndo, giveSheet } from "./obr.js";
 import { PLUGIN, BATTLE_KEY, ABIL, readUnit, buildCard, mod, signed, saveBonus, initBonus, maxOf, legendaryMax, left, useKey, canUse, hurt, heal, giveTemp, addCond, endConc, bloodied, order } from "./model.js";
 import { CONDITIONS, slug, speedText, atLevel } from "./parse.js";
+import { activeIds } from "./turns.js";
+import { notesHtml, noteActions } from "./notes.js";
 import { library, search, sheetFor, forget } from "./library.js";
 import { Dice } from "./dice.js";
 import * as pop from "./pop.js";
@@ -24,12 +26,12 @@ const pips = (key, max, name) => {
 };
 function paint() {
   $("size").textContent = compact ? "Wider" : "Compact"; $("undo").disabled = !canUndo(); $("undo").hidden = $("next").hidden = role !== "GM";
-  $("where").textContent = battle.on ? `Round ${battle.round}${battle.turn === id ? " · their turn" : ""}` : "";
+  $("where").textContent = battle.on ? `Round ${battle.round}${activeIds(units, battle, S.groupInit).has(id) ? " · their turn" : ""}` : "";
   if (!u) { $("left").innerHTML = `<p class="empty">That token isn’t in this scene any more.</p>`; $("right").innerHTML = ""; return; }
   if (!u.sheet || picking) return paintPicker();
   const pct = (100 * u.hp) / (u.maxHp || 1), s = u.stats, info = u.info, gm = role === "GM";
   const facts = [["Speed", speedText(s)], ["Skills", info.skills], ["Senses", info.senses], ["Languages", info.languages], ["Resists", info.resistance], ["Immune", info.immunity], ["Vulnerable", info.vulnerable], ["Can’t be", info.conditionImmunity], ["Gear", (u.lists.inventory || []).map((x) => x.name).join(", ")]].filter(([, v]) => v);
-  $("left").innerHTML = `<div class="head">${u.img ? `<img src="${esc(u.img)}" alt="">` : ""}<div><h1>${esc(u.name)}</h1><p class="soft">${esc([info.species, info.alignment, s.cr != null && s.cr !== "" && !u.party ? `CR ${s.cr}` : s.level ? `Level ${s.level}` : ""].filter(Boolean).join(" · "))}</p><p><b>AC ${u.ac}</b> · ${gm ? `<label class="ini"><b>Initiative</b><input id="inib" inputmode="numeric" value="${signed(initBonus(u))}"></label>` : `<b>Initiative ${signed(initBonus(u))}</b>`}${u.init ? ` · rolled ${u.init}` : ""}</p></div></div>
+  $("left").innerHTML = `${gm ? notesHtml(battle, units) : ""}<div class="head">${u.img ? `<img src="${esc(u.img)}" alt="">` : ""}<div><h1>${esc(u.name)}</h1><p class="soft">${esc([info.species, info.alignment, s.cr != null && s.cr !== "" && !u.party ? `CR ${s.cr}` : s.level ? `Level ${s.level}` : ""].filter(Boolean).join(" · "))}</p><p><b>AC ${u.ac}</b> · ${gm ? `<label class="ini"><b>Initiative</b><input id="inib" inputmode="numeric" value="${signed(initBonus(u))}"></label>` : `<b>Initiative ${signed(initBonus(u))}</b>`}${u.init ? ` · rolled ${u.init}` : ""}</p></div></div>
    <div class="hp"><strong>${u.hp}</strong> <span class="soft">of ${u.maxHp} HP</span>${u.temp ? ` <b class="temp">+${u.temp} temp</b>` : ""}<i class="hpbar ${bloodied(u) ? "low" : ""}"><u style="width:${pct}%"></u></i>
     <div class="row"><input id="amt" inputmode="numeric" placeholder="0" aria-label="Amount" value="${esc(amt)}"><select id="type" aria-label="Damage type">${typeOptions(type)}</select></div>
     <div class="three"><button class="bad" data-a="dmg">Damage</button><button class="ok" data-a="heal">Heal</button><button data-a="temp">Temp HP</button></div>
@@ -65,6 +67,7 @@ const ab = (d) => card.sections[d.s].items[d.i];
 const d20 = async (label, bonus) => { const s = await getSettings(), r = await dice.roll([{ id: "x", label, f: signed(bonus).replace("−", "-"), adv: 0 }], { mode: s.dice, target: s.priv ? "self" : "everyone", popup: s.popup }); if (r.note) toast(r.note); return r.r.x; };
 const log1 = (line) => { toast(line); return act(() => ({ log: [line] })); };
 const F = {
+  ...noteActions(() => battle, () => units, dice),
   undo, next: () => nextTurn(), close: () => closeWin("card"),
   async size() { compact = !compact; try { localStorage.setItem(`${PLUGIN}:compact`, compact ? "1" : "0"); } catch { /* fine */ } draw(); tell({ type: "arrange" }); },
   dmg: () => hp((x, n) => hurt(x, [[n, type]])), heal: () => hp(heal), temp: () => hp(giveTemp),

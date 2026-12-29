@@ -29,13 +29,14 @@ async function places() {
   const [vw, vh] = await Promise.all([OBR.viewport.getWidth(), OBR.viewport.getHeight()]);
   size = `${vw}x${vh}`;
   const ready = await OBR.scene.isReady(), s = await getSettings();
-  const st = ready ? hudState(unitsFrom(await OBR.scene.items.getItems(isToken)), s, await getBattle(), role) : { bosses: [], party: [] };
-  return { st, L: layout({ vw, vh, inset: local("inset", null), party: st.party.length, side: s.partySide, size: s.hudSize, bosses: st.bosses.length, tracker: !!open.tracker, compact: !!local("compact", 0) }) };
+  const st = ready ? hudState(unitsFrom(await OBR.scene.items.getItems(isToken)), s, await getBattle(), role) : { bosses: [], party: [], next: null };
+  return { st, L: layout({ vw, vh, inset: local("inset", null), party: st.party.length, side: s.partySide, size: s.hudSize, bosses: st.bosses.length, next: !!st.next, tracker: !!open.tracker, compact: !!local("compact", 0) }) };
 }
 const cardUrl = () => `card.html?id=${encodeURIComponent(card || "")}`;
 async function pass() {
   const { st, L } = await places();
   await (st.party.length ? show("party", L.party, "hud.html?mode=party") : hide("party"));
+  await (st.next ? show("next", L.next, "hud.html?mode=next") : hide("next"));
   await (st.bosses.length ? show("boss", L.boss, "hud.html?mode=boss") : hide("boss"));
   for (const [win, r, url] of [["tracker", L.tracker, "tracker.html"], ["card", L.card, cardUrl()]]) {
     if (!open[win] || open[win] === [r.x, r.y, r.w, r.h].join()) continue;

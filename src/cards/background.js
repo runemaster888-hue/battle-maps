@@ -2,6 +2,7 @@
 import { OBR, act, getBattle, getSettings, CHANNEL } from "./obr.js";
 import { startWindows, setRole, arrange, openCard, toggleTracker, closeWindow, openFit, setCard, hello } from "./windows.js";
 import { PLUGIN, K, UNIT_KEY, BATTLE_KEY, order } from "./model.js";
+import { makeGroup } from "./turns.js";
 import { refresh, reset } from "./overlay.js";
 
 let role = "PLAYER";
@@ -26,7 +27,12 @@ OBR.onReady(async () => {
       { icon, label: "Leave battle", filter: { roles: ["GM"], every: [...token, { key: inFight, value: true }] } },
       { icon, label: "Add to battle", filter: { roles: ["GM"], every: [...token, sheet] } },
     ],
-    onClick: (c) => { const ids = c.items.map((i) => i.id), on = !c.items.every((i) => i.metadata[UNIT_KEY]?.in); act((units) => { for (const u of units) if (ids.includes(u.id)) u.in = on; }); },
+    onClick: (c) => { const ids = c.items.map((i) => i.id), on = !c.items.every((i) => i.metadata[UNIT_KEY]?.in); act((units) => { for (const u of units) if (ids.includes(u.id)) { u.in = on; if (on) u.res = false; else u.init = null; } }); },
+  });
+  await OBR.contextMenu.create({
+    id: `${PLUGIN}/group`,
+    icons: [{ icon, label: "Group enemies", filter: { roles: ["GM"], min: 2, every: [...token, sheet] } }],
+    onClick: (c) => act(async (units) => { const g = makeGroup(units, c.items.map((i) => i.id), { shared: (await getSettings()).groupInit }); return { log: g ? [`Grouped as ${g}.`] : [] }; }),
   });
   OBR.scene.items.onChange(draw);
   OBR.room.onMetadataChange(draw);
