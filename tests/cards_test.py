@@ -167,9 +167,9 @@ with sync_playwright() as p:
     T.locator('[data-v=settings]').click(); ok('256' in g.frame_locator('#boss').locator('body').inner_text(), 'boss bar shows numbers by default'); T.locator('#s-bossNums').select_option('false'); w(400); t = g.frame_locator('#boss').locator('body').inner_text(); ok('256' not in t and 'Vharax' in t, 'boss bar can be bar only', t); g.screenshot(path=f'{OUT}/32-baronly.png')
     # themes: every window and the token ring change together, and come back after a reload
     bad = []; g.on('requestfailed', lambda r: bad.append(r.url)); g.on('response', lambda r: bad.append(r.url) if r.status >= 400 else None)
-    for k in ['dragon', 'grimoire', 'elderwood', 'steel']:
+    for k in ['dragon', 'grimoire', 'elderwood', 'castle', 'scifi', 'steel']:
         T.locator(f'[data-a=skin][data-v={k}]').click(); w(900); got = [g.frame_locator(f'#{f}').locator('html').get_attribute('data-theme') for f in ['tracker', 'card', 'party', 'next'] if g.locator(f'#{f}').count()]
-        ok(len(got) == 4 and set(got) == {None if k == 'steel' else k}, f'{k}: all windows', got); hue = {'dragon': 'vec3(1.0,0.26,0.02)', 'grimoire': 'vec3(0.85,0.55,0.05)', 'elderwood': 'vec3(0.20,0.62,0.10)', 'steel': 'vec3(0.10,0.42,1.0)'}[k]
+        ok(len(got) == 4 and set(got) == {None if k == 'steel' else k}, f'{k}: all windows', got); hue = {'dragon': 'vec3(1.0,0.26,0.02)', 'grimoire': 'vec3(0.85,0.55,0.05)', 'elderwood': 'vec3(0.20,0.62,0.10)', 'castle': 'vec3(0.38,0.10,1.0)', 'scifi': 'vec3(0.0,0.62,0.55)', 'steel': 'vec3(0.10,0.42,1.0)'}[k]
         ok(g.evaluate("(h) => window.__local.filter(i => i.type === 'EFFECT' && i.sksl.includes('0.935')).map(i => i.sksl.includes(h))", hue) == [True], f'{k}: token ring matches'); ok(not g.evaluate('window.covered()'), f'{k}: bars clear')
         if k == 'dragon': T.locator('[data-a=shut]').click(); w(700); g.evaluate('window.clickAction()'); w(1300); ok(T.locator('html').get_attribute('data-theme') == 'dragon', 'theme kept when a window reopens'); T.locator('[data-v=settings]').click(); w(200)
     ok(not bad and 'myTheme' not in json.dumps(g.evaluate('window.__room')), 'all artwork loads, and the choice stays on this computer', bad)

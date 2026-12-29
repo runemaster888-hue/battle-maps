@@ -63,6 +63,32 @@ export const SKINS = {
     line: ["#2f9a1f", "#8fdc55", "#55c030", "#a0e868", [165, 235, 95], [246, 255, 205]], turn: "#a4e060",
     fx: { halo: "0.20,0.62,0.10", lo: "0.52,0.86,0.30", hi: "0.96,1.0,0.78", spark: "0.95,1.0,0.6", more: "for(int i=0;i<6;i++){ float k=float(i); float w=t*(0.10+0.03*k)+k*1.047; vec2 c=vec2(cos(w),sin(w))*(0.84+0.05*sin(t*0.9+k*2.1)); float g2=length(p-c); o=over(o,vec3(0.86,1.0,0.42),(smoothstep(0.075,0.0,g2)*0.45+smoothstep(0.018,0.008,g2))*(0.45+0.55*sin(t*1.7+k*2.7))); }" },
   },
+  castle: {
+    name: "Castle",
+    defs: tile("castle", 58, 58) + grad("gold", [[0, "#fff0b8"], [0.45, "#d9ad4a"], [1, "#7a5517"]]) + grad("cloth", [[0, "#7a4bb0"], [0.5, "#563086"], [1, "#38205c"]], 'x1="0" y1="0" x2="1" y2=".4"'),
+    rim: "M10 8H25V16H33V8H48V16H56V8H71V16H79V8H94V29L88 36V99L95 104V110H9V104L16 99V36L10 29Z", inner: "M23 101V52C24 37 37 28 52 21C67 28 80 37 81 52V101Z", back: "",
+    front: P("M11.5 9.5V28.500L17.5 36M11.5 9.5H24M34.5 9.5H47M57.5 9.5H70M80.5 9.5H92.500M10.5 104.500H93.5", 'fill="none" stroke="#fff" stroke-opacity=".4" stroke-width="1.2"') + P("M10 29H94M16 99H88", 'stroke="#2b2822" stroke-opacity=".75" stroke-width="1.2"'),
+    over: P("M36.5 29V33L38.3 36L40 33V27.500M43.5 26V31L45.3 34L47 31V24M57 24V31L58.7 34L60.5 31V26M64 27.500V33L65.7 36L67.5 33V29", 'fill="#2b2930" stroke="#0f0e13" stroke-width="1" stroke-linejoin="round"') + `<g transform="translate(43.5 9) scale(.71)">${P("M12 1C16 5 17 9 14.5 14H16.500C15.5 9 17 6.5 20 6.500C23 6.5 23.5 10 21 12.500C21.5 10.5 19.5 10 19 12C18.7 13.3 18.5 14 18 15H6C5.5 14 5.3 13.3 5 12C4.5 10 2.5 10.5 3 12.500C.5 10 1 6.5 4 6.500C7 6.5 8.5 9 7.5 14H9.500C7 9 8 5 12 1ZM6 16.200H18V18.500H14L15 21.500L12 23.500L9 21.500L10 18.500H6Z", 'fill="url(#gold)" stroke="#2a1c06" stroke-width="1.5" stroke-linejoin="round"')}</g>`,
+    n: 95, cond: [89, 48],
+    ac: { x: 16, y: 54, ink: "#fff6da", svg: P("M2 36Q9 38 16 34Q23 38 30 36V52C30 61 23 66 16 70C9 66 2 61 2 52Z", 'fill="url(#gold)" stroke="#1b1206" stroke-width="1.5" stroke-linejoin="round"') + P("M5 39.500Q10.5 40.5 16 37.500Q21.5 40.5 27 39.500V52C27 59 21.5 63 16 66.500C10.5 63 5 59 5 52Z", 'fill="url(#cloth)"') },
+    plate: P("M4 111H100V133H4Z", 'fill="url(#steel)" stroke="#1d1a15" stroke-width="1.5"') + P("M8.5 114.500H95.500V129.500H8.500Z", 'fill="#38205c" stroke="url(#gold)" stroke-width="1.3"'), ink: "#fff6da",
+    flag: "M5 2H75V62L75 80L63.3 70L51.7 82L40 71L28.3 82L16.7 70L5 80Z", fin: "M13 8H67V60Q54 67 40 67Q26 67 13 60Z", flagFill: "url(#cloth)", flagOver: P("M8 5H72V73.500L63.3 66.500L51.7 78L40 67.500M8 5V73.500L16.7 66.500L28.3 78L40 67.5", 'fill="none" stroke="url(#gold)" stroke-width="1.8" stroke-linejoin="round"'),
+    line: ["#5a14ff", "#9a5cff", "#7a35ff", "#a86dff", [178, 132, 255], [252, 244, 255]], turn: "#a874ff",
+    fx: { halo: "0.38,0.10,1.0", lo: "0.62,0.38,1.0", hi: "0.98,0.94,1.0", spark: "0.92,0.82,1.0", more: "float q=fract(a*28.0+t*0.05); float m=smoothstep(0.06,0.11,q)*smoothstep(0.60,0.55,q)*smoothstep(0.872,0.878,r)*step(r,0.932); o=over(o,vec3(0.72,0.52,1.0),m*(0.28+0.62*flow));" },
+  },
+  scifi: {
+    name: "Sci-fi",
+    defs: tile("scifi", 84, 84) + grad("hullac", [[0, "#f4f7f8"], [1, "#8d99a1"]]) + grad("glass", [[0, "#1d2e39"], [1, "#0a1218"]]),
+    rim: "M22 5H82L96 19V89L82 103H66L61 110H43L38 103H22L8 89V19Z", inner: "M27 14H77L87 24V84L77 94H27L17 84V24Z", back: "",
+    front: P("M22.5 6.500H81.500L94.5 19.5", 'fill="none" stroke="#fff" stroke-opacity=".8" stroke-width="1.2"') + P("M91.5 44V64", 'stroke="#ff9a2e" stroke-width="3"') + P("M12.5 58V72", 'stroke="#31424d" stroke-width="3" stroke-dasharray="2.4 1.8"') + P("M45 106.500H59", 'stroke="#27e6d0" stroke-width="2.2"'),
+    over: P("M24 34V24L30 18H38M66 18H74L80 24V34", 'fill="none" stroke="#7ff7ea" stroke-opacity=".85" stroke-width="1.5"'),
+    n: 91, cond: [88, 26],
+    ac: { x: 17, y: 30, ink: "#dffcff", svg: P("M9 8H25L33 24L25 40H9L1 24Z", 'fill="url(#hullac)" stroke="#0a1116" stroke-width="1.5" stroke-linejoin="round"') + P("M11 12H23L29 24L23 36H11L5 24Z", 'fill="url(#glass)" stroke="#27e6d0" stroke-width="1.2"') },
+    plate: P("M9 112H95L101 118V127L95 133H9L3 127V118Z", 'fill="url(#glass)" stroke="#c4cdd2" stroke-width="1.8" stroke-linejoin="round"') + P("M8 119V126M96 119V126", 'stroke="#ff9a2e" stroke-width="2.2"'), ink: "#dffcff",
+    flag: "M12 2H68L76 10V66L68 74H53L47 82H33L27 74H12L4 66V10Z", fin: "M15 8H65L70 13V62L65 67H15L10 62V13Z", flagOver: P("M35 78H45", 'stroke="#27e6d0" stroke-width="2.2"') + P("M73 26V42", 'stroke="#ff9a2e" stroke-width="2.2"') + P("M14 22V16L18 12H24M56 12H62L66 16V22", 'fill="none" stroke="#7ff7ea" stroke-opacity=".85" stroke-width="1.3"'),
+    line: ["#00a893", "#27e6d0", "#12c9b4", "#4ff0dc", [90, 246, 226], [238, 255, 252]], turn: "#2fe6d1",
+    fx: { halo: "0.0,0.62,0.55", lo: "0.15,0.90,0.80", hi: "0.92,1.0,0.98", spark: "0.8,1.0,0.96", more: "float a2=fract(a*3.0-t*0.16), a3=fract(a*60.0); float arc=smoothstep(0.0,0.01,a2)*smoothstep(0.32,0.31,a2)*smoothstep(0.011,0.005,abs(r-0.888)); float tick=smoothstep(0.38,0.44,a3)*smoothstep(0.62,0.56,a3)*smoothstep(0.850,0.854,r)*smoothstep(0.872,0.868,r); o=over(o,vec3(0.42,1.0,0.92),clamp(arc*0.9+tick*0.5,0.0,1.0));" },
+  },
 };
 export const skin = (id) => SKINS[id] || SKINS.steel;
 export const skinId = (id) => (SKINS[id] ? id : "steel");

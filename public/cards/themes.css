@@ -3,6 +3,11 @@
 @font-face{font-family:Metamorphous;font-weight:400;font-display:swap;src:url(fonts/metamorphous-latin-400-normal.woff2) format("woff2")}
 @font-face{font-family:"IM Fell DW Pica";font-weight:400;font-display:swap;src:url(fonts/im-fell-dw-pica-latin-400-normal.woff2) format("woff2")}
 @font-face{font-family:Fondamento;font-weight:400;font-display:swap;src:url(fonts/fondamento-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:"Almendra";font-weight:700;font-display:swap;src:url(fonts/almendra-latin-700-normal.woff2) format("woff2")}
+@font-face{font-family:"Chakra Petch";font-weight:700;font-display:swap;src:url(fonts/chakra-petch-latin-700-normal.woff2) format("woff2")}
+@font-face{font-family:"Saira Semi Condensed";font-weight:400;font-display:swap;src:url(fonts/saira-semi-condensed-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:"Saira Semi Condensed";font-weight:500;font-display:swap;src:url(fonts/saira-semi-condensed-latin-500-normal.woff2) format("woff2")}
+@font-face{font-family:"Saira Semi Condensed";font-weight:700;font-display:swap;src:url(fonts/saira-semi-condensed-latin-700-normal.woff2) format("woff2")}
 :root[data-theme=dragon]{--disp:Metamorphous,Alegreya,serif;--dw:400;--turn:#ff9238;
 --pri:#f0b341;--pri-ink:#2a0e06;--paper:#2a1517;--ground:#1a0d0f;--ink:#fbeedd;--soft:#cfb3a2;--good:#63b877;--bad:#ff6a48;
 --st1:#8a3a2e;--st2:#5a1e1e;--st3:#742a26;--lo:#2c0d10;--hi:#c77a4a;--edge:#160708;--well:#160a0c;--engrave:0 1px 1px #000a;
@@ -21,6 +26,19 @@
 --face:linear-gradient(180deg,#7b5c3b,#583f27 55%,#483221);--row:linear-gradient(180deg,#493623,#35271a);--row-soft:#d3c6a6;
 --tex:url(themes/elderwood.webp);--texs:300px;--page:url(themes/elderwood-in.webp);--pages:384px;--veil:#1a100899;--rim-ink:#f7ecd0;--cs:86px;--cs2:60px;
 --stud:url(themes/elderwood-stud.svg);--tl:url(themes/elderwood-tl.svg);--tr:url(themes/elderwood-tr.svg);--bl:url(themes/elderwood-bl.svg);--br:url(themes/elderwood-br.svg)}
+
+:root[data-theme=castle]{--disp:Almendra,Alegreya,serif;--dw:700;--turn:#a874ff;
+--pri:#e6bd55;--pri-ink:#2a1c06;--paper:#2a2040;--ground:#1a1329;--ink:#f6f0e4;--soft:#c3b8d3;--good:#66b57a;--bad:#ee6a62;
+--st1:#8f897c;--st2:#5e594f;--st3:#746e62;--lo:#2a2721;--hi:#c9c2b2;--edge:#14101e;--well:#140e20;--engrave:0 1px 1px #000a;
+--face:linear-gradient(180deg,#7f796d,#625d53 55%,#514c44);--row:linear-gradient(180deg,#43355f,#322749);--row-soft:#d3c8e2;
+--tex:url(themes/castle.webp);--texs:128px;--page:url(themes/castle-in.webp);--pages:128px;--veil:#1a1130c4;--rim-ink:#fff0cb;--cs:58px;--cs2:42px;
+--stud:url(themes/castle-stud.svg);--tl:url(themes/castle-tl.svg);--tr:url(themes/castle-tr.svg);--bl:url(themes/castle-bl.svg);--br:url(themes/castle-br.svg)}
+:root[data-theme=scifi]{--disp:"Chakra Petch","Alegreya Sans",sans-serif;--num:"Chakra Petch","Alegreya Sans",sans-serif;--body:"Saira Semi Condensed","Alegreya Sans",sans-serif;--dw:700;--turn:#2fe6d1;
+--pri:#4fe3f0;--pri-ink:#04222a;--paper:#15222b;--ground:#0a1218;--ink:#e6f6f8;--soft:#9db6bf;--good:#7ddc5a;--bad:#ff6676;
+--st1:#cfd5d8;--st2:#66727b;--st3:#8d99a1;--lo:#25313a;--hi:#fff;--edge:#04090d;--well:#060c11;--engrave:none;
+--face:linear-gradient(180deg,#30444f,#223440 55%,#1b2a34);--row:linear-gradient(180deg,#1c2d38,#14212a);--row-soft:#aac3cb;
+--tex:url(themes/scifi.webp);--texs:160px;--page:url(themes/scifi-in.webp);--pages:40px;--veil:#0b161de0;--rim-ink:#dffcff;--cs:62px;--cs2:44px;
+--stud:url(themes/scifi-stud.svg);--tl:url(themes/scifi-tl.svg);--tr:url(themes/scifi-tr.svg);--bl:url(themes/scifi-bl.svg);--br:url(themes/scifi-br.svg)}
 
 /* frames */
 :root[data-theme] body.win{padding:19px;background:var(--tex) 0 0/var(--texs)}
@@ -54,3 +72,12 @@
 :where(:root[data-theme=elderwood]) button{border-radius:13px 9px 14px 8px/10px 13px 9px 14px}
 :root[data-theme=elderwood] .rail{height:calc(13px*var(--k));border-radius:9px/7px;background:linear-gradient(180deg,#fff3 0,#0000 35%,#0007),var(--tex) 0 0/calc(300px*var(--k))}
 :root[data-theme=elderwood] h1{font-size:29px}:root[data-theme=elderwood] h2{font-size:23px}:root[data-theme=elderwood] h3{font-size:20px}:root[data-theme=elderwood] .bossbar b{font-size:24px}
+/* castle: the rail is a battlement */
+:where(:root[data-theme=castle]) button{border-radius:3px}
+:root[data-theme=castle] .rail{height:calc(17px*var(--k));border:0;border-radius:0;background:linear-gradient(180deg,#fff2,#0000 30%,#0005),var(--tex) 0 0/calc(90px*var(--k));-webkit-mask:linear-gradient(#000,#000) 0 100%/100% 62% no-repeat,repeating-linear-gradient(90deg,#000 0 calc(15px*var(--k)),#0000 calc(15px*var(--k)) calc(24px*var(--k)));mask:linear-gradient(#000,#000) 0 100%/100% 62% no-repeat,repeating-linear-gradient(90deg,#000 0 calc(15px*var(--k)),#0000 calc(15px*var(--k)) calc(24px*var(--k)))}
+:root[data-theme=castle] h1{font-size:29px}:root[data-theme=castle] h2{font-size:23px}:root[data-theme=castle] h3{font-size:20px}:root[data-theme=castle] .bossbar b{font-size:24px}
+/* sci-fi: cut corners where the browser can, small round ones where it can't */
+:where(:root[data-theme=scifi]) button{border-radius:7px;corner-shape:bevel}:root[data-theme=scifi] :is(.u,.sh,.note,.stats div,.sw,.rail,.round,#roll .big div,.flag b){corner-shape:bevel}
+:where(:root[data-theme=scifi]) button{border-color:#4a6472}:root[data-theme=scifi] .u{border-color:#38505d}:root[data-theme=scifi] .plate{box-shadow:inset 0 0 0 1px #04090d,inset 0 0 26px #1aa79a26}
+:root[data-theme=scifi] .rail{background:linear-gradient(90deg,#27e6d0,#27e6d0) calc(84px*var(--k)) 100%/calc(100% - 96px*var(--k)) calc(2px*var(--k)) no-repeat,repeating-linear-gradient(115deg,#ff9a2e 0 calc(5px*var(--k)),#1b262e calc(5px*var(--k)) calc(10px*var(--k))) 100% 0/calc(34px*var(--k)) 100% no-repeat,var(--tex) 0 0/calc(130px*var(--k))}
+:root[data-theme=scifi] h1{font-size:25px}:root[data-theme=scifi] h2{font-size:19px}:root[data-theme=scifi] h3{font-size:17px}:root[data-theme=scifi] .bar2 b{font-size:18px}:root[data-theme=scifi] .bossbar b{font-size:20px}:root[data-theme=scifi] body.win{font-size:14.5px}:root[data-theme=scifi] .conds button{font-size:12.5px}

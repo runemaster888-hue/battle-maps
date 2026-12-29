@@ -65,6 +65,52 @@ save("elderwood.webp", (bark * (1 - 0.7 * crack)) * (1 - np.clip(moss, 0, 0.8)) 
 g2 = noise(384, 384, 22, 1.5)[..., None]
 save("elderwood-in.webp", C("231b14") + g2 * np.array([2.3, 1.8, 1.3]) + noise(384, 384, 2, 2)[..., None] * 1.5, 82)
 
+# Castle: ashlar blocks in a running bond, and a purple damask for the inside
+rng = np.random.default_rng(21)
+def ashlar(cols, rows, w, h, joint):
+    H, W = rows * h, cols * w; yy, xx = np.mgrid[0:H, 0:W]; r = yy // h; x = (xx + (r % 2) * w // 2) % W; c = x // w
+    pick = np.random.default_rng(5); tone = pick.uniform(-1, 1, (rows, cols)); warm = pick.uniform(-1, 1, (rows, cols))
+    wob = noise(H, W, 26, 26) * 0.7; fx, fy = x % w, yy % h
+    d = np.minimum(np.minimum(fx, w - 1 - fx), np.minimum(fy, h - 1 - fy)) + wob
+    img = C("8f897c") + 15 * tone[r, c][..., None] + np.array([5, 1, -5]) * warm[r, c][..., None] + 5 * noise(H, W, 9, 9)[..., None] + 6 * lit(noise(H, W, 60, 60), 0.7)[..., None]
+    top = (np.minimum(fx, fy) + wob < joint + 2.2) & (np.minimum(w - 1 - fx, h - 1 - fy) > joint + 2); low = (np.minimum(w - 1 - fx, h - 1 - fy) + wob < joint + 2.4)
+    img = img + 30 * top[..., None] - 34 * low[..., None]
+    pits = np.clip(noise(H, W, 44, 44) - 2.1, 0, 1)[..., None]; img = img * (1 - 0.45 * pits)
+    return np.where((d < joint)[..., None], C("39352f") + 4 * noise(H, W, 50, 50)[..., None], img)
+save("castle.webp", ashlar(4, 8, 64, 32, 1.6))
+from PIL import ImageDraw, ImageFilter
+def lily(d, x, y, s):  # a small fleur-de-lis
+    q = lambda l: [(x + a * s, y + b * s) for a, b in l]
+    d.polygon(q([(0, -10), (3.2, -5), (2.2, 2), (-2.2, 2), (-3.2, -5)]), 255)
+    for k in (1, -1): d.polygon(q([(k * 2, 1.6), (k * 3.4, -4), (k * 7, -5.4), (k * 8.6, -2), (k * 6.6, .6), (k * 6.2, -2.2), (k * 5, -2), (k * 4.4, 2)]), 255)
+    d.rectangle([x - 5 * s, y + 2.2 * s, x + 5 * s, y + 3.9 * s], 255); d.polygon(q([(-1.6, 4), (1.6, 4), (3, 8), (0, 10), (-3, 8)]), 255)
+n = 128; m = Image.new("L", (n * 4, n * 4)); d = ImageDraw.Draw(m)
+for a in range(-1, 3):
+    for b in range(-1, 3): d.line([(a * n * 4, b * n * 4), ((a + 1) * n * 4, (b + 1) * n * 4)], 120, 5); d.line([(a * n * 4, (b + 1) * n * 4), ((a + 1) * n * 4, b * n * 4)], 120, 5)
+for x, y in [(2, 0), (2, 4), (0, 2), (4, 2)]: lily(d, x * n, y * n, 8)
+m = np.asarray(m.resize((n, n), Image.LANCZOS).filter(ImageFilter.GaussianBlur(0.4)), float)[..., None] / 255
+weave = (np.indices((n, n)).sum(0) % 2)[..., None] * 1.5
+save("castle-in.webp", C("231a35") + weave + 2 * noise(n, n, 40, 40)[..., None] * 0.6 + m * np.array([13, 11, 17]), 84)
+
+# Sci-fi: white hull plating in panels of different sizes, and dark glass with a hex grid
+rng = np.random.default_rng(31); n = 256
+hull = np.tile(C("cfd5d8"), (n, n, 1)) + 2.2 * noise(n, n, 4, 4)[..., None] + 1.2 * noise(n, n, 90, 90)[..., None]
+PLATES = [(0, 0, 96, 64), (96, 0, 64, 32), (160, 0, 96, 64), (96, 32, 64, 64), (0, 64, 48, 64), (48, 64, 48, 64), (160, 64, 64, 32), (224, 64, 32, 64), (96, 96, 128, 32), (0, 128, 128, 32), (128, 128, 64, 64), (192, 128, 64, 64), (0, 160, 64, 64), (64, 160, 64, 32), (64, 192, 96, 64), (160, 192, 96, 32), (0, 224, 64, 32), (160, 224, 48, 32), (208, 224, 48, 32)]
+tones = {3: "aab4ba", 8: "b9c2c6", 11: "e0e4e5", 13: "66727b", 17: "e08a35", 5: "dfe3e4"}
+for i, (x, y, w, h) in enumerate(PLATES):
+    s = hull[y:y + h, x:x + w]
+    if i in tones: s += C(tones[i]) - C("cfd5d8")
+    s[1:3] += 16; s[:, 1:3] += 12; s[-2:] -= 20; s[:, -2:] -= 16; s[0] = s[0] * 0 + C("4b565e"); s[:, 0] = s[:, 0] * 0 + C("4b565e")
+    if w >= 64 and h >= 32 and i % 3 == 0:
+        for k in range(4): s[h // 2 - 6:h // 2 + 6, w // 2 - 14 + k * 8:w // 2 - 11 + k * 8] = C("5a666e")
+    for px, py in ((6, 6), (w - 8, 6), (6, h - 8), (w - 8, h - 8)): s[py:py + 2, px:px + 2] = C("7d8a92")
+save("scifi.webp", hull, 90)
+hw, hh = 48, 84; m = Image.new("L", (hw * 4, hh * 4)); d = ImageDraw.Draw(m); R = hw * 4 / 3 ** 0.5
+for cx, cy in [(0, 0), (1, 0), (0.5, 0.5), (0, 1), (1, 1)]:
+    p = [(cx * hw * 4 + R * np.sin(k * np.pi / 3), cy * hh * 4 + R * np.cos(k * np.pi / 3)) for k in range(7)]; d.line(p, 255, 5)
+m = np.asarray(m.resize((hw, hh), Image.LANCZOS), float)[..., None] / 255
+save("scifi-in.webp", C("0d161d") + m * np.array([5, 14, 17]), 88)
+
 # ------------------------------------------------------------ corners, drawn for the top left and turned
 leaf = "M0 0C3 -7 12 -9 19 -3C14 5 5 6 0 0Z"
 def leaves(l): return "".join(f'<g transform="translate({x} {y}) rotate({r}) scale({s})"><path d="{leaf}" fill="url(#{c})" stroke="#17240d" stroke-width=".8"/><path d="M1 0Q9 -3 17 -3" fill="none" stroke="#17240d" stroke-opacity=".55" stroke-width=".7"/></g>' for x, y, r, s, c in l)
@@ -78,6 +124,10 @@ CORNERS = {
  "elderwood": (96, '<defs><linearGradient id="a" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#b9d06a"/><stop offset="1" stop-color="#4e7a2c"/></linearGradient><linearGradient id="d" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7fa845"/><stop offset="1" stop-color="#2f5523"/></linearGradient><linearGradient id="f" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b65aa2"/><stop offset="1" stop-color="#f3bfe4"/></linearGradient></defs>'
    '<path d="M92 6C74 14 60 3 44 8C28 12 14 6 8 14C4 24 13 30 8 46C4 60 14 72 7 90" fill="none" stroke="#1d150c" stroke-width="4.6" stroke-linecap="round"/><path d="M92 6C74 14 60 3 44 8C28 12 14 6 8 14C4 24 13 30 8 46C4 60 14 72 7 90" fill="none" stroke="#7d8f3f" stroke-width="2.8" stroke-linecap="round"/>'
    + leaves([(78, 9, -14, .72, "a"), (66, 8, 28, .72, "d"), (50, 7, -20, .85, "d"), (38, 9, 22, .8, "a"), (9, 30, 62, .8, "d"), (8, 46, 118, .8, "a"), (9, 60, 60, .78, "d"), (9, 76, 112, .7, "a"), (12, 11, 38, 1.15, "a"), (12, 12, -12, 1.05, "d"), (11, 13, 88, 1.05, "d")]) + bell(27, 10, -8) + bell(10, 24, -24)),
+ "castle": (72, '<defs><linearGradient id="i" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6d6a72"/><stop offset=".5" stop-color="#34323a"/><stop offset="1" stop-color="#1d1b22"/></linearGradient><radialGradient id="n" cx=".35" cy=".3"><stop offset="0" stop-color="#fff0b8"/><stop offset=".5" stop-color="#d0a23c"/><stop offset="1" stop-color="#6b4a12"/></radialGradient></defs>'
+   '<path d="M3 3H50C52 3 53 1.5 56 1.5C60 1.5 61 5 66 9.5C61 14 60 17.5 56 17.500C53 17.5 52 16 50 16H24Q16 16 16 24V50C16 52 17.5 53 17.5 56C17.5 60 14 61 9.5 66C5 61 1.5 60 1.5 56C1.5 53 3 52 3 50Z" fill="url(#i)" stroke="#0f0e13" stroke-width="1.3" stroke-linejoin="round"/><path d="M5.5 5.5H49M5.5 5.5V49" fill="none" stroke="#a5a2ad" stroke-opacity=".6" stroke-width="1"/><circle cx="11" cy="11" r="4.4" fill="url(#n)" stroke="#0f0e13"/><circle cx="33" cy="9.5" r="2.7" fill="url(#n)" stroke="#0f0e13" stroke-width=".8"/><circle cx="9.5" cy="33" r="2.7" fill="url(#n)" stroke="#0f0e13" stroke-width=".8"/><circle cx="56" cy="9.5" r="2.2" fill="url(#n)" stroke="#0f0e13" stroke-width=".8"/><circle cx="9.5" cy="56" r="2.2" fill="url(#n)" stroke="#0f0e13" stroke-width=".8"/>'),
+ "scifi": (72, '<defs><linearGradient id="m" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#56636c"/><stop offset="1" stop-color="#1f2a32"/></linearGradient></defs>'
+   '<path d="M2 14L14 2H68L62 13H24L13 24V62L2 68Z" fill="url(#m)" stroke="#0a1116" stroke-width="1.4" stroke-linejoin="round"/><path d="M5 15.5L15.5 5H63" fill="none" stroke="#a9b8c0" stroke-opacity=".7"/><path d="M28 7.500h7l-3 5h-7zM39 7.500h7l-3 5h-7zM50 7.500h7l-3 5h-7z" fill="#ff9a2e"/><path d="M7.5 30v24" stroke="#4ff0dc" stroke-width="2.6"/><circle cx="13" cy="13" r="3.2" fill="#4ff0dc" stroke="#0a1116"/>'),
 }
 for name, (n, body) in CORNERS.items():
     for k, tr in {"tl": "", "tr": f"translate({n} 0) scale(-1 1)", "bl": f"translate(0 {n}) scale(1 -1)", "br": f"translate({n} {n}) scale(-1 -1)"}.items():
@@ -86,6 +136,8 @@ for name, (n, body) in CORNERS.items():
 STUD = {
  "dragon": '<defs><radialGradient id="g" cx=".38" cy=".3"><stop offset="0" stop-color="#ffe3a0"/><stop offset=".5" stop-color="#d98a24"/><stop offset="1" stop-color="#5f2a0c"/></radialGradient></defs><path d="M12 2Q21 9 17 17L12 23L7 17Q3 9 12 2Z" fill="url(#g)" stroke="#1f0a08" stroke-width="1.6"/><path d="M12 6V19" stroke="#1a0705" stroke-width="2.4" stroke-linecap="round"/>',
  "grimoire": '<defs><radialGradient id="s" cx=".35" cy=".3"><stop offset="0" stop-color="#fff3c8"/><stop offset=".5" stop-color="#c79a45"/><stop offset="1" stop-color="#5a4015"/></radialGradient></defs><path d="M12 2L15 9L22 12L15 15L12 22L9 15L2 12L9 9Z" fill="url(#s)" stroke="#2c2110" stroke-width="1.4" stroke-linejoin="round"/>',
+ "castle": '<path d="M12 1C16 5 17 9 14.5 14H16.500C15.5 9 17 6.5 20 6.500C23 6.5 23.5 10 21 12.500C21.5 10.5 19.5 10 19 12C18.7 13.3 18.5 14 18 15H6C5.5 14 5.3 13.3 5 12C4.5 10 2.5 10.5 3 12.500C.5 10 1 6.5 4 6.500C7 6.5 8.5 9 7.5 14H9.500C7 9 8 5 12 1ZM6 16.200H18V18.500H14L15 21.500L12 23.500L9 21.500L10 18.500H6Z" fill="#e6bd55" stroke="#2a1c06" stroke-width=".9" stroke-linejoin="round"/>',
+ "scifi": '<path d="M12 2L21 7V17L12 22L3 17V7Z" fill="#14202a" stroke="#4ff0dc" stroke-width="2"/><circle cx="12" cy="12" r="3.6" fill="#ff9a2e"/>',
  "elderwood": f'<defs><linearGradient id="a" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#b9d06a"/><stop offset="1" stop-color="#4e7a2c"/></linearGradient></defs><g transform="translate(2 15) rotate(-14) scale(1.1)"><path d="{leaf}" fill="url(#a)" stroke="#17240d" stroke-width="1.2"/><path d="M1 0Q9 -3 17 -3" fill="none" stroke="#17240d" stroke-width="1"/></g>',
 }
 for name, body in STUD.items(): (OUT / f"{name}-stud.svg").write_text(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">{body}</svg>\n')
