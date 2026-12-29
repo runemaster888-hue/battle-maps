@@ -13,7 +13,7 @@ export const noteActions = (battle, units, dice) => ({
     if (n.k === "regen") await act((us) => ({ log: heal(us.find((x) => x.id === u.id), n.n) }));
     if (n.k === "save") {
       let ok = true, line = `${u.name} saves against ${n.of}.`;
-      if (!u.party) { const s = await getSettings(), b = saveBonus(u, n.ab), r = await dice.roll([{ id: "x", label: `${u.name} save`, f: signed(b).replace("−", "-"), adv: 0 }], { mode: s.dice, target: s.priv ? "self" : "everyone", popup: s.popup }); ok = r.r.x.total >= n.dc; line = `${u.name} against ${n.of}: ${r.r.x.text} = ${r.r.x.total}, DC ${n.dc}, ${ok ? "it ends" : "still affected"}.`; }
+      if (!u.party) { const s = await getSettings(), b = saveBonus(u, n.ab), r = await dice.roll([{ id: "x", label: `${u.name} save`, f: signed(b).replace("−", "-"), adv: 0 }], { mode: s.dice, target: s.priv ? "self" : "everyone", popup: s.popup, hidden: !u.visible, show: { who: u.name, img: u.img, what: `Save against ${n.of}`, l: `DC ${n.dc}` } }); ok = r.r.x.total >= n.dc; line = `${u.name} against ${n.of}: ${r.r.x.text} = ${r.r.x.total}, DC ${n.dc}, ${ok ? "it ends" : "still affected"}.`; }
       toast(line);
       await act((us) => { if (ok) { const x = us.find((y) => y.id === u.id); x.conds = x.conds.filter((c) => c.sv?.of !== n.of); } return { log: [line] }; });
     }

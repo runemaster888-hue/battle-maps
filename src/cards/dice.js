@@ -1,6 +1,7 @@
 // Dice: through Dice+ when it's in the room, otherwise a built-in roller.
 // Dice+ API: broadcast on dice-plus/roll-request, answers on <source>/roll-result.
 import { PLUGIN } from "./model.js";
+import { showRoll, tone } from "./rolls.js";
 
 const d = (n) => { const b = new Uint32Array(1), lim = Math.floor(2 ** 32 / n) * n; do crypto.getRandomValues(b); while (b[0] >= lim); return 1 + (b[0] % n); };
 
@@ -76,7 +77,13 @@ export class Dice {
     return answer;
   }
   // opts: { mode: "auto"|"here", target, popup }
-  async roll(rows, { mode = "auto", target = "gm_only", popup = true, onSlow } = {}) {
+  // `show` describes a roll that stands on its own; attacks and saves with targets describe themselves
+  async roll(rows, opts = {}) {
+    const out = await this.throwAll(rows, opts);
+    if (opts.show) out.shown = await showRoll({ blocks: rows.map((r) => ({ l: opts.show.l || "Total", n: out.r[r.id].total, s: out.r[r.id].text, tone: tone(out.r[r.id].nat) })), ...opts.show }, { priv: opts.target !== "everyone", hidden: opts.hidden });
+    return out;
+  }
+  async throwAll(rows, { mode = "auto", target = "gm_only", popup = true, onSlow } = {}) {
     const jobs = plan(rows);
     if (!jobs.length) return { by: "none", r: finish(rows, jobs) };
     if (mode === "here") return { by: "built-in", r: rollHere(rows) };

@@ -4,6 +4,7 @@ import { slots, activeIds, isDown, setInit, makeGroup, groupAlike, takeOut, base
 import { notesHtml, noteActions } from "./notes.js";
 import { listBooks, removeBook, importFile, library, forget } from "./library.js";
 import { Dice } from "./dice.js";
+import { ROLL_SIZES } from "./rolls.js";
 import * as pop from "./pop.js";
 import { listParties, saveParty, loadParty, deleteParty, partyFile, importParty } from "./party.js";
 import { followTheme } from "./theme.js";
@@ -110,9 +111,10 @@ const pick = (k, label, opts) => `<label class="set"><span>${label}</span><selec
 const pickMine = (k, label, opts) => pick(k, label, opts).replace("data-s=", "data-m=").replace(/ selected/g, "").replace(`value="${mine[k]}" `, `value="${mine[k]}" selected`);
 function myScreen(gm) {
   const yn = [[true, "Yes"], [false, "No"]], sizes = [["S", "Small"], ["M", "Medium"], ["L", "Large"]];
-  return `<h3>My screen</h3><p class="soft">Only changes what this screen shows. ${gm ? "Each player picks their own under My screen, and starts with both off." : "Nobody else is affected."}</p>
+  return `<h3>My screen</h3><p class="soft">Only changes what this screen shows. ${gm ? "Each player picks their own under My screen, and starts with these off." : "Nobody else is affected."}</p>
    ${pickMine("myShields", "Party shields", yn)}${mine.myShields ? pickMine("mySide", "Shields along the", [["TOP", "Top"], ["BOTTOM", "Bottom"], ["LEFT", "Left"], ["RIGHT", "Right"]]) + pickMine("myShieldSize", "Shield size", sizes) : ""}
-   ${pickMine("myNext", "Up next bar", yn)}${mine.myNext ? pickMine("myNextSize", "Up next size", sizes) + pickMine("myNextNames", "Up next names", [["BOTTOM", "Under the picture"], ["TOP", "Above the picture"]]) : ""}<div class="note"><span>Windows covering Owlbear’s bars?</span><button data-a="fit">Fit to my screen</button></div>`;
+   ${pickMine("myNext", "Up next bar", yn)}${mine.myNext ? pickMine("myNextSize", "Up next size", sizes) + pickMine("myNextNames", "Up next names", [["BOTTOM", "Under the picture"], ["TOP", "Above the picture"]]) : ""}
+   ${pickMine("myRolls", "Roll panel", yn)}${mine.myRolls ? pickMine("myRollSize", "Roll panel size", ROLL_SIZES.map((v, i) => [v, ["Small", "Medium", "Large", "Extra large", "Huge"][i]])) + pickMine("myRollSpot", "Roll panel spot", [["AUTO", "Out of the way"], ["TOP_LEFT", "Top left"], ["TOP", "Top"], ["TOP_RIGHT", "Top right"], ["MIDDLE", "Middle"], ["BOTTOM_LEFT", "Bottom left"], ["BOTTOM", "Bottom"], ["BOTTOM_RIGHT", "Bottom right"]]) + pickMine("myRollTime", "Roll panel stays", [[6, "6 seconds"], [15, "15 seconds"], [45, "45 seconds"], [0, "Until I close it"]]) : ""}<div class="note"><span>Windows covering Owlbear’s bars?</span><button data-a="fit">Fit to my screen</button></div>`;
 }
 function paintSettings() {
   const yn = [[true, "Yes"], [false, "No"]], gm = role === "GM";
@@ -152,7 +154,7 @@ const F = {
     const l = rowUnits(d.k).filter((u) => u.in), u = l[0]; if (!u) return;
     if (l.some((x) => x.init != null) && !(armed?.k === d.k && Date.now() - armed.t < 4000)) { armed = { k: d.k, t: Date.now() }; return toast("Click again to reroll, or right-click to type a number."); }
     armed = null;
-    const name = d.k.startsWith("g:") ? u.grp : u.name, b = initBonus(u), r = await dice.roll([{ id: "x", label: `${name} initiative`, f: signed(b).replace("−", "-"), adv: 0 }], { mode: S.dice, target: S.priv ? "self" : "everyone", popup: S.popup }), n = Math.max(1, r.r.x.total);
+    const name = d.k.startsWith("g:") ? u.grp : u.name, b = initBonus(u), r = await dice.roll([{ id: "x", label: `${name} initiative`, f: signed(b).replace("−", "-"), adv: 0 }], { mode: S.dice, target: S.priv ? "self" : "everyone", popup: S.popup, hidden: !u.visible, show: { who: name, img: u.img, what: "Initiative" } }), n = Math.max(1, r.r.x.total);
     if (r.note) toast(r.note);
     await act((us) => { setInit(us, us.find((x) => x.id === u.id), n, S.groupInit); return { log: [`${name} initiative: ${r.r.x.text} = ${n}.`] }; });
   },
@@ -221,7 +223,7 @@ OBR.onReady(async () => {
     sel = new Set(now); draw();
     if (now.length && tab === "fight") document.querySelector("#fight .sel")?.scrollIntoView({ block: "nearest" });
   });
-  OBR.broadcast.onMessage(CHANNEL, ({ data }) => { if (data?.type === "log" || data?.type === "undo") draw(); if (data?.type === "group-save" && role === "GM") { tell({ type: "save-open" }); if (tab !== "fight") F.tab({ v: "fight" }); pop.openGroup(data.ids); } });
+  OBR.broadcast.onMessage(CHANNEL, async ({ data }) => { if (data?.type === "mine") { mine = await getMine(role); if (tab === "settings") draw(); } if (data?.type === "log" || data?.type === "undo") draw(); if (data?.type === "group-save" && role === "GM") { tell({ type: "save-open" }); if (tab !== "fight") F.tab({ v: "fight" }); pop.openGroup(data.ids); } });
   let was = null; try { was = JSON.parse(sessionStorage.getItem(KEEP)); } catch { /* fresh */ }
   if (was && role !== "GM") tab = was.tab;
   if (was && role === "GM") { open = was.open; for (const k of was.spread || []) spread.add(k); F.tab({ v: was.tab }); }

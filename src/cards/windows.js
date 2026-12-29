@@ -2,6 +2,7 @@
 import { OBR, SHOWN, tell, getSettings, getMine, getBattle, unitsFrom, isToken, box } from "./obr.js";
 import { PLUGIN } from "./model.js";
 import { layout } from "./layout.js";
+import { ROLL_W, rollHeight } from "./rolls.js";
 import { hudState } from "./hudstate.js";
 
 const ID = (w) => `${PLUGIN}/win-${w}`, open = {}; // window -> the place it was opened at
@@ -9,8 +10,9 @@ const local = (k, d) => { try { return JSON.parse(localStorage.getItem(`${PLUGIN
 let role = "PLAYER", waiting = {}, size = "", card = null; // card: the creature the card is on
 const since = {}; // when each window was opened: a page still loading can't answer yet
 export const setCard = (id) => { card = id; };
+let rolled = null; // the roll on show
 let saving = null; // tokens waiting for the tracker to open its group save
-export const hello = (win) => { if (win === "card" && card) tell({ type: "show", id: card }); if (win === "tracker" && saving) tell({ type: "group-save", ids: saving }); };
+export const hello = (win) => { if (win === "card" && card) tell({ type: "show", id: card }); if (win === "roll" && rolled) tell({ type: "roll-show", roll: rolled }); if (win === "tracker" && saving) tell({ type: "group-save", ids: saving }); };
 export const saveOpened = () => { saving = null; };
 export const setRole = (r) => { role = r; };
 
@@ -32,16 +34,17 @@ async function places() {
   size = `${vw}x${vh}`;
   const ready = await OBR.scene.isReady(), s = { ...(await getSettings()), ...(await getMine(role)) };
   const st = ready ? hudState(unitsFrom(await OBR.scene.items.getItems(isToken)), s, await getBattle(), role) : { bosses: [], party: [], next: null };
-  return { st, L: layout({ vw, vh, inset: local("inset", null), party: st.party.length, side: s.mySide, size: s.myShieldSize, bosses: st.bosses.length, next: st.next ? st.next.then.length + !!st.next.now : 0, nextSize: s.myNextSize, tracker: !!open.tracker, compact: !!local("compact", 0) }) };
+  return { st, s, L: layout({ roll: rolled && { w: ROLL_W, h: rollHeight(rolled), k: +s.myRollSize || 1, spot: s.myRollSpot || "AUTO", from: rolled.from, tracker: !!open.tracker, card: !!open.card }, vw, vh, inset: local("inset", null), party: st.party.length, side: s.mySide, size: s.myShieldSize, bosses: st.bosses.length, next: st.next ? st.next.then.length + !!st.next.now : 0, nextSize: s.myNextSize, tracker: !!open.tracker, compact: !!local("compact", 0) }) };
 }
 const cardUrl = () => `card.html?id=${encodeURIComponent(card || "")}`;
 async function pass() {
-  const { st, L } = await places();
+  const { st, s, L } = await places();
   await (st.party.length ? show("party", L.party, "hud.html?mode=party") : hide("party"));
   await (st.next ? show("next", L.next, "hud.html?mode=next") : hide("next"));
   await (st.bosses.length ? show("boss", L.boss, "hud.html?mode=boss") : hide("boss"));
-  for (const [win, r, url] of [["tracker", L.tracker, "tracker.html"], ["card", L.card, cardUrl()]]) {
-    if (!open[win] || open[win] === [r.x, r.y, r.w, r.h].join()) continue;
+  if (!s.myRolls) await hide("roll");
+  for (const [win, r, url] of [["tracker", L.tracker, "tracker.html"], ["card", L.card, cardUrl()], ["roll", L.roll, "roll.html"]]) {
+    if (!open[win] || !r || open[win] === [r.x, r.y, r.w, r.h].join()) continue;
     if (await alive(win)) await show(win, r, url); else delete open[win];
   }
 }
@@ -52,6 +55,15 @@ export const openCard = (id) => queue(async () => {
   if (open.card && (await alive("card"))) return tell({ type: "show", id });
   delete open.card;
   await show("card", (await places()).L.card, cardUrl());
+});
+export const popRoll = (roll) => queue(async () => {
+  if (!roll) return;
+  rolled = roll;
+  const { s, L } = await places();
+  if (!s.myRolls) return;
+  if (open.roll && !(await alive("roll"))) delete open.roll;
+  const was = open.roll; await show("roll", L.roll, "roll.html");
+  if (was === open.roll) tell({ type: "roll-show", roll });
 });
 const tracker = async () => { open.tracker = "new"; const { L } = await places(); delete open.tracker; await show("tracker", L.tracker, "tracker.html"); await pass(); };
 export const toggleTracker = () => queue(async () => { if (open.tracker && (await alive("tracker"))) { await hide("tracker"); await pass(); } else await tracker(); });

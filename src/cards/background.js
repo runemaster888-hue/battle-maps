@@ -1,7 +1,8 @@
 // Runs in everyone's browser: right-click menu, bars on tokens, and the card following the turn.
 import { OBR, act, getBattle, getSettings, CHANNEL } from "./obr.js";
-import { startWindows, setRole, arrange, openCard, toggleTracker, closeWindow, openFit, setCard, hello, groupSave, saveOpened } from "./windows.js";
+import { startWindows, setRole, arrange, openCard, toggleTracker, closeWindow, openFit, setCard, hello, groupSave, saveOpened, popRoll } from "./windows.js";
 import { PLUGIN, K, UNIT_KEY, BATTLE_KEY, order } from "./model.js";
+import { ROLLS, cleanRoll } from "./rolls.js";
 import { makeGroup } from "./turns.js";
 import { refresh, reset } from "./overlay.js";
 
@@ -60,7 +61,9 @@ OBR.onReady(async () => {
     if (data?.type === "hello") hello(data.win);
     if (data?.type === "arrange" || data?.type === "mine") arrange();
     if (data?.type === "save-open") saveOpened();
+    if (data?.type === "roll") popRoll(cleanRoll(data.roll));
   });
+  OBR.broadcast.onMessage(ROLLS, ({ data }) => popRoll(cleanRoll(data)));
   // Clicking our icon opens the tracker as its own window, clear of Owlbear's bars, not Owlbear's drop-down
   OBR.action.onOpenChange((on) => { if (on) { toggleTracker(); OBR.action.close(); } });
   draw();

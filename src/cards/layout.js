@@ -10,7 +10,7 @@ export function cleanInset(i, vw = 1e4, vh = 1e4) {
   const n = (v, d, max) => clamp(Math.round(Number.isFinite(+v) && v != null && v !== "" ? +v : d), 0, max), D = DEFAULT_INSET, x = Math.floor(vw * 0.3), y = Math.floor(vh * 0.3);
   return { t: n(i?.t, D.t, y), r: n(i?.r, D.r, x), b: n(i?.b, D.b, y), l: n(i?.l, D.l, x) };
 }
-export function layout({ vw, vh, inset, party = 0, side = "LEFT", size = "S", bosses = 0, next = 0, nextSize = "M", tracker = false, compact = false }) {
+export function layout({ vw, vh, inset, party = 0, side = "LEFT", size = "S", bosses = 0, next = 0, nextSize = "M", tracker = false, compact = false, roll = null }) {
   const i = cleanInset(inset, vw, vh), F = { x: i.l, y: i.t, w: vw - i.l - i.r, h: vh - i.t - i.b }, out = { frame: F }, k = SIZES[size] || 1;
   let A = { ...F };
   if (party) {
@@ -36,6 +36,19 @@ export function layout({ vw, vh, inset, party = 0, side = "LEFT", size = "S", bo
   out.tracker = { x: H.x, y: H.y, w: Math.min(TRACKER_W, H.w), h: Math.min(760, H.h) };
   const room = H.w - (tracker ? out.tracker.w + GAP : 0), want = compact ? 430 : 920, w = Math.min(want, room >= MIN_W ? room : H.w);
   out.card = { x: H.x + H.w - w, y: H.y, w, h: Math.min(960, H.h) };
+  if (roll) { // over everything else of ours, still inside the frame
+    const s = Math.min(roll.k, F.w / roll.w, F.h / roll.h), w = Math.floor(roll.w * s), h = Math.floor(roll.h * s);
+    const X = { LEFT: F.x, MIDDLE: F.x + (F.w - w) / 2, RIGHT: F.x + F.w - w }, Y = { TOP: F.y, MIDDLE: F.y + (F.h - h) / 2, BOTTOM: F.y + F.h - h };
+    if (roll.spot !== "AUTO") { const [v, a = "MIDDLE"] = roll.spot === "MIDDLE" ? ["MIDDLE"] : roll.spot.split("_"); out.roll = { w, h, x: X[a], y: Y[v] }; }
+    else { // wherever it covers least, and the window that rolled last of all
+      const head = (r) => r && { ...r, h: 110 }; // tabs, Next turn and the top rows matter most
+      const busy = [...["party", "next", "boss"].map((k) => [out[k], 3]), [roll.tracker && head(out.tracker), 3], [roll.card && head(out.card), 3], [roll.tracker && out.tracker, roll.from === "tracker" ? 4 : 1], [roll.card && out.card, roll.from === "card" ? 4 : 1]].filter(([r]) => r);
+      const over = (x, y) => busy.reduce((n, [r, k]) => n + k * Math.max(0, Math.min(x + w, r.x + r.w) - Math.max(x, r.x)) * Math.max(0, Math.min(y + h, r.y + r.h) - Math.max(y, r.y)), 0);
+      const xs = [X.RIGHT, X.LEFT, X.MIDDLE, ...busy.flatMap(([r]) => [r.x, r.x + r.w - w, r.x + r.w + GAP, r.x - w - GAP])].filter((x) => x >= F.x && x + w <= F.x + F.w), ys = [Y.BOTTOM, Y.TOP, Y.MIDDLE, ...busy.flatMap(([r]) => [r.y + r.h + GAP, r.y - h - GAP, r.y + r.h - h])].filter((y) => y >= F.y && y + h <= F.y + F.h);
+      let best = null; for (const y of ys) for (const x of xs) { const c = over(x, y); if (!best || c < best.c - 1) best = { c, x, y }; }
+      out.roll = { w, h, x: best.x, y: best.y };
+    }
+  }
   for (const r of Object.values(out)) for (const p of ["x", "y", "w", "h"]) r[p] = Math.round(r[p]);
   return out;
 }

@@ -2,6 +2,8 @@
 import { OBR, act, say, getSettings, setSettings } from "./obr.js";
 import { signed, saveBonus, spend, canUse, hurt, heal, adjust, addCond, endConc, left, order } from "./model.js";
 import { ABIL, TYPES, parseSpell, atLevel } from "./parse.js";
+import { terms } from "./dice.js";
+import { showRoll, newRoll, tone } from "./rolls.js";
 import { $, esc, rich, typeOptions, toast } from "./ui.js";
 
 let P = null, ctx = null, sel = []; // sel: tokens selected on the map
@@ -63,14 +65,14 @@ export function draw() {
     if (raw.custom) body += `<div class="grid4"><label>Save<select id="g-ab" data-g="ab">${ABIL.map((x) => `<option value="${x}" ${x === raw.ab ? "selected" : ""}>${cap(x)}</option>`).join("")}</select></label><label>DC<input id="g-dc" data-g="dc" inputmode="numeric" value="${raw.dc}"></label><label>Damage<input id="g-amt" data-g="amount" inputmode="numeric" placeholder="Total" value="${raw.amount}"></label><label>Type<select id="g-type" data-g="type">${typeOptions(raw.type)}</select></label></div>
       <div class="chips"><button data-p="half" aria-pressed="${!!raw.half}">Half on a success</button></div>`;
     if (raw.up && sp.level) body += `<h3>Cast at level</h3><div class="chips">${Array.from({ length: 10 - sp.level }, (_, i) => sp.level + i).map((l) => `<button data-p="level" data-v="${l}" aria-pressed="${l === P.level}">${l}</button>`).join("")}</div>`;
-    if (aim) body += `<h3>Targets</h3><p class="soft hint">Tap names, or select tokens on the map.</p><div class="chips">${a.kind === "attack" ? "" : [...new Set(list.map((x) => x.grp).filter(Boolean))].map((g) => { const m = list.filter((x) => x.grp === g && x.hp > 0); return m.length > 1 ? `<button data-p="grp" data-v="${esc(g)}" aria-pressed="${m.every((x) => picked.includes(x.id))}">All ${esc(g)} ×${m.length}</button>` : ""; }).join("")}${list.map((x) => `<button data-p="tgt" data-v="${x.id}" aria-pressed="${picked.includes(x.id)}">${esc(x.name)}</button>`).join("") || `<p class="soft">No other tokens with stats in this scene.</p>`}</div>`;
+    if (aim) body += `<h3>Targets</h3><p class="soft hint">Tap names, or select tokens on the map.${raw.custom ? "" : " With none, it just rolls the dice."}</p><div class="chips">${a.kind === "attack" ? "" : [...new Set(list.map((x) => x.grp).filter(Boolean))].map((g) => { const m = list.filter((x) => x.grp === g && x.hp > 0); return m.length > 1 ? `<button data-p="grp" data-v="${esc(g)}" aria-pressed="${m.every((x) => picked.includes(x.id))}">All ${esc(g)} ×${m.length}</button>` : ""; }).join("")}${list.map((x) => `<button data-p="tgt" data-v="${x.id}" aria-pressed="${picked.includes(x.id)}">${esc(x.name)}</button>`).join("") || `<p class="soft">No other tokens with stats in this scene.</p>`}</div>`;
     if (a.kind === "attack") body += `<h3>Attack roll</h3><div class="chips">${[["Disadvantage", -1], ["Normal", 0], ["Advantage", 1]].map(([n, m]) => `<button data-p="mode" data-v="${m}" aria-pressed="${P.m === m}">${n}</button>`).join("")}</div>`;
   } else body += results(a);
   const whens = [...new Set(raw.dmg.map((d) => d.when).filter(Boolean))];
   if (whens.length && P.stage !== "done") body += `<h3>Extra damage</h3><div class="chips">${whens.map((w) => `<button data-p="when" data-v="${esc(w)}" aria-pressed="${P.when.has(w)}">${esc(cap(w))}</button>`).join("")}</div>`;
   if (raw.conds?.length && aim) body += `<h3>Also apply</h3><div class="chips">${raw.conds.map((c) => `<button data-p="cond" data-v="${c.n}" aria-pressed="${P.on.has(c.n)}">${c.n}</button>`).join("")}</div>`;
   const foot = P.busy ? `<button disabled>Rolling${P.s.dice === "here" ? "" : " in Dice+"}…</button><button data-p="skip">Skip</button>`
-    : P.stage === "pick" ? `<button class="go" data-p="go" ${block || (aim && !picked.length) ? "disabled" : ""}>${block || (a.kind === "attack" ? "Roll to hit" : aim ? "Roll" : sp ? "Cast" : "Use")}</button>`
+    : P.stage === "pick" ? `<button class="go" data-p="go" ${block || (raw.custom && !picked.length) ? "disabled" : ""}>${block || (aim && !picked.length && !raw.custom ? "Roll without a target" : a.kind === "attack" ? "Roll to hit" : aim ? "Roll" : sp ? "Cast" : "Use")}</button>`
     : P.stage === "hit" && a.dmg.length && P.res.some((r) => r.hit) ? `<button class="go" data-p="dmg">Roll damage</button><button data-p="apply">Done</button>`
     : `<button class="go" data-p="apply" ${P.res.some((r) => r.hit == null) ? "disabled" : ""}>${a.kind === "heal" ? "Apply healing" : a.dmg.length && P.stage === "done" ? "Apply damage" : "Done"}</button>`;
   const at = $("pop").scrollTop, focus = document.activeElement?.id;
@@ -109,7 +111,9 @@ async function roll(rows) {
 async function pay() {
   if (P.spent || !P.by) return;
   P.spent = true;
-  const a = P.a, by = P.by;
+  await payFor(P.a, P.by);
+}
+async function payFor(a, by) {
   await act((units) => {
     const u = units.find((x) => x.id === by), log = [];
     if (!u) return;
@@ -119,6 +123,51 @@ async function pay() {
     log.push(`${u.name} ${a.spell ? "casts" : "uses"} ${a.base}.`);
     return { log };
   });
+}
+
+const byType = (l) => l.map(([n, t]) => (l.length > 1 ? `${n} ${t}` : t)).join(" + ");
+// What the roll panel shows while the window works through its targets
+function panel(a, r) {
+  const u = P.by && unit(P.by), xs = P.res.map((q) => ({ ...q, u: unit(q.id) })).filter((q) => q.u), one = P.res.length === 1 ? P.res[0] : null, blocks = [], sum = (l) => (l || []).reduce((n, x) => n + x[0], 0);
+  if (a.kind === "attack" && one) blocks.push({ l: "To hit", n: one.total, s: one.roll, tone: one.crit ? "crit" : one.nat === 1 ? "fumble" : "" });
+  if (a.kind === "heal") blocks.push({ l: "Healing", n: r.heal.total, s: r.heal.text });
+  else if (a.kind !== "attack" && a.dmg.length) blocks.push({ l: "Damage", n: sum(P.res[0]?.dmg), s: a.custom ? a.type : P.res[0]?.d || "" });
+  else if (one?.dmg) blocks.push({ l: one.crit ? "Critical damage" : "Damage", n: sum(one.dmg), s: byType(one.dmg) });
+  P.rid ||= newRoll();
+  showRoll({ id: P.rid, who: u?.name || "", img: u?.img, what: P.a.name, blocks, foot: a.kind === "save" ? `DC ${a.dc} ${cap(a.ab)} save${a.half && a.dmg.length ? ", half on a success" : ""}` : "",
+    list: a.kind === "heal" || a.kind === "auto" ? xs.map((q) => ({ l: q.u.name, n: "", s: "" })) : xs.map((q) => ({ l: q.u.name, n: a.kind === "attack" ? (one ? "" : q.dmg ? sum(q.dmg) : q.total) : q.total ?? "", s: a.kind === "save" ? (q.hit == null ? "rolls their own" : q.roll || "") : "", mark: q.hit == null ? "" : a.kind === "save" ? (q.hit ? "Failed" : "Saved") : q.crit ? "Critical" : q.hit ? "Hit" : "Miss", tone: q.hit == null ? "" : q.hit ? "bad" : "good" })) },
+  { priv: P.priv, hidden: (u && !u.visible) || xs.some((q) => !q.u.visible) });
+}
+
+// Just the dice: to hit and damage in one go, nobody targeted
+let rolling = 0;
+export async function quick(by, a, { adv = 0, priv = null, paid = false } = {}) {
+  if (rolling) { if (Date.now() - rolling > 3000) ctx.dice.cancel?.(); return; } // a second click while Dice+ is slow stops waiting for it
+  const u = unit(by), s = await getSettings(), why = u && !paid ? canUse(u, a) : "";
+  if (why) return toast(why);
+  rolling = Date.now();
+  try {
+    const only = priv ?? s.priv, opts = { mode: s.dice, target: only ? "self" : "everyone", popup: s.popup }, minus = (n) => signed(n).replace("−", "-");
+    const isAdv = (w) => /attack roll had advantage/i.test(w), dmg = (a.dmg || []).filter((d) => !d.when || !isAdv(d.when) || adv > 0).map((d, i) => ({ ...d, id: `d${i}`, extra: d.when && !isAdv(d.when) ? d.when : "" }));
+    const rows = [...(a.kind === "attack" ? [{ id: "hit", label: a.base, f: minus(a.hit), adv }] : []), ...(a.kind === "heal" ? [{ id: "heal", label: "Healing", f: a.heal }] : dmg.map((d) => ({ id: d.id, label: d.t, f: d.f })))];
+    if (u && !paid && (a.uses || a.la || a.perRound || a.conc)) await payFor(a, by);
+    const out = await ctx.dice.roll(rows, opts), r = out.r, crit = r.hit?.nat === 20; let note = out.note;
+    if (crit) { // the same damage dice once more, without the flat part
+      const more = dmg.map((d) => ({ id: d.id, label: d.t, f: terms(d.f).dice.map((t) => `${t.sign < 0 ? "-" : "+"}${t.n}d${t.s}`).join("") })).filter((x) => x.f);
+      if (more.length) { const c = await ctx.dice.roll(more, opts); note ||= c.note; for (const x of more) r[x.id] = { total: r[x.id].total + c.r[x.id].total, text: `${r[x.id].text} + ${c.r[x.id].text} critical` }; }
+    }
+    const sure = dmg.filter((d) => !d.extra), blocks = [], total = sure.reduce((n, d) => n + r[d.id].total, 0);
+    if (r.hit) blocks.push({ l: adv > 0 ? "To hit, advantage" : adv < 0 ? "To hit, disadvantage" : "To hit", n: r.hit.total, s: r.hit.text, tone: tone(r.hit.nat) });
+    if (a.kind === "save") blocks.push({ l: `${cap(a.ab)} save`, n: `DC ${a.dc}`, s: a.half && dmg.length ? "half on a success" : "" });
+    if (r.heal) blocks.push({ l: "Healing", n: r.heal.total, s: r.heal.text });
+    if (sure.length) blocks.push({ l: crit ? "Critical damage" : "Damage", n: total, s: byType(sure.map((d) => [r[d.id].total, d.t])) });
+    const maths = sure.map((d) => r[d.id].text).join(" · ");
+    const list = dmg.filter((d) => d.extra).map((d) => ({ l: `+${r[d.id].total} ${d.t}`, n: "", s: d.extra }));
+    const line = `${u ? `${u.name}, ` : ""}${a.base}: ${blocks.map((b) => (/^To hit/.test(b.l) ? `${b.n} to hit${crit ? " (critical)" : b.tone === "fumble" ? " (natural 1)" : ""}` : `${b.l === "Damage" || b.l === "Critical damage" ? `${b.n} damage, ${b.s} (${maths})` : b.l === "Healing" ? `heals ${b.n}` : `${b.n} ${b.l}`}`)).join(", ")}.`;
+    say([line]);
+    const shown = await showRoll({ who: u?.name || "", img: u?.img, what: a.name, blocks, list, foot: [maths && `Dice: ${maths}`, a.conds?.length && a.kind !== "heal" ? `Can cause ${a.conds.map((c) => c.n).join(", ")}` : ""].filter(Boolean).join(" · ") }, { priv: only, hidden: u && !u.visible });
+    if (note || !shown) toast([shown ? "" : line, note].filter(Boolean).join(" "));
+  } finally { rolling = 0; }
 }
 
 const F = {
@@ -146,11 +195,12 @@ const F = {
     if (!P) return;
     if (a.kind === "use" || a.kind === "note") return $("pop").close();
     const list = P.t.map(unit).filter(Boolean);
+    if (!list.length && !P.a.custom) { const p = P; $("pop").close(); return quick(p.by, { ...a, dmg: a.dmg.map((d) => ({ ...d, when: "" })) }, { adv: p.m, priv: p.priv, paid: true }); }
     if (a.kind === "attack") {
       const r = await roll(list.map((x) => ({ id: x.id, label: a.base, f: signed(a.hit).replace("−", "-"), adv: P.m })));
       if (!r) return;
-      P.res = list.map((x) => { const q = r[x.id], crit = q.nat === 20; return { id: x.id, crit, hit: crit || (q.nat !== 1 && q.total >= x.ac), s: `${q.text} = ${q.total} against AC ${x.ac}` }; });
-      P.stage = "hit";
+      P.res = list.map((x) => { const q = r[x.id], crit = q.nat === 20; return { id: x.id, crit, nat: q.nat, total: q.total, roll: q.text, hit: crit || (q.nat !== 1 && q.total >= x.ac), s: `${q.text} = ${q.total} against AC ${x.ac}` }; });
+      P.stage = "hit"; panel(a);
     } else {
       const rows = a.kind === "heal" ? [{ id: "heal", label: a.base, f: a.heal }] : a.dmg.map((x, i) => ({ id: `d${i}`, label: a.custom ? "Damage" : x.t, f: x.f }));
       if (a.kind === "save") for (const x of list) if (!x.party) rows.push({ id: x.id, label: x.name, f: signed(saveBonus(x, a.ab)).replace("−", "-"), adv: 0 });
@@ -161,9 +211,9 @@ const F = {
         const dmg = a.dmg.map((y, i) => [r[`d${i}`].total, y.t]), d = a.custom ? "" : a.dmg.map((y, i) => `${r[`d${i}`].text} ${y.t}`).join(", ");
         if (a.kind === "auto") return { id: x.id, hit: true, dmg, d };
         const q = r[x.id];
-        return q ? { id: x.id, hit: q.total < +a.dc, s: `${q.text} = ${q.total}`, dmg, d } : { id: x.id, hit: null, s: `${x.name} rolls: ${cap(a.ab)} ${signed(saveBonus(x, a.ab))}, needs ${a.dc}`, dmg, d };
+        return q ? { id: x.id, total: q.total, roll: q.text, hit: q.total < +a.dc, s: `${q.text} = ${q.total}`, dmg, d } : { id: x.id, hit: null, s: `${x.name} rolls: ${cap(a.ab)} ${signed(saveBonus(x, a.ab))}, needs ${a.dc}`, dmg, d };
       });
-      P.stage = "done";
+      P.stage = "done"; panel(a, r);
     }
     draw();
   },
@@ -172,7 +222,7 @@ const F = {
     const r = await roll(hits.flatMap((h) => a.dmg.map((x, i) => ({ id: `${h.id}:${i}`, label: x.t, f: x.f, crit: h.crit }))));
     if (!r) return;
     for (const h of hits) { h.dmg = a.dmg.map((x, i) => [r[`${h.id}:${i}`].total, x.t]); h.d = a.dmg.map((x, i) => `${r[`${h.id}:${i}`].text} ${x.t}`).join(", "); }
-    P.stage = "done"; draw();
+    P.stage = "done"; panel(a, r); draw();
   },
   async apply() {
     const a = live(), { res, by, on, stage } = P, raw = P.a;
@@ -195,11 +245,11 @@ document.addEventListener("click", (e) => { const b = e.target.closest("[data-p]
 for (const ev of ["input", "change"]) document.addEventListener(ev, (e) => { const g = e.target.dataset?.g; if (P && g) { P.a[g] = g === "dc" || g === "amount" ? e.target.value.replace(/\D/g, "") : e.target.value; if (ev === "change" && e.target.tagName === "SELECT") draw(); } });
 
 // One dice expression tapped in the text
-export async function rollLoose(f, label) {
+export async function rollLoose(f, label, u) {
   const s = await getSettings();
-  const out = await ctx.dice.roll([{ id: "x", label, f }], { mode: s.dice, target: s.priv ? "self" : "everyone", popup: s.popup });
+  const out = await ctx.dice.roll([{ id: "x", label, f }], { mode: s.dice, target: s.priv ? "self" : "everyone", popup: s.popup, hidden: u && !u.visible, show: { who: label, img: u?.img, what: f } });
   const line = `${label}: ${out.r.x.text} = ${out.r.x.total}`;
-  say([line]); toast(line);
+  say([line]); if (!out.shown) toast(line);
 }
 export function spellAbility(sp, caster) { return parseSpell(sp, caster); }
 export { TYPES };

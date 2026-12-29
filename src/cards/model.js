@@ -42,7 +42,7 @@ export function writeUnit(u) {
   const own = { in: u.in };
   const used = Object.fromEntries(Object.entries(u.used).filter(([, v]) => v > 0));
   if (Object.keys(used).length) own.used = used;
-  if (u.conds.length) own.conds = u.conds;
+  if (u.conds.length) own.conds = u.conds.map((c) => ({ ...c })); // a copy: act() compares before and after
   for (const k of ["conc", "chk", "lair", "boss", "side", "laMax", "grp", "res"]) if (u[k]) own[k] = u[k];
   if (u.initBonus != null) own.initBonus = u.initBonus;
   return { [K.hp]: u.hp, [K.temp]: u.temp, [K.init]: u.init || 0, [UNIT_KEY]: own };

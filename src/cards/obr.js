@@ -16,7 +16,7 @@ export async function getSettings() { return { ...DEFAULTS, ...((await OBR.room.
 // What shows on this screen is each person's own choice, kept in their browser. The GM's screen
 // (usually the big one) starts with everything on, players' with nothing.
 export async function getMine(role) {
-  const s = await getSettings(), gm = role === "GM", d = { myShields: gm, myNext: gm, mySide: s.partySide || "LEFT", myShieldSize: s.hudSize || "S", myNextSize: "M", myNextNames: "BOTTOM" };
+  const s = await getSettings(), gm = role === "GM", d = { myShields: gm, myNext: gm, mySide: s.partySide || "LEFT", myShieldSize: s.hudSize || "S", myNextSize: "M", myNextNames: "BOTTOM", myRolls: gm, myRollSize: 1, myRollSpot: "AUTO", myRollTime: 15 };
   try { return { ...d, ...JSON.parse(localStorage.getItem(`${PLUGIN}:mine:${role}`) || "{}") }; } catch { return d; }
 }
 export function setMine(role, patch) {
