@@ -1,5 +1,5 @@
 // Background only: opens, moves and closes our windows, using layout.js for the places.
-import { OBR, SHOWN, tell, getSettings, getBattle, unitsFrom, isToken, box } from "./obr.js";
+import { OBR, SHOWN, tell, getSettings, getMine, getBattle, unitsFrom, isToken, box } from "./obr.js";
 import { PLUGIN } from "./model.js";
 import { layout } from "./layout.js";
 import { hudState } from "./hudstate.js";
@@ -9,7 +9,9 @@ const local = (k, d) => { try { return JSON.parse(localStorage.getItem(`${PLUGIN
 let role = "PLAYER", waiting = {}, size = "", card = null; // card: the creature the card is on
 const since = {}; // when each window was opened: a page still loading can't answer yet
 export const setCard = (id) => { card = id; };
-export const hello = (win) => { if (win === "card" && card) tell({ type: "show", id: card }); };
+let saving = null; // tokens waiting for the tracker to open its group save
+export const hello = (win) => { if (win === "card" && card) tell({ type: "show", id: card }); if (win === "tracker" && saving) tell({ type: "group-save", ids: saving }); };
+export const saveOpened = () => { saving = null; };
 export const setRole = (r) => { role = r; };
 
 // A window can also be closed by Owlbear itself (Escape), so ask before trusting `open`
@@ -28,9 +30,9 @@ const queue = (fn) => { job = job.then(fn).catch((e) => console.warn("[battle-ca
 async function places() {
   const [vw, vh] = await Promise.all([OBR.viewport.getWidth(), OBR.viewport.getHeight()]);
   size = `${vw}x${vh}`;
-  const ready = await OBR.scene.isReady(), s = await getSettings();
+  const ready = await OBR.scene.isReady(), s = { ...(await getSettings()), ...(await getMine(role)) };
   const st = ready ? hudState(unitsFrom(await OBR.scene.items.getItems(isToken)), s, await getBattle(), role) : { bosses: [], party: [], next: null };
-  return { st, L: layout({ vw, vh, inset: local("inset", null), party: st.party.length, side: s.partySide, size: s.hudSize, bosses: st.bosses.length, next: !!st.next, tracker: !!open.tracker, compact: !!local("compact", 0) }) };
+  return { st, L: layout({ vw, vh, inset: local("inset", null), party: st.party.length, side: s.mySide, size: s.myShieldSize, bosses: st.bosses.length, next: st.next ? st.next.then.length + !!st.next.now : 0, nextSize: s.myNextSize, tracker: !!open.tracker, compact: !!local("compact", 0) }) };
 }
 const cardUrl = () => `card.html?id=${encodeURIComponent(card || "")}`;
 async function pass() {
@@ -51,11 +53,9 @@ export const openCard = (id) => queue(async () => {
   delete open.card;
   await show("card", (await places()).L.card, cardUrl());
 });
-export const toggleTracker = () => queue(async () => {
-  if (open.tracker && (await alive("tracker"))) await hide("tracker");
-  else { open.tracker = "new"; const { L } = await places(); delete open.tracker; await show("tracker", L.tracker, "tracker.html"); }
-  await pass();
-});
+const tracker = async () => { open.tracker = "new"; const { L } = await places(); delete open.tracker; await show("tracker", L.tracker, "tracker.html"); await pass(); };
+export const toggleTracker = () => queue(async () => { if (open.tracker && (await alive("tracker"))) { await hide("tracker"); await pass(); } else await tracker(); });
+export const groupSave = (ids) => queue(async () => { saving = ids; if (open.tracker && (await alive("tracker"))) await tell({ type: "group-save", ids }); else await tracker(); });
 export const closeWindow = (win) => queue(async () => { await hide(win); await pass(); });
 // Drag-to-fit: a see-through sheet over the whole window, so it's the one thing that covers the bars
 export const openFit = () => queue(async () => { const [vw, vh] = await Promise.all([OBR.viewport.getWidth(), OBR.viewport.getHeight()]); await hide("fit"); await show("fit", { x: 0, y: 0, w: vw, h: vh }, "fit.html"); });

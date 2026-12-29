@@ -6,13 +6,23 @@ import { advance } from "./turns.js";
 
 export { OBR };
 export const CHANNEL = `${PLUGIN}/local`;
-export const DEFAULTS = { dice: "auto", priv: true, popup: true, bars: true, barsPlayers: "party", playerTracker: true, enemyHp: "words", follow: true, partyHud: "all", partySide: "LEFT", hudSize: "S", anim: true, death: true, groupInit: true, reminders: true, upNext: true, bossNums: true };
+export const DEFAULTS = { dice: "auto", priv: true, popup: true, bars: true, barsPlayers: "party", playerTracker: true, enemyHp: "words", follow: true, anim: true, death: true, groupInit: true, reminders: true, bossNums: true };
 
 export const isToken = (i) => i.type === "IMAGE" && (i.layer === "CHARACTER" || i.layer === "MOUNT");
 export const isUnit = (i) => isToken(i) && (hasSheet(i.metadata) || !!i.metadata?.[UNIT_KEY]?.in);
 export const unitsFrom = (items) => items.filter(isUnit).map(readUnit);
 
 export async function getSettings() { return { ...DEFAULTS, ...((await OBR.room.getMetadata())[SETTINGS_KEY] || {}) }; }
+// What shows on this screen is each person's own choice, kept in their browser. The GM's screen
+// (usually the big one) starts with everything on, players' with nothing.
+export async function getMine(role) {
+  const s = await getSettings(), gm = role === "GM", d = { myShields: gm, myNext: gm, mySide: s.partySide || "LEFT", myShieldSize: s.hudSize || "S", myNextSize: "M", myNextNames: "BOTTOM" };
+  try { return { ...d, ...JSON.parse(localStorage.getItem(`${PLUGIN}:mine:${role}`) || "{}") }; } catch { return d; }
+}
+export function setMine(role, patch) {
+  try { const k = `${PLUGIN}:mine:${role}`; localStorage.setItem(k, JSON.stringify({ ...JSON.parse(localStorage.getItem(k) || "{}"), ...patch })); } catch { /* storage blocked: defaults stay */ }
+  return tell({ type: "mine" });
+}
 export async function setSettings(patch) { await OBR.room.setMetadata({ [SETTINGS_KEY]: { ...(await getSettings()), ...patch } }); }
 export async function getBattle() { return (await OBR.scene.getMetadata())[BATTLE_KEY] || { on: false, round: 1, turn: null }; }
 

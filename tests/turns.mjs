@@ -11,9 +11,9 @@ step(); assert.equal(b.turn, "d"); assert.ok(b.notes.some((n) => /recharge roll 
 step(); assert.equal(b.turn, "h"); assert.ok(!b.notes, "no legendary nudge straight after the dragon's own turn");
 step(); assert.equal(b.turn, "g1"); assert.deepEqual([...activeIds(u, b, true)], ["g1", "g2", "g3"]); assert.ok(b.notes.some((n) => n.k === "la" && /3 legendary actions/.test(n.t)));
 u[2].hp = 0; assert.deepEqual([...activeIds(u, b, true)], ["g2", "g3"]);
-assert.deepEqual(upcoming(u, b, true), { round: 1, now: { name: "Goblin ×2", img: "", party: false }, then: [{ name: "Troll", img: "", party: false }, { name: "Dragon", img: "", party: false }, { name: "Hero", img: "", party: true }] });
+assert.deepEqual(upcoming(u, b, true), { round: 1, now: { name: "Goblin", n: 2, img: "", party: false }, then: [{ name: "Troll", n: 1, img: "", party: false }, { name: "Dragon", n: 1, img: "", party: false }, { name: "Hero", n: 1, img: "", party: true }] });
 step(); const reg = b.notes.find((n) => n.k === "regen"); assert.equal(reg.n, 15); assert.match(reg.t, /Acid or Fire/);
-u[0].visible = false; assert.deepEqual(upcoming(u, b, true).then.map((x) => x.name), ["Hero", "Goblin ×2"], "hidden dragon stays off the big screen");
+u[0].visible = false; assert.deepEqual(upcoming(u, b, true).then.map((x) => x.name), ["Hero", "Goblin"], "hidden dragon stays off the big screen");
 u[1].hp = 0; u[1].conds = [{ n: "Paralyzed", r: 2, sv: { ab: "wis", dc: 16, of: "Hold Person" } }]; step(); assert.equal(b.round, 2); step(); assert.equal(b.turn, "h"); assert.ok(b.notes.some((n) => /death saving/.test(n.t)) && b.notes.some((n) => n.k === "save"));
 u[1].conds = []; for (const i of [3, 4]) u[i].hp = 0; step(); assert.equal(b.turn, "t", "a group that is all down is skipped");
 step({ reminders: false }); assert.equal(b.turn, "d"); assert.equal(b.round, 3); assert.ok(!b.notes);

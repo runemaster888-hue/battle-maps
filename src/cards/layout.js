@@ -1,16 +1,16 @@
 // Where every window goes. Everything stays inside a frame that leaves Owlbear's own bars clear
 // on all four edges; inside it, windows avoid each other when the screen has room.
 export const DEFAULT_INSET = { t: 68, r: 68, b: 80, l: 68 };
-export const BOSS_H = 74, NEXT_H = 50, CELL = { w: 104, h: 136 }, GAP = 8, TRACKER_W = 404;
+export const BOSS_H = 74, NEXT = { w: 88, h: 122, round: 74 }, NEXT_SIZES = { S: 1, M: 1.25, L: 1.6 }, CELL = { w: 104, h: 136 }, GAP = 8, TRACKER_W = 404;
 export const SIZES = { S: 1, M: 1.3, L: 1.7 };
-const MIN_H = 430, MIN_W = 420;
+const MIN_H = 370, MIN_W = 420;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 export function cleanInset(i, vw = 1e4, vh = 1e4) {
   const n = (v, d, max) => clamp(Math.round(Number.isFinite(+v) && v != null && v !== "" ? +v : d), 0, max), D = DEFAULT_INSET, x = Math.floor(vw * 0.3), y = Math.floor(vh * 0.3);
   return { t: n(i?.t, D.t, y), r: n(i?.r, D.r, x), b: n(i?.b, D.b, y), l: n(i?.l, D.l, x) };
 }
-export function layout({ vw, vh, inset, party = 0, side = "LEFT", size = "S", bosses = 0, next = false, tracker = false, compact = false }) {
+export function layout({ vw, vh, inset, party = 0, side = "LEFT", size = "S", bosses = 0, next = 0, nextSize = "M", tracker = false, compact = false }) {
   const i = cleanInset(inset, vw, vh), F = { x: i.l, y: i.t, w: vw - i.l - i.r, h: vh - i.t - i.b }, out = { frame: F }, k = SIZES[size] || 1;
   let A = { ...F };
   if (party) {
@@ -21,7 +21,10 @@ export function layout({ vw, vh, inset, party = 0, side = "LEFT", size = "S", bo
     if (flat) { A.h -= h + GAP; if (side === "TOP") A.y += h + GAP; } else { A.w -= w + GAP; if (side === "LEFT") A.x += w + GAP; }
   }
   let B = { ...A };
-  if (next) { const w = Math.min(700, B.w); out.next = { w, h: NEXT_H, x: B.x + (B.w - w) / 2, y: B.y }; B.y += NEXT_H + GAP; B.h -= NEXT_H + GAP; }
+  if (next) { // shrinks before it squeezes the tracker and card
+    const spare = (A.h - MIN_H - GAP - (bosses ? bosses * BOSS_H + GAP : 0)) / NEXT.h, k2 = Math.min(NEXT_SIZES[nextSize] || 1.25, Math.max(0.85, spare)), n = Math.max(1, Math.min(next, Math.floor((B.w / k2 - NEXT.round) / NEXT.w))), w = Math.min(B.w, (NEXT.round + n * NEXT.w) * k2), h = NEXT.h * k2;
+    out.next = { w, h, x: B.x + (B.w - w) / 2, y: B.y }; B.y += h + GAP; B.h -= h + GAP;
+  }
   if (bosses) {
     const w = Math.min(640, A.w), h = bosses * BOSS_H;
     out.boss = { w, h, x: Math.round(A.x + (A.w - w) / 2), y: B.y };

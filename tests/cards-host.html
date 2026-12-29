@@ -35,7 +35,7 @@ window.addEventListener("message", (e) => {
   if (m.id === "OBR_BROADCAST_UNSUBSCRIBE") f.chan.delete(d.channel);
   switch (m.id) {
     case "OBR_PLAYER_GET_ROLE": data = { role }; break; case "OBR_PLAYER_GET_NAME": data = { name: "Matt" }; break; case "OBR_PLAYER_GET_ID": data = { id: "u1" }; break;
-    case "OBR_PLAYER_GET_SELECTION": data = { selection: W.__sel }; break; case "OBR_PLAYER_SELECT": W.__sel = d.items; break;
+    case "OBR_PLAYER_GET_SELECTION": data = { selection: W.__sel }; break; case "OBR_PLAYER_SELECT": W.select(d.items); break;
     case "OBR_SCENE_IS_READY": data = { ready: true }; break;
     case "OBR_SCENE_ITEMS_GET_ALL_ITEMS": data = { items: W.__items }; break; case "OBR_SCENE_ITEMS_GET_ITEMS": data = { items: W.__items.filter((i) => d.ids.includes(i.id)) }; break;
     case "OBR_SCENE_ITEMS_UPDATE_ITEMS": for (const u of d.updates) Object.assign(W.__items.find((i) => i.id === u.id), clone(u)); W.changed(); break;
@@ -63,5 +63,6 @@ fetch("test-items.json").then((r) => r.json()).then((items) => { W.__items = ite
 const BARS = { action: "left:8px;top:8px;width:420px;height:52px", tools: "left:8px;top:120px;width:52px;height:400px", toolsR: "right:8px;top:120px;width:52px;height:400px", dock: "left:25%;right:25%;bottom:8px;height:64px", top: "left:35%;right:30%;top:8px;height:52px" };
 for (const [k, css] of Object.entries(BARS)) { const e = document.createElement("div"); e.className = "bar"; e.dataset.k = k; e.style.cssText = `position:absolute;border-radius:16px;background:#222639;${css}`; document.body.append(e); }
 W.covered = () => { const out = []; for (const f of document.querySelectorAll("iframe")) { if (f.id === "bg" || f.id === "fit") continue; const a = f.getBoundingClientRect(); for (const b of document.querySelectorAll(".bar")) { const r = b.getBoundingClientRect(); if (a.left < r.right && a.right > r.left && a.top < r.bottom && a.bottom > r.top) out.push(`${f.id}/${b.dataset.k}`); } if (a.left < 0 || a.top < 0 || a.right > innerWidth || a.bottom > innerHeight) out.push(f.id + "/offscreen"); } return out; };
+W.select = (ids) => { W.__sel = ids; emit("OBR_PLAYER_SUBSCRIBE", "OBR_PLAYER_EVENT_CHANGE", { player: { id: "u1", name: "Matt", role, selection: ids } }); };
 W.clickAction = () => emit("OBR_ACTION_IS_OPEN_SUBSCRIBE", "OBR_ACTION_IS_OPEN_EVENT_CHANGE", { isOpen: true });
 </script></body></html>

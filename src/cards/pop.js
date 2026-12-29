@@ -4,14 +4,25 @@ import { signed, saveBonus, spend, canUse, hurt, heal, adjust, addCond, endConc,
 import { ABIL, TYPES, parseSpell, atLevel } from "./parse.js";
 import { $, esc, rich, typeOptions, toast } from "./ui.js";
 
-let P = null, ctx = null; // ctx: { units(), dice }
+let P = null, ctx = null, sel = []; // sel: tokens selected on the map
+// ctx: { units(), dice }
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
 const unit = (id) => ctx.units().find((u) => u.id === id);
-export function setup(c) { ctx = c; $("pop").addEventListener("close", () => { P = null; }); }
+export function setup(c) {
+  ctx = c;
+  OBR.player.onChange((p) => { // while targets are being picked, selecting tokens on the map picks them
+    const now = p.selection || []; if (now.join() === sel.join()) return;
+    sel = now;
+    if (!P || P.stage !== "pick" || P.busy) return;
+    const pool = targets(P.by).map((u) => u.id), hit = now.filter((i) => pool.includes(i));
+    if (hit.length && P.a.kind !== "use") { P.t = P.a.kind === "attack" ? hit.slice(0, 1) : hit; draw(); }
+  });
+  $("pop").addEventListener("close", () => { P = null; }); }
 export const isOpen = () => !!P;
 
 export async function openAbility(casterId, a, extra = {}) {
-  const sel = (await OBR.player.getSelection().catch(() => [])) || [];
+  sel = (await OBR.player.getSelection().catch(() => [])) || [];
+  if (extra.targets) sel = [...extra.targets];
   const pool = targets(casterId).map((u) => u.id);
   const s = await getSettings();
   P = { by: casterId, a, t: sel.filter((i) => pool.includes(i)), m: 0, stage: "pick", res: null, busy: false, priv: s.priv, s, level: extra.level || a.spell?.level || 0, on: null, spent: false, note: "" };
@@ -23,11 +34,11 @@ export async function openAbility(casterId, a, extra = {}) {
   if (!$("pop").open) $("pop").showModal();
 }
 // A save the players force: the GM types in the DC and their damage total
-export const openGroup = (ids) => openAbility(null, { name: "Save or damage from a player", base: "a player’s spell", kind: "save", custom: true, ab: "dex", dc: 15, half: true, amount: "", type: "fire", dmg: [], conds: [], text: "" }, ids ? { targets: ids } : {});
+export const openGroup = (ids) => openAbility(null, { name: "Group save", base: "the group save", kind: "save", custom: true, ab: "dex", dc: 15, half: true, amount: "", type: "fire", dmg: [], conds: [], text: "" }, ids ? { targets: ids } : {});
 
 function targets(by) {
   const all = ctx.units().filter((u) => u.id !== by && u.sheet), list = order(all);
-  return list.length ? list : all;
+  return list.length ? [...list, ...all.filter((u) => !u.in && sel.includes(u.id))] : all;
 }
 const live = () => {
   const a = P.a;
@@ -52,7 +63,7 @@ export function draw() {
     if (raw.custom) body += `<div class="grid4"><label>Save<select id="g-ab" data-g="ab">${ABIL.map((x) => `<option value="${x}" ${x === raw.ab ? "selected" : ""}>${cap(x)}</option>`).join("")}</select></label><label>DC<input id="g-dc" data-g="dc" inputmode="numeric" value="${raw.dc}"></label><label>Damage<input id="g-amt" data-g="amount" inputmode="numeric" placeholder="Total" value="${raw.amount}"></label><label>Type<select id="g-type" data-g="type">${typeOptions(raw.type)}</select></label></div>
       <div class="chips"><button data-p="half" aria-pressed="${!!raw.half}">Half on a success</button></div>`;
     if (raw.up && sp.level) body += `<h3>Cast at level</h3><div class="chips">${Array.from({ length: 10 - sp.level }, (_, i) => sp.level + i).map((l) => `<button data-p="level" data-v="${l}" aria-pressed="${l === P.level}">${l}</button>`).join("")}</div>`;
-    if (aim) body += `<h3>Targets</h3><div class="chips">${a.kind === "attack" ? "" : [...new Set(list.map((x) => x.grp).filter(Boolean))].map((g) => { const m = list.filter((x) => x.grp === g && x.hp > 0); return m.length > 1 ? `<button data-p="grp" data-v="${esc(g)}" aria-pressed="${m.every((x) => picked.includes(x.id))}">All ${esc(g)} ×${m.length}</button>` : ""; }).join("")}${list.map((x) => `<button data-p="tgt" data-v="${x.id}" aria-pressed="${picked.includes(x.id)}">${esc(x.name)}</button>`).join("") || `<p class="soft">No other tokens with stats in this scene.</p>`}</div>`;
+    if (aim) body += `<h3>Targets</h3><p class="soft hint">Tap names, or select tokens on the map.</p><div class="chips">${a.kind === "attack" ? "" : [...new Set(list.map((x) => x.grp).filter(Boolean))].map((g) => { const m = list.filter((x) => x.grp === g && x.hp > 0); return m.length > 1 ? `<button data-p="grp" data-v="${esc(g)}" aria-pressed="${m.every((x) => picked.includes(x.id))}">All ${esc(g)} ×${m.length}</button>` : ""; }).join("")}${list.map((x) => `<button data-p="tgt" data-v="${x.id}" aria-pressed="${picked.includes(x.id)}">${esc(x.name)}</button>`).join("") || `<p class="soft">No other tokens with stats in this scene.</p>`}</div>`;
     if (a.kind === "attack") body += `<h3>Attack roll</h3><div class="chips">${[["Disadvantage", -1], ["Normal", 0], ["Advantage", 1]].map(([n, m]) => `<button data-p="mode" data-v="${m}" aria-pressed="${P.m === m}">${n}</button>`).join("")}</div>`;
   } else body += results(a);
   const whens = [...new Set(raw.dmg.map((d) => d.when).filter(Boolean))];

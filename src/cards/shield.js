@@ -4,14 +4,18 @@ import { bloodied } from "./model.js";
 import { motifFor } from "./fx.js";
 const PATH = "M10 12Q52 -1 94 12V56C94 84 72 99 52 110C32 99 10 84 10 56Z", INNER = "M20 20Q52 10 84 20V56C84 77 67 89 52 98C37 89 20 77 20 56Z";
 const RIVETS = [[15.5, 16], [52, 9.5], [88.5, 16], [15, 55], [89, 55], [29, 92], [75, 92]];
+// `shape` is an svg element with a {} where the line's looks go
+const LINE = [[7, "#1a6bff", 0.28, 0], [2.2, "#3a93ff", 0.6, 0], [5.5, "#2f7dff", 0.3, 20], [5, "#4d9aff", 0.3, 9], ...[34, 28, 23, 19, 15.5, 12.5, 10, 7.5, 5.5, 3.5, 2].map((d, i) => [2.3, `rgb(${110 + i * 12},${185 + i * 6},255)`, 0.13 + i * 0.03, d])];
+export const light = (shape) => `<g class="flow">${LINE.map(([w, c, o, d]) => shape.replace("{}", `fill="none" stroke="${c}" stroke-width="${w}" stroke-opacity="${o}" stroke-linejoin="round" pathLength="100"${d ? ` stroke-dasharray="${d} ${50 - d}" style="--o:${d}px"` : ""}`)).join("")}</g>`;
 const cut = (s, n) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s);
 export function shield(u, { turn, gm }) {
   const id = `s${u.id.replace(/[^a-z0-9]/gi, "")}`, f = u.maxHp ? Math.max(0, Math.min(1, u.hp / u.maxHp)) : 0, down = !u.hp, col = down || bloodied(u) ? "var(--bad)" : "var(--good)";
-  const fx = [...u.conds.map((c) => c.n + (c.r ? ` (${c.r} rounds)` : "")), u.conc && `Concentrating: ${u.conc}`].filter(Boolean), glow = turn ? "var(--pri)" : u.conds.length ? motifFor(u.conds[0].n)[1] : "";
+  const fx = [...u.conds.map((c) => c.n + (c.r ? ` (${c.r} rounds)` : "")), u.conc && `Concentrating: ${u.conc}`].filter(Boolean), glow = u.conds.length ? motifFor(u.conds[0].n)[1] : "";
   const label = `${u.name}: AC ${u.ac}, ${u.hp} of ${u.maxHp} HP${u.temp ? `, ${u.temp} temporary` : ""}${fx.length ? `. ${fx.join(", ")}` : ""}`;
   return `<button class="shield ${down ? "down" : ""} ${turn ? "turn" : ""}" data-id="${esc(u.id)}" title="${esc(label)}" aria-label="${esc(label)}" ${gm ? "" : 'tabindex="-1"'}><svg viewBox="0 0 104 136" aria-hidden="true">
    <defs><clipPath id="${id}a"><path d="${INNER}"/></clipPath><clipPath id="${id}h"><rect x="0" y="${(8 + 96 * (1 - f)).toFixed(1)}" width="104" height="110"/></clipPath></defs>
    ${glow ? `<path d="${PATH}" fill="none" stroke="${glow}" stroke-width="8" stroke-linejoin="round" opacity=".9"/>` : ""}
+   ${turn ? light(`<path d="${PATH}" transform="translate(52 56) scale(1.075) translate(-52 -56)" {}/>`) : ""}
    <path d="${PATH}" fill="url(#steel)" stroke="#15181d" stroke-width="1.5"/><path d="${PATH}" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="1" transform="translate(1.6 1.6) scale(.969)"/>
    ${RIVETS.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.7" fill="url(#rivet)" stroke="#15181d" stroke-width=".6"/>`).join("")}
    <path d="${INNER}" fill="var(--ground)" stroke="#0d0f13" stroke-width="7.5"/>

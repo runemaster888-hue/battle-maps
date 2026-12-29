@@ -1,4 +1,4 @@
-import { OBR, act, undo, nextTurn, showCard, unitsFrom, isToken, getSettings, setSettings, getBattle, getLog, canUndo, CHANNEL, answerFor, closeWin, tell, turnOpts } from "./obr.js";
+import { OBR, act, undo, nextTurn, showCard, unitsFrom, isToken, getSettings, setSettings, getMine, setMine, getBattle, getLog, canUndo, CHANNEL, answerFor, closeWin, tell, turnOpts } from "./obr.js";
 import { order, initBonus, hurt, heal, giveTemp, bloodied, signed, DDB_LINK, BATTLE_KEY } from "./model.js";
 import { slots, activeIds, isDown, setInit, makeGroup, groupAlike, takeOut, baseName } from "./turns.js";
 import { notesHtml, noteActions } from "./notes.js";
@@ -11,7 +11,7 @@ import { $, esc, typeOptions, keepFocus, toast } from "./ui.js";
 
 let units = [], battle = { on: false, round: 1, turn: null }, role = "PLAYER", me = "", ready = false, S = null, tab = "fight", open = null, typing = null, armed = null, picking = null, gname = "", books = [], parties = null, pname = "Party", srd = null, diceOk = null;
 const dice = new Dice(OBR), amts = {}, types = {}, spread = new Set(); // by row: amounts typed, damage types, groups unfolded
-let acting = new Set();
+let acting = new Set(), sel = new Set(), mine = null; // sel: tokens selected on the map; mine: this person's own screen settings
 // A row is a creature (its id) or a group ("g:Goblin")
 const rowUnits = (k, us = units) => (k.startsWith("g:") ? us.filter((u) => u.grp === k.slice(2) && !u.party) : us.filter((u) => u.id === k));
 const dom = (k) => k.replace(/[^\w-]/g, "_");
@@ -23,28 +23,31 @@ function paint() {
   const gm = role === "GM", seen = units.filter((u) => gm || u.visible), list = slots(seen, S.groupInit);
   acting = activeIds(units, battle, S.groupInit);
   document.body.classList.toggle("player", !gm);
-  $("tabs").hidden = !gm;
+  $("tabs").hidden = false;
+  if (!gm && tab !== "settings") tab = "fight";
+  $("tabs").children[0].textContent = gm ? "Fight" : "Turns"; $("tabs").querySelector("[data-v=settings]").textContent = gm ? "Settings" : "My screen";
   for (const b of $("tabs").children) b.setAttribute("aria-pressed", b.dataset.v === tab);
   for (const t of ["fight", "party", "library", "settings"]) $(t).hidden = tab !== t;
+  if (tab === "settings") paintSettings();
   if (!ready) { $("fight").innerHTML = `<p class="empty">Open a scene to run a fight.</p>`; return; }
   if (!gm && !S.playerTracker) { $("fight").innerHTML = `<p class="empty">Your GM is keeping the turn order hidden.</p>`; return; }
-  const party = units.filter((u) => u.party && u.sheet && !u.in), others = units.filter((u) => !u.party && !u.in && !u.res && u.sheet), noInit = list.filter((x) => x.init == null), foes = noInit.some((x) => !x.units[0].party);
+  const party = units.filter((u) => u.party && u.sheet && !u.in), others = units.filter((u) => !u.party && !u.in && !u.res && u.sheet), noInit = list.filter((x) => x.init == null), foes = noInit.some((x) => !x.units[0].party), picked = units.filter((u) => sel.has(u.id) && u.sheet);
   // with shared initiative off, groups get their own section so the whole group can still be hit at once
   const loose = S.groupInit || !gm ? [] : [...new Set(units.filter((u) => u.in && u.grp && !u.party).map((u) => u.grp))], held = new Map();
   if (gm) for (const u of units) if (u.res) { const k = u.grp ? `g:${u.grp}` : u.id; held.set(k, [...(held.get(k) || []), u]); }
   $("fight").innerHTML = `${gm ? `<div class="bar2"><b>${battle.on ? `Round ${battle.round}` : "Not started"}</b><button data-a="undo" ${canUndo() ? "" : "disabled"}>Undo</button><button class="go" data-a="next" ${list.length ? "" : "disabled"}>${battle.on ? "Next turn" : "Start"}</button></div>${notesHtml(battle, units)}` : battle.on ? `<div class="bar2"><b>Round ${battle.round}</b></div>` : ""}
    ${gm && party.length ? `<button class="wide1 ${battle.on ? "" : "go"}" data-a="addparty">Add party to battle (${party.length})</button>` : ""}
    ${gm && noInit.length ? `<div class="note"><span>${noInit.length} without initiative</span><button data-a="rollinit">Roll for ${foes ? "monsters" : "them"}</button></div>` : ""}
+   ${gm && picked.length > 1 ? `<div class="note selbar"><span>${picked.length} selected on the map</span><button class="go" data-a="savesel">Group save</button></div>` : ""}
    ${picking ? pickPanel() : ""}
    ${list.map((x) => (x.grp ? groupRow(x.grp, x.units, gm, x) : row(x.units[0], gm))).join("") || `<p class="empty">${gm ? "Nobody is in the fight yet. Right-click tokens and choose Add to battle, or add them here." : "No fight right now."}</p>`}
    ${loose.length ? `<h3>Groups</h3>${loose.map((g) => groupRow(g, units.filter((u) => u.in && u.grp === g && !u.party), gm, null)).join("")}` : ""}
    ${held.size ? `<h3>In reserve</h3>${[...held].map(([k, l]) => `<div class="book"><span><b>${esc(l[0].grp || l[0].name)}${l.length > 1 ? ` ×${l.length}` : ""}</b><small>Hidden and out of the turn order</small></span><span class="row"><button data-a="unhold" data-k="${esc(k)}">Cancel</button><button class="go" data-a="bringin" data-k="${esc(k)}">Bring in</button></span></div>`).join("")}` : ""}
-   ${gm ? `<div class="chips tools">${others.length ? `<button data-a="addall">Add ${others.length} other${others.length > 1 ? "s" : ""}</button>` : ""}${units.filter((u) => !u.party && u.sheet).length > 1 ? `<button data-a="gstart" aria-pressed="${!!picking}">Group enemies</button>` : ""}<button data-a="group" ${units.length ? "" : "disabled"}>Player spell or save</button>${list.length ? `<button data-a="end">End battle</button>` : ""}</div>
+   ${gm ? `<div class="chips tools">${others.length ? `<button data-a="addall">Add ${others.length} other${others.length > 1 ? "s" : ""}</button>` : ""}${units.filter((u) => !u.party && u.sheet).length > 1 ? `<button data-a="gstart" aria-pressed="${!!picking}">Group enemies</button>` : ""}<button data-a="group" ${units.length ? "" : "disabled"}>Group save</button>${list.length ? `<button data-a="end">End battle</button>` : ""}</div>
    <h3>Log</h3><ol class="log">${getLog().slice(0, 12).map((l) => `<li>${esc(l)}</li>`).join("") || "<li>Rolls and damage show up here.</li>"}</ol>` : ""}`;
   const t = typing && $(`i-${dom(typing)}`); if (t && document.activeElement !== t && !t.dataset.on) { t.dataset.on = 1; t.focus(); t.select(); }
   if (tab === "party") paintParty();
   if (tab === "library") paintLibrary();
-  if (tab === "settings") paintSettings();
 }
 // Heroes type theirs in; for monsters a click rolls and a right-click types
 function initBox(k, u, v, gm, name) {
@@ -56,7 +59,7 @@ const controls = (k, all) => `<div class="hit4"><input id="a-${dom(k)}" class="a
 const tagsOf = (u) => [u.conc && `Concentrating: ${u.conc}`, ...u.conds.map((c) => c.n + (c.r ? ` (${c.r})` : ""))].filter(Boolean);
 function row(u, gm, inGroup = false) {
   const turn = acting.has(u.id), pct = u.maxHp ? (100 * u.hp) / u.maxHp : 0, mine = gm || (u.party && u.owner === me), k = u.id;
-  return `<article class="u ${turn && !inGroup ? "turn" : ""} ${u.hp ? "" : "down"} ${u.visible ? "" : "hid"} ${inGroup ? "sub" : ""}">
+  return `<article class="u ${turn && !inGroup ? "turn" : ""} ${u.hp ? "" : "down"} ${u.visible ? "" : "hid"} ${inGroup ? "sub" : ""} ${sel.has(k) ? "sel" : ""}">
     ${inGroup ? "" : initBox(k, u, u.init, gm, u.name)}
     <button class="who" data-a="${gm ? "toggle" : mine ? "card" : "none"}" data-id="${k}" data-k="${k}" ${gm ? `aria-expanded="${open === k}"` : mine ? "" : "disabled"}>${u.img ? `<img src="${esc(u.img)}" alt="" loading="lazy">` : ""}<span><b>${esc(u.name)}</b><small>${[hpText(u), gm && `AC ${u.ac}`, !inGroup && u.grp, ...tagsOf(u), !u.visible && "Hidden"].filter(Boolean).map(esc).join(" · ")}</small></span></button>
     ${gm ? `<button data-a="card" data-id="${k}">Card</button>` : ""}
@@ -67,14 +70,14 @@ function row(u, gm, inGroup = false) {
   </article>`;
 }
 function groupRow(g, list, gm, slot) {
-  const k = `g:${g}`, up = list.filter((u) => !isDown(u)), turn = slot && list.some((u) => acting.has(u.id)), hp = list.reduce((n, u) => n + u.hp, 0), max = list.reduce((n, u) => n + u.maxHp, 0), show = spread.has(k), low = max && hp <= max / 2, tags = [...new Set(list.flatMap((u) => u.conds.map((c) => c.n)))];
-  return `<article class="u grp ${turn ? "turn" : ""} ${up.length ? "" : "down"} ${slot ? "" : "noinit"}">
+  const k = `g:${g}`, up = list.filter((u) => !isDown(u)), turn = slot && list.some((u) => acting.has(u.id)), hp = list.reduce((n, u) => n + u.hp, 0), max = list.reduce((n, u) => n + u.maxHp, 0), chosen = list.filter((u) => sel.has(u.id)).length, show = spread.has(k) || (gm && chosen > 0 && chosen < list.length), low = max && hp <= max / 2, tags = [...new Set(list.flatMap((u) => u.conds.map((c) => c.n)))];
+  return `<article class="u grp ${turn ? "turn" : ""} ${up.length ? "" : "down"} ${slot ? "" : "noinit"} ${chosen && chosen === list.length ? "sel" : ""}">
     ${slot ? initBox(k, list[0], slot.init, gm, g) : ""}
     <button class="who" data-a="${gm ? "spread" : "none"}" data-k="${esc(k)}" ${gm ? `aria-expanded="${show}"` : "disabled"}><span class="faces">${list.slice(0, 3).map((u) => (u.img ? `<img src="${esc(u.img)}" alt="" loading="lazy">` : "")).join("")}</span><span><b>${gm ? `${show ? "▾" : "▸"} ` : ""}${esc(g)} ×${list.length}</b><small>${[`${up.length} of ${list.length} up`, barFor(list[0]) && `${hp}/${max} HP`, ...tags].filter(Boolean).map(esc).join(" · ")}</small></span></button>
     ${gm ? `<button data-a="toggle" data-k="${esc(k)}" aria-expanded="${open === k}">Group</button>` : ""}
     ${barFor(list[0]) ? `<i class="hpbar ${low ? "low" : ""}"><u style="width:${max ? (100 * hp) / max : 0}%"></u></i>` : ""}
     ${gm ? controls(k, true) : ""}
-    ${gm && open === k ? `<div class="quick"><input id="gn" data-rename="${esc(g)}" aria-label="Group name" value="${esc(g)}"><button data-a="gsave" data-k="${esc(k)}">Player spell or save</button>${slot ? `<button data-a="turn" data-id="${(up[0] || list[0]).id}">${turn ? "Restart turn" : "Take turn now"}</button>` : ""}<button data-a="hold" data-k="${esc(k)}">Hold in reserve</button><button data-a="ungroup" data-k="${esc(k)}">Ungroup</button><button data-a="leave" data-k="${esc(k)}">Remove</button></div>` : ""}
+    ${gm && open === k ? `<div class="quick"><input id="gn" data-rename="${esc(g)}" aria-label="Group name" value="${esc(g)}"><button data-a="gsave" data-k="${esc(k)}">Group save</button>${slot ? `<button data-a="turn" data-id="${(up[0] || list[0]).id}">${turn ? "Restart turn" : "Take turn now"}</button>` : ""}<button data-a="hold" data-k="${esc(k)}">Hold in reserve</button><button data-a="ungroup" data-k="${esc(k)}">Ungroup</button><button data-a="leave" data-k="${esc(k)}">Remove</button></div>` : ""}
     ${gm && show ? `<div class="subs">${list.map((u) => row(u, gm, true)).join("")}</div>` : ""}
   </article>`;
 }
@@ -104,13 +107,22 @@ function paintLibrary() {
    <p class="legal">This work includes material from the System Reference Document 5.2 (“SRD 5.2”) by Wizards of the Coast LLC, available at dndbeyond.com/srd, licensed under the Creative Commons Attribution 4.0 International License.</p>`;
 }
 const pick = (k, label, opts) => `<label class="set"><span>${label}</span><select id="s-${k}" data-s="${k}">${opts.map(([v, t]) => `<option value="${v}" ${String(S[k]) === String(v) ? "selected" : ""}>${t}</option>`).join("")}</select></label>`;
+const pickMine = (k, label, opts) => pick(k, label, opts).replace("data-s=", "data-m=").replace(/ selected/g, "").replace(`value="${mine[k]}" `, `value="${mine[k]}" selected`);
+function myScreen(gm) {
+  const yn = [[true, "Yes"], [false, "No"]], sizes = [["S", "Small"], ["M", "Medium"], ["L", "Large"]];
+  return `<h3>My screen</h3><p class="soft">Only changes what this screen shows. ${gm ? "Each player picks their own under My screen, and starts with both off." : "Nobody else is affected."}</p>
+   ${pickMine("myShields", "Party shields", yn)}${mine.myShields ? pickMine("mySide", "Shields along the", [["TOP", "Top"], ["BOTTOM", "Bottom"], ["LEFT", "Left"], ["RIGHT", "Right"]]) + pickMine("myShieldSize", "Shield size", sizes) : ""}
+   ${pickMine("myNext", "Up next bar", yn)}${mine.myNext ? pickMine("myNextSize", "Up next size", sizes) + pickMine("myNextNames", "Up next names", [["BOTTOM", "Under the picture"], ["TOP", "Above the picture"]]) : ""}<div class="note"><span>Windows covering Owlbear’s bars?</span><button data-a="fit">Fit to my screen</button></div>`;
+}
 function paintSettings() {
-  const yn = [[true, "Yes"], [false, "No"]];
-  $("settings").innerHTML = `<h3>Dice</h3><div class="note"><span>${diceOk == null ? "Looking for Dice+…" : diceOk ? "Dice+ is connected." : "Dice+ isn’t answering in this room."}</span><button data-a="dicecheck">Check</button></div>
+  const yn = [[true, "Yes"], [false, "No"]], gm = role === "GM";
+  if (!mine) return;
+  if (!gm) { $("settings").innerHTML = myScreen(false); return; }
+  $("settings").innerHTML = `${myScreen(true)}<h3>Dice</h3><div class="note"><span>${diceOk == null ? "Looking for Dice+…" : diceOk ? "Dice+ is connected." : "Dice+ isn’t answering in this room."}</span><button data-a="dicecheck">Check</button></div>
    ${pick("dice", "Roll with", [["auto", "Dice+ when it’s here"], ["here", "Built-in dice"]])}${pick("priv", "Who sees my rolls", [[true, "Only me"], [false, "Everyone"]])}${pick("popup", "Show the Dice+ result pop-up", yn)}
    <h3>Turns</h3>${pick("groupInit", "Groups share one initiative", yn)}${pick("reminders", "Turn reminders", yn)}
    <h3>Tokens</h3>${pick("bars", "HP bars on tokens", yn)}${pick("barsPlayers", "Bars players can see", [["party", "Party only"], ["all", "Everyone’s"], ["none", "None"]])}${pick("anim", "Moving effects for conditions", yn)}${pick("death", "Death effect at 0 HP", yn)}
-   <h3>On screen</h3>${pick("partyHud", "Party shields", [["all", "Everyone sees it"], ["gm", "Only me"], ["off", "Off"]])}${pick("partySide", "Shields along the", [["TOP", "Top"], ["BOTTOM", "Bottom"], ["LEFT", "Left"], ["RIGHT", "Right"]])}${pick("hudSize", "Shield size", [["S", "Small"], ["M", "Medium"], ["L", "Large"]])}<div class="note"><span>Windows covering Owlbear’s bars?</span><button data-a="fit">Fit to my screen</button></div>${pick("bossNums", "Boss bars", [[true, "Bar and HP numbers"], [false, "Bar only"]])}${pick("upNext", "Up next bar", yn)}<p class="soft">Boss bars show for any creature marked Boss on its card once the battle starts.</p>
+   <h3>Boss bars</h3>${pick("bossNums", "Show", [[true, "Bar and HP numbers"], [false, "Bar only"]])}<p class="soft">Boss bars show for any creature marked Boss on its card once the battle starts.</p>
    <h3>Players</h3>${pick("playerTracker", "Players see the turn order", yn)}${pick("enemyHp", "Enemy health they see", [["words", "Words, like Bloodied"], ["numbers", "Numbers"], ["none", "Nothing"]])}
    <h3>Card</h3>${pick("follow", "Card follows the turn", yn)}`;
 }
@@ -126,7 +138,7 @@ const F = {
   ...noteActions(() => battle, () => units, dice),
   toggle(d) { open = open === d.k ? null : d.k; keepTab(); draw(); },
   spread(d) { spread.has(d.k) ? spread.delete(d.k) : spread.add(d.k); keepTab(); draw(); },
-  tab(d) { tab = d.v; keepTab(); draw(); if (tab === "settings") F.dicecheck(); if (tab === "library") loadLib(); if (tab === "party") loadParties(); },
+  tab(d) { tab = d.v; keepTab(); draw(); if (tab === "settings" && role === "GM") F.dicecheck(); if (tab === "library") loadLib(); if (tab === "party") loadParties(); },
   dmg: (d) => hp(d.k, (u, n) => hurt(u, [[n, types[d.k] || "untyped"]]), true), heal: (d) => hp(d.k, heal), temp: (d) => hp(d.k, giveTemp),
   leave: (d) => act((us, b) => takeOut(us, b, rowUnits(d.k, us).map((u) => u.id), turnOpts(S))),
   addparty: () => act((us) => { const l = us.filter((u) => u.party && u.sheet && !u.in); for (const u of l) u.in = true; return { log: [`${l.map((u) => u.name).join(", ")} join${l.length > 1 ? "" : "s"} the battle.`] }; }),
@@ -159,7 +171,7 @@ const F = {
     return { log };
   }),
   end: () => act((us) => { for (const u of us) { u.in = false; u.init = null; u.chk = 0; delete u.used.la; for (const k of Object.keys(u.used)) if (k.startsWith("ro:")) delete u.used[k]; } return { battle: { on: false, round: 1, turn: null }, log: ["The battle ends."] }; }),
-  group: () => pop.openGroup(),
+  group: () => pop.openGroup(), savesel: () => pop.openGroup(units.filter((u) => sel.has(u.id) && u.sheet && u.hp > 0).map((u) => u.id)),
   async find(d) { const b = await OBR.scene.items.getItemBounds([d.id]), w = Math.max(b.width, b.height) * 5; await OBR.player.select([d.id], true); await OBR.viewport.animateToBounds({ ...b, min: { x: b.center.x - w / 2, y: b.center.y - w / 2 }, max: { x: b.center.x + w / 2, y: b.center.y + w / 2 }, width: w, height: w }); },
   async dicecheck() { diceOk = null; draw(); diceOk = await dice.check(); draw(); },
   async rmbook(d) { await removeBook(d.k); forget(); await loadLib(); },
@@ -185,6 +197,7 @@ document.addEventListener("change", async (e) => {
   if (t.dataset.type) types[t.dataset.type] = t.value;
   if (t.dataset.rename) { const was = t.dataset.rename, name = t.value.trim().slice(0, 30); if (name && name !== was) { if (units.some((u) => u.grp === name)) toast("Another group has that name."); else { open = `g:${name}`; if (spread.delete(`g:${was}`)) spread.add(`g:${name}`); await act((us) => { for (const u of us) if (u.grp === was) u.grp = name; }); } } draw(); }
   if (t.dataset.init) { const n = parseInt(t.value, 10); const k = t.dataset.init; typing = null; await act((us) => { const u = rowUnits(k, us).find((x) => x.in); if (u) setInit(us, u, Number.isFinite(n) && n > 0 ? n : null, S.groupInit && k.startsWith("g:")); }); draw(); }
+  if (t.dataset.m) { const v = t.value === "true" ? true : t.value === "false" ? false : t.value; mine[t.dataset.m] = v; setMine(role, { [t.dataset.m]: v }); draw(); }
   if (t.dataset.s) { const v = t.value === "true" ? true : t.value === "false" ? false : t.value; S[t.dataset.s] = v; await setSettings({ [t.dataset.s]: v }); }
   if (t.id === "pfile" && t.files[0]) { try { const p = await importParty(await t.files[0].text()); toast(`${p.name} is ready to load.`); } catch (x) { toast(x.message); } await loadParties(); }
   if (t.id === "file") {
@@ -194,7 +207,7 @@ document.addEventListener("change", async (e) => {
 });
 
 OBR.onReady(async () => {
-  role = await OBR.player.getRole(); me = OBR.player.id; S = await getSettings();
+  role = await OBR.player.getRole(); me = OBR.player.id; S = await getSettings(); mine = await getMine(role); sel = new Set((await OBR.player.getSelection().catch(() => [])) || []);
   followTheme(); answerFor("tracker");
   pop.setup({ units: () => units, dice });
   const read = async () => { ready = await OBR.scene.isReady(); if (ready) { units = unitsFrom(await OBR.scene.items.getItems(isToken)); battle = await getBattle(); } draw(); if (pop.isOpen()) pop.draw(); };
@@ -202,12 +215,19 @@ OBR.onReady(async () => {
   OBR.scene.items.onChange((items) => { units = unitsFrom(items); draw(); if (pop.isOpen()) pop.draw(); });
   OBR.scene.onMetadataChange((m) => { battle = m[BATTLE_KEY] || { on: false, round: 1, turn: null }; draw(); });
   OBR.room.onMetadataChange(async () => { S = await getSettings(); draw(); });
-  OBR.player.onChange((p) => { if (p.role !== role) { role = p.role; draw(); } });
-  OBR.broadcast.onMessage(CHANNEL, ({ data }) => { if (data?.type === "log" || data?.type === "undo") draw(); });
+  OBR.player.onChange(async (p) => {
+    if (p.role !== role) { role = p.role; mine = await getMine(role); draw(); }
+    const now = p.selection || []; if (now.length === sel.size && now.every((i) => sel.has(i))) return;
+    sel = new Set(now); draw();
+    if (now.length && tab === "fight") document.querySelector("#fight .sel")?.scrollIntoView({ block: "nearest" });
+  });
+  OBR.broadcast.onMessage(CHANNEL, ({ data }) => { if (data?.type === "log" || data?.type === "undo") draw(); if (data?.type === "group-save" && role === "GM") { tell({ type: "save-open" }); if (tab !== "fight") F.tab({ v: "fight" }); pop.openGroup(data.ids); } });
   let was = null; try { was = JSON.parse(sessionStorage.getItem(KEEP)); } catch { /* fresh */ }
+  if (was && role !== "GM") tab = was.tab;
   if (was && role === "GM") { open = was.open; for (const k of was.spread || []) spread.add(k); F.tab({ v: was.tab }); }
   await read();
   if (was) main.scrollTop = was.y;
+  tell({ type: "hello", win: "tracker" });
   if (role === "GM") library().then(draw);
   await dice.start(); diceOk = dice.ready;
 });

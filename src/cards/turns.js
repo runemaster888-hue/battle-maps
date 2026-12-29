@@ -80,7 +80,7 @@ export function remind(units, acting, prev) {
 export function upcoming(units, battle, shared, count = 3) {
   if (!battle?.on) return null;
   const list = slots(units, shared), i = slotOf(list, battle.turn), seen = (s) => s.units.filter((u) => u.visible && !isDown(u));
-  const show = (s) => { const l = seen(s); return { name: s.grp && l.length > 1 ? `${s.grp} ×${l.length}` : s.grp && l.length ? l[0].name : s.name, img: l[0]?.img || "", party: !!l[0]?.party }; };
+  const show = (s) => { const l = seen(s); return { name: s.grp && l.length === 1 ? l[0].name : s.name, n: l.length, img: l[0]?.img || "", party: !!l[0]?.party }; };
   const now = i >= 0 && seen(list[i]).length ? show(list[i]) : null, then = [];
   for (let k = 1; k < list.length && then.length < count; k++) { const s = list[(Math.max(i, 0) + k) % list.length]; if (seen(s).length) then.push(show(s)); }
   return now || then.length ? { round: battle.round || 1, now, then } : null;
