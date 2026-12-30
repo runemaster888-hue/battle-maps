@@ -14,8 +14,10 @@ FINGERS = [
   dict(b=[(60, 78, -27, 9.5), (80, 86, -28, 7.6), (94.5, 84, -15, 6.9), (94, 81, 1, 6.2), (87, 77.6, 10, 5.0)], t=[(86.4, 77.4, 10.5), (78.6, 74.6, 15.2), (72, 75.6, 14.6), (67.6, 80.6, 11)], r=4.2),
   dict(b=[(44, 86, -26, 11), (22, 93, -26, 9.2), (9.6, 81, -14, 8.0), (9.4, 75, 2, 7.2), (16.4, 70, 10.5, 5.9)], t=[(17, 69.6, 11), (25.4, 65, 16), (32.6, 65, 15.4), (37.4, 70.5, 11)], r=4.9),
 ]
-PALM = [(52, 64, -29, 17), (52, 72, -29, 17), (52, 79, -29, 15)]  # all hidden by the gem: no arm shows
-CURL = v(52, 54, -6)  # fingers bend round this
+PALM = [(52, 68, -29, 17), (52, 77, -29, 17), (52, 85, -29, 15)]  # all hidden by the gem: no arm shows
+for f, dy in zip(FINGERS, (0, 2, 7, 6)):  # spread down the length of the stone
+    f["b"] = [(q[0], q[1] + dy, *q[2:]) for q in f["b"]]; f["t"] = [(q[0], q[1] + dy, q[2]) for q in f["t"]]
+CURL = v(52, 58, -6)  # fingers bend round this
 def spline(P, n):
     P = [P[0], *P, P[-1]]; out = []
     for i in range(1, len(P) - 2):
@@ -92,7 +94,7 @@ def down(a):  # premultiplied so edges stay clean
 def outline(a, w):  # a thin dark line like the rest of the art
     m = Image.fromarray((a[..., 3] * 255).astype("uint8")); g = np.asarray(m.filter(ImageFilter.MaxFilter(w)).filter(ImageFilter.GaussianBlur(.8)), F) / 255
     o = np.zeros_like(a); o[..., 3] = g; o[..., :3] = C("14040a") * g[..., None]; return a + o * (1 - a[..., 3:])
-GEM = [(x, 8 + (y - 4) * .957) for x, y in [(37, 4), (67, 4), (85, 15), (94, 36), (92, 61), (81, 83), (65, 97), (39, 97), (23, 83), (12, 61), (10, 36), (19, 15)]]
+GEM = [(x, 8 + (y - 4) * 1.108) for x, y in [(37, 4), (67, 4), (85, 15), (94, 36), (92, 61), (81, 83), (65, 97), (39, 97), (23, 83), (12, 61), (10, 36), (19, 15)]]
 def save(a, name): a = np.clip(a, 0, 1); rgb = np.where(a[..., 3:] > 0, a[..., :3] / np.maximum(a[..., 3:], 1e-4), 0); Image.fromarray((np.dstack([rgb, a[..., 3]]) * 255 + .5).astype("uint8"), "RGBA").save(OUT + name, quality=88, alpha_quality=92, method=6)
 b, f = outline(down(rgba), 5), outline(down(front), 5)
 g = Image.new("L", (104 * S, 136 * S)); ImageDraw.Draw(g).polygon([(x * S, y * S) for x, y in GEM], 255); inside = np.asarray(g, F) / 255

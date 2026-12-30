@@ -10,13 +10,13 @@ const bell = (x, y, r) => `<g transform="translate(${x} ${y}) rotate(${r})">${P(
 const rivets = (l, r) => l.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="url(#rivet)" stroke="#15181d" stroke-width=".6"/>`).join("");
 
 // ---- the dragon's hoard: a cut gem per party member, held in a claw
-const GEM = [[37, 4], [67, 4], [85, 15], [94, 36], [92, 61], [81, 83], [65, 97], [39, 97], [23, 83], [12, 61], [10, 36], [19, 15]].map(([x, y]) => [x, 8 + (y - 4) * 0.957]), poly = (l) => `M${l.map((q) => q.map((v) => +v.toFixed(1)).join(" ")).join("L")}Z`;
-const TABLE = GEM.map(([x, y]) => [52 + (x - 52) * 0.745, 52.5 + (y - 52.5) * 0.745]);
+const GEM = [[37, 4], [67, 4], [85, 15], [94, 36], [92, 61], [81, 83], [65, 97], [39, 97], [23, 83], [12, 61], [10, 36], [19, 15]].map(([x, y]) => [x, 8 + (y - 4) * 1.108]), poly = (l) => `M${l.map((q) => q.map((v) => +v.toFixed(1)).join(" ")).join("L")}Z`;
+const TABLE = GEM.map(([x, y]) => [52 + (x - 52) * 0.745, 59.5 + (y - 59.5) * 0.745]);
 const GEMS = [[38, 98, 224], [22, 158, 92], [142, 70, 214], [232, 150, 24], [214, 30, 66], [24, 172, 190], [232, 92, 160], [170, 190, 214]];
 // Every facet is lit by the way it faces, light from the top left, with a few that catch it
 function facets(i) {
   const base = GEMS[i % GEMS.length], n = GEM.length, mix = (k) => `rgb(${base.map((v) => Math.round(k > 0 ? v + (255 - v) * k : v * (1 + k))).join()})`;
-  const face = (l, extra) => { const x = l.reduce((a, q) => a + q[0], 0) / l.length - 52, y = l.reduce((a, q) => a + q[1], 0) / l.length - 52.5, d = Math.hypot(x, y) || 1; return `<path d="${poly(l)}" fill="${mix(Math.max(-0.68, Math.min(0.8, (-0.55 * x - 0.83 * y) / d * 0.5 + extra)))}" stroke="#fff" stroke-opacity=".22" stroke-width=".5" stroke-linejoin="round"/>`; };
+  const face = (l, extra) => { const x = l.reduce((a, q) => a + q[0], 0) / l.length - 52, y = l.reduce((a, q) => a + q[1], 0) / l.length - 59.5, d = Math.hypot(x, y) || 1; return `<path d="${poly(l)}" fill="${mix(Math.max(-0.68, Math.min(0.8, (-0.55 * x - 0.83 * y) / d * 0.5 + extra)))}" stroke="#fff" stroke-opacity=".22" stroke-width=".5" stroke-linejoin="round"/>`; };
   let out = "";
   GEM.forEach((a, k) => {
     const b = GEM[(k + 1) % n], c = TABLE[k], d = TABLE[(k + 1) % n], m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], q = [(c[0] + d[0]) / 2, (c[1] + d[1]) / 2], e = [(m[0] + q[0]) / 2, (m[1] + q[1]) / 2];
@@ -47,7 +47,7 @@ export const SKINS = {
     rim: poly(GEM), inner: poly(TABLE), back: claw("back"),
     front: facets, // one colour of gem each, by place in the party
     over: P(poly([TABLE[11], TABLE[0], [44, 15], [29, 42], [19.8, 40]]), 'fill="#fff" fill-opacity=".16"') + claw("front"),
-    n: 92, cond: [89, 20], grow: 1.055,
+    n: 103, cond: [89, 20], grow: 1.055,
     ac: { x: 16, y: 21, svg: `<g transform="translate(0 -29)">${P("M2 32Q16 26 30 32C31 46 27 56 16 64C5 56 1 46 2 32Z", 'fill="url(#gold)" stroke="#1f0a08" stroke-width="1.5"')}${P("M5 35Q16 30 27 35C27.5 46 24 54 16 60C8 54 4.5 46 5 35Z", 'fill="#1f0d0f"')}</g>` },
     plate: P("M2 122L10 111H94L102 122L94 133H10Z", 'fill="#2a1114" stroke="url(#gold)" stroke-width="2" stroke-linejoin="round"'),
     flag: "M4 2H76V60Q66 60 63 75Q53 65 40 82Q27 65 17 75Q14 60 4 60Z", fin: "M10 6H70V54Q61 56 58 65Q49 58 40 70Q31 58 22 65Q19 56 10 54Z", flagOver: `${P("M0 0C8 2 13 8 13 17C8 11 4 10 1 11Z", 'fill="url(#horn)" stroke="#2a1510" stroke-width="1.1" stroke-linejoin="round"')}<g transform="translate(80 0) scale(-1 1)">${P("M0 0C8 2 13 8 13 17C8 11 4 10 1 11Z", 'fill="url(#horn)" stroke="#2a1510" stroke-width="1.1" stroke-linejoin="round"')}</g>`,
