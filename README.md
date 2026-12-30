@@ -35,6 +35,12 @@ You get `something.battlemap.json`. In Owlbear open **Battle Maps → Import fil
 **Paste JSON**), then press **New scene** on the map. Pick a folder in the dialog and the
 scene appears in your scene list with the map, grid, fog, walls, doors and windows.
 
+**Loot:** a marker can hold loot (`"loot": ["85 gp", "Potion of Healing"]`, or **Loot here** in the
+editor). In Owlbear it's a hidden yellow marker. Battle Maps' **Loot in this scene** lists every spot
+and everything creatures carry (their inventory, except the party's); tick what the party takes.
+Right-clicking a loot marker or creature and picking **Loot** opens just that one. What's taken is
+saved in the scene, and stays ticked if you add the map's walls again.
+
 **Lights with Smoke & Spectre:** they arrive as hidden markers on the light sources. Smoke
 doesn't publish how it stores torchlights, so the extension copies one you made:
 

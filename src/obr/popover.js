@@ -8,6 +8,8 @@ import { resolveLibrary } from "../tokens/rules.js";
 const importTokens = tlib.importTokens;
 import * as assets from "../assets/library.js";
 import { createScene, uploadMapImage, addToSelectedMap, removeMapItems, browserEnv, downloadUvtt, getFogSystem, setFogSystem, FOG_SYSTEMS, getAnimationsOn, setAnimationsOn, getAreaKeysOn, setAreaKeysOn, getAutoLight, setAutoLight, lightTorches, putOutTorches } from "./import.js";
+import { lootList } from "./loot.js";
+import { lootSection } from "./lootui.js";
 import { renderMap } from "../render.js";
 import { lintMap } from "../geometry.js";
 
@@ -193,6 +195,7 @@ function buildUi() {
     h("label", { class: "animtoggle", title: "Off: the guide's area keys (A1, A2…) stay in the map file and editor but don't come into Owlbear" },
       h("input", { type: "checkbox", checked: getAreaKeysOn(), onchange: (e) => setAreaKeysOn(e.target.checked) }), "Area key labels in scenes"),
     h("div", { id: "status", class: "status", hidden: true }, h("div", { class: "bar" }), h("p", {}), h("div", { class: "act" })),
+    h("div", { id: "loot" }),
     h("div", { id: "list" }),
     h("footer", { id: "foot" }));
   updateFog();
@@ -208,6 +211,21 @@ function updateFog() {
   else foot.append("Walls, doors and lights need Owlbear's ", h("b", {}, "Dynamic Fog"), " extension. Markers and hazards come in hidden, so only the GM sees them; area keys stay out of the scene unless switched on above.");
 }
 
+// Loot in the open scene, kept up to date as things are ticked off or creatures move and fall
+let lootWas = "";
+function renderLoot(items) {
+  const list = lootList(items), now = JSON.stringify(list);
+  if (now === lootWas) return;
+  lootWas = now;
+  $("#loot").replaceChildren(...(list.length ? [lootSection(list, { fail: (e) => status(e?.message || String(e), 1, "err") })] : []));
+}
+async function watchLoot() {
+  const read = async (ready) => renderLoot(ready ? await OBR.scene.items.getItems() : []);
+  OBR.scene.onReadyChange(read);
+  OBR.scene.items.onChange(renderLoot);
+  await read(await OBR.scene.isReady());
+}
+
 OBR.onReady(async () => {
   buildUi();
   const role = await OBR.player.getRole();
@@ -218,5 +236,6 @@ OBR.onReady(async () => {
   }
   renderList();
   lib.onLibraryChange(renderList);
+  watchLoot().catch((e) => console.error("[battle-maps] loot", e));
   $("#animOn").checked = await getAnimationsOn();
 });

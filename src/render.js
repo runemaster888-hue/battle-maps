@@ -677,7 +677,7 @@ export function drawGmOverlay(ctx, map, s) {
     ctx.fillStyle = col + "55"; ctx.beginPath(); ctx.arc(m.x * s, m.y * s, r, 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = col; ctx.lineWidth = Math.max(2, s * 0.035); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(m.x * s - r * 0.45, m.y * s); ctx.lineTo(m.x * s + r * 0.45, m.y * s); ctx.moveTo(m.x * s, m.y * s - r * 0.45); ctx.lineTo(m.x * s, m.y * s + r * 0.45); ctx.stroke();
-    if (m.label) textOutlined(ctx, m.label, m.x * s, m.y * s + r + s * 0.16, s * 0.2, "#fff");
+    if (m.label || m.loot?.length) textOutlined(ctx, m.label || "Loot", m.x * s, m.y * s + r + s * 0.16, s * 0.2, m.loot?.length ? "#ffe08a" : "#fff");
   }
   for (const a of map.areas) {
     const r = s * 0.32;

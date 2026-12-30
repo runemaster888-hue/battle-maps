@@ -1,0 +1,19 @@
+.loot { background: rgba(255,197,61,0.06); border: 1px solid rgba(255,197,61,0.35); border-radius: 10px; margin-bottom: 10px; }
+.loot summary { display: flex; align-items: center; gap: 8px; cursor: pointer; padding: 7px 10px; list-style: none; }
+.loot summary::-webkit-details-marker { display: none; }
+.loot summary::before { content: "▸"; color: var(--muted); flex: none; }
+.loot details[open] > summary::before, .loot[open] > summary::before { content: "▾"; }
+.loot summary > :last-child { margin-left: auto; flex: none; color: #ffc53d; font-size: 12px; }
+.loot-spot { border-top: 1px solid rgba(255,255,255,0.07); }
+.loot-spot.done > summary { opacity: 0.55; }
+.loot-spot.done > summary > :last-child { color: var(--muted); }
+.loot-name { min-width: 0; overflow-wrap: anywhere; }
+.loot-name em { font-style: normal; font-size: 11px; color: var(--danger); margin-left: 6px; }
+.loot-spot .loot-body { padding: 0 10px 10px 26px; }
+.loot-item { display: flex; gap: 8px; align-items: flex-start; padding: 4px 0; cursor: pointer; }
+.loot-item input { margin: 2px 0 0; flex: none; }
+.loot-item span { min-width: 0; overflow-wrap: anywhere; }
+.loot-item small { display: block; color: var(--muted); }
+.loot-item.taken span { text-decoration: line-through; opacity: 0.6; }
+.loot-body .actions { margin-top: 6px; }
+.loot-help { margin: 0; padding: 8px 10px; color: var(--muted); font-size: 11.5px; border-top: 1px solid rgba(255,255,255,0.07); }

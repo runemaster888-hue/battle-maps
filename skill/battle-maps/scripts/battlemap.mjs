@@ -911,6 +911,18 @@ function normalizeOne(list, el, warn, where) {
     }
     case "markers": {
       el.label = el.label ? String(el.label) : "";
+      if (el.loot != null) {
+        el.loot = (Array.isArray(el.loot) ? el.loot : [el.loot]).map(lootEntry).filter(Boolean);
+        if (!el.loot.length) delete el.loot;
+        else {
+          if (!el.color) el.color = "yellow";
+          if (el.size == null) el.size = 0.8;
+          if (el.token) {
+            warn(`${where}: a marker with loot can't also place a token; put carried loot in the token's inventory`);
+            delete el.token;
+          }
+        }
+      }
       el.x = num2(el.x, 0);
       el.y = num2(el.y, 0);
       if (!MARKER_COLORS[el.color] && !/^#[0-9a-f]{3,8}$/i.test(el.color || "")) el.color = "red";
@@ -931,6 +943,19 @@ function normalizeOne(list, el, warn, where) {
     }
   }
   return null;
+}
+function lootEntry(x) {
+  if (typeof x === "string") {
+    const [name2, ...note2] = x.split("|");
+    x = { name: name2, note: note2.join("|") };
+  }
+  const name = String(x?.name ?? "").trim(), note = String(x?.note ?? x?.description ?? "").trim();
+  return name ? { name, ...note ? { note } : {} } : null;
+}
+function markerLoot(m) {
+  if (m.loot?.length) return m.loot;
+  const t = /^loot:\s*(.+)$/i.exec(m.label || "");
+  return t && !m.token && !/see guide/i.test(t[1]) ? t[1].split(/,\s+/).map(lootEntry).filter(Boolean) : [];
 }
 function markerColor(c) {
   return MARKER_COLORS[c] || c || MARKER_COLORS.red;
@@ -4275,7 +4300,7 @@ function drawGmOverlay(ctx, map2, s) {
     ctx.moveTo(m.x * s, m.y * s - r * 0.45);
     ctx.lineTo(m.x * s, m.y * s + r * 0.45);
     ctx.stroke();
-    if (m.label) textOutlined(ctx, m.label, m.x * s, m.y * s + r + s * 0.16, s * 0.2, "#fff");
+    if (m.label || m.loot?.length) textOutlined(ctx, m.label || "Loot", m.x * s, m.y * s + r + s * 0.16, s * 0.2, m.loot?.length ? "#ffe08a" : "#fff");
   }
   for (const a of map2.areas) {
     const r = s * 0.32;
@@ -10725,6 +10750,11 @@ if (refs.length) {
 for (const w of [...warnings, ...issues]) console.log("warning:", w);
 var fog = fogWalls(map);
 console.log(`${map.title}: ${map.width}x${map.height} squares | ${map.terrain.length} terrain, ${map.rooms.length} rooms, ${map.walls.length} walls, ${map.doors.length} doors, ${map.objects.length} objects, ${map.lights.length} lights | ${map.areas.length} keys: ${map.areas.map((a) => a.key).join(", ")} | fog: ${fog.length} wall lines, ${fog.reduce((n, l) => n + (l.doors?.length || 0), 0)} doors`);
+for (const m of map.markers) {
+  const l = markerLoot(m);
+  if (l.length) console.log(`loot at ${m.x},${m.y} "${m.label || "Loot"}": ${l.map((x) => x.name).join("; ")}`);
+}
+for (const t of map.tokens || []) if (t.lists?.inventory?.length) console.log(`loot on ${t.id} (x${map.markers.filter((m) => m.token === t.id).reduce((n, m) => n + m.count, 0)} placed): ${t.lists.inventory.map((x) => x.name).join("; ")}`);
 if (cmd === "check") process.exit(warnings.length || issues.length ? 2 : 0);
 var createCanvas;
 var loadImage;

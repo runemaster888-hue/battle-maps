@@ -160,6 +160,9 @@ sees; area keys are left out of the scene unless the GM switches them on.
   are not brought into the Owlbear scene (a popover switch can turn that on).
 - Marker colours: red, orange, yellow, green, blue, purple, white, black (or `#hex`). `size` 2+ for Large creatures.
 - Hazard kinds: `difficult`, `hazard`, `cover`, `elevation`. Any shape works, `path` included.
+- A marker can hold loot instead of a token: `"label": "Strongbox", "loot": ["85 gp", "Potion of Healing",
+  { "name": "Ledger", "note": "Hidden compartment, DC 14 Investigation" }]`. It turns yellow at size 0.8 unless
+  set. In Owlbear the GM right-clicks it → Loot, or opens the Loot list in Battle Maps, and ticks off what's taken.
 - A marker can name a token: `"token": "cultist", "count": 3` (see Tokens). Battle Tokens then
   places 3 Cultist tokens around that spot with one click.
 

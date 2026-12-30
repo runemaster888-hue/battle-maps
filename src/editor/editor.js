@@ -2,7 +2,7 @@
 // (as a full-screen modal), where it can also create scenes directly.
 
 import OBR from "@owlbear-rodeo/sdk";
-import { normalize, newMap, slugify } from "../spec.js";
+import { normalize, newMap, slugify, lootEntry } from "../spec.js";
 import { MATERIALS, WALLS, DOORS, PROPS, LIGHTING, MARKER_COLORS, materialGroups, propGroups } from "../catalog.js";
 import { renderMap, drawGmOverlay } from "../render.js";
 import { drawProp } from "../props.js";
@@ -1155,7 +1155,11 @@ function renderInspector() {
         h("div", { class: "row4" },
           field("Token", selectEl(tokenOptions(el.token), el.token || "", (v) => { commit((m) => { const x = m.markers.find((q) => q.id === el.id); if (v) { x.token = v; x.count = x.count || 1; } else { delete x.token; delete x.count; } }); refreshPanels(); })),
           el.token ? field("Count", numInput(el, "count", { step: 1, min: 1, max: 30 })) : null),
-        h("p", { class: "help" }, "Battle Tokens places this many of the token here when you click Place encounter."));
+        el.token ? null : field("Loot here (one per line)", h("textarea", { rows: 4, "data-field": "loot", placeholder: "85 gp\nPotion of Healing | behind the loose brick", onchange: (e) => {
+          const loot = e.target.value.split("\n").map(lootEntry).filter(Boolean);
+          commit((m) => { const x = m.markers.find((q) => q.id === el.id); if (loot.length) { x.loot = loot; x.color = "yellow"; } else delete x.loot; }); refreshPanels();
+        } }, (el.loot || []).map((x) => x.name + (x.note ? ` | ${x.note}` : "")).join("\n"))),
+        h("p", { class: "help" }, el.loot?.length ? "In Owlbear: right-click this marker and pick Loot, or open the Loot list in Battle Maps." : "Battle Tokens places this many of the token here when you click Place encounter. Or list loot, and tick it off in Owlbear as the party takes it."));
       break;
     case "hazards":
       add(box, field("Kind", selectEl([["difficult", "Difficult terrain"], ["hazard", "Hazard / trap"], ["cover", "Cover"], ["elevation", "Elevation"]], el.kind, (v) => setField("kind", v))),

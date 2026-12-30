@@ -13,7 +13,7 @@
 //   node battlemap.mjs monster "Name" [--book srd-2014]   (an SRD monster as a token, sheet filled)
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
-import { normalize } from "../src/spec.js";
+import { normalize, markerLoot } from "../src/spec.js";
 import { lintMap, fogWalls } from "../src/geometry.js";
 import { renderMap } from "../src/render.js";
 import { MATERIALS, WALLS, DOORS, PROPS, LIGHTING } from "../src/catalog.js";
@@ -233,6 +233,9 @@ if (refs.length) {
 for (const w of [...warnings, ...issues]) console.log("warning:", w);
 const fog = fogWalls(map);
 console.log(`${map.title}: ${map.width}x${map.height} squares | ${map.terrain.length} terrain, ${map.rooms.length} rooms, ${map.walls.length} walls, ${map.doors.length} doors, ${map.objects.length} objects, ${map.lights.length} lights | ${map.areas.length} keys: ${map.areas.map((a) => a.key).join(", ")} | fog: ${fog.length} wall lines, ${fog.reduce((n, l) => n + (l.doors?.length || 0), 0)} doors`);
+// every piece of loot, to compare with the guide's treasure list
+for (const m of map.markers) { const l = markerLoot(m); if (l.length) console.log(`loot at ${m.x},${m.y} "${m.label || "Loot"}": ${l.map((x) => x.name).join("; ")}`); }
+for (const t of map.tokens || []) if (t.lists?.inventory?.length) console.log(`loot on ${t.id} (x${map.markers.filter((m) => m.token === t.id).reduce((n, m) => n + m.count, 0)} placed): ${t.lists.inventory.map((x) => x.name).join("; ")}`);
 if (cmd === "check") process.exit(warnings.length || issues.length ? 2 : 0);
 
 let createCanvas, loadImage;

@@ -11,6 +11,7 @@ export const PLUGIN = "io.github.runemaster888-hue.battle-cards";
 export const UNIT_KEY = `${PLUGIN}/unit`;
 export const BATTLE_KEY = `${PLUGIN}/battle`;     // scene: { on, round, turn }
 export const SETTINGS_KEY = `${PLUGIN}/settings`; // room
+export const TAKEN_KEY = "io.github.runemaster888-hue.battle-maps/taken"; // Battle Maps' loot list: what the party took
 export const DDB_LINK = "rodeo.ddb-forge-bridge/link";
 export const K = { hp: `${FORGE_NS}Z005`, maxHp: `${FORGE_NS}Z006`, temp: `${FORGE_NS}Z042`, init: `${FORGE_NS}init`, name: FORGE_NAME };
 
@@ -30,7 +31,7 @@ export function readUnit(item) {
     sheet: hasSheet(m), party: isParty(m), ddb: !!m[DDB_LINK]?.ddbId,
     hp: num(m[K.hp], maxHp), maxHp, temp: num(m[K.temp]), init: num(m[K.init]) || null, ac: num(s.ac, 10),
     stats: s, info: sheet.info, lists: sheet.lists,
-    in: !!own.in, used: { ...own.used }, conds: (own.conds || []).map((c) => ({ ...c })), conc: own.conc || null, chk: own.chk || 0, lair: !!own.lair, boss: !!own.boss, side: own.side || null, initBonus: own.initBonus ?? null, laMax: own.laMax || 0, grp: own.grp || "", res: !!own.res,
+    in: !!own.in, used: { ...own.used }, conds: (own.conds || []).map((c) => ({ ...c })), conc: own.conc || null, chk: own.chk || 0, taken: m[TAKEN_KEY] || [], lair: !!own.lair, boss: !!own.boss, side: own.side || null, initBonus: own.initBonus ?? null, laMax: own.laMax || 0, grp: own.grp || "", res: !!own.res,
   };
   u.prof = num(s.prof, 2);
   u.level = num(s.level) || Math.max(1, Math.round(crNum(s.cr)));

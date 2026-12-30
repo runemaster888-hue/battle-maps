@@ -7,9 +7,11 @@ import { renderMap, collectLights } from "../render.js";
 import { browserTexturePack } from "../photos.js";
 import { fogWalls, smokeLines, shapePolygon } from "../geometry.js";
 import { buildUvtt } from "../uvtt.js";
-import { markerColor } from "../spec.js";
+import { markerColor, markerLoot } from "../spec.js";
+import { PROPS } from "../catalog.js";
+import { lootMeta, lootLabel, lootLook, takenByMarker } from "./loot.js";
 
-import { PLUGIN, ANIM_KEY, ROOM_ANIM_TOGGLE } from "./constants.js";
+import { PLUGIN, ANIM_KEY, ROOM_ANIM_TOGGLE, LOOT_KEY, LOOT_LABEL_KEY } from "./constants.js";
 import { buildAnimSpec } from "../anim.js";
 import { torchMeta, validTorch, findTorch, targetLights, lightItem, putOutItem, isDecorative, isLit } from "./torches.js";
 export { PLUGIN };
@@ -91,6 +93,12 @@ export async function renderForOwlbear(map, onProgress = () => {}) {
 // ---- scene items ----------------------------------------------------------
 
 const meta = (map, kind, extra = {}) => ({ [`${PLUGIN}/map`]: map.id, [`${PLUGIN}/kind`]: kind, ...extra });
+
+// A loot marker without a name is called after what it sits on: "Altar", "Barrel"
+function holder(map, m) {
+  const near = map.objects.filter((o) => o.type !== "asset" && PROPS[o.type]?.label && (o.layer || PROPS[o.type].layer) !== "floor").map((o) => [Math.hypot(o.x - m.x, o.y - m.y), o]).filter(([d]) => d <= 1).sort((a, b) => a[0] - b[0])[0];
+  return near ? PROPS[near[1].type].label : "";
+}
 
 // origin: scene position of the map's top-left corner; unit: scene units per square
 export function buildSceneItems(map, opts = {}) {
@@ -258,7 +266,19 @@ export function buildSceneItems(map, opts = {}) {
     if (areaKeys) for (const a of map.areas) items.push(label(a.label ? `${a.key} · ${a.label}` : a.key, [a.x, a.y]));
 
     for (const m of map.markers) {
-      const col = markerColor(m.color);
+      const col = markerColor(m.color), found = markerLoot(m);
+      if (found.length) {
+        // a loot spot: contents travel on the marker, and the Loot list ticks them off (loot.js)
+        const l = { ...lootMeta({ ...m, label: (m.loot?.length && m.label) || holder(map, m) || "Loot" }, found, opts.taken?.get(m.id)), colour: col }, look = lootLook(l, col);
+        const spot = buildShape().shapeType("CIRCLE").width(unit * m.size * 0.75).height(unit * m.size * 0.75)
+          .fillColor(look.colour).fillOpacity(look.fill).strokeColor(look.colour).strokeOpacity(1).strokeWidth(unit * 0.04)
+          .layer("DRAWING").position(P([m.x, m.y])).visible(false).locked(true)
+          .name(`Battle map loot: ${l.label}`).metadata(meta(map, "loot", { [LOOT_KEY]: l })).build();
+        const text = label(lootLabel(l), [m.x, m.y + m.size * 0.55], { color: "#ffe08a", size: 0.2 });
+        text.metadata[LOOT_LABEL_KEY] = spot.id;
+        items.push(spot, text);
+        continue;
+      }
       items.push(
         buildShape().shapeType("CIRCLE").width(unit * m.size * 0.75).height(unit * m.size * 0.75)
           .fillColor(col).fillOpacity(0.3).strokeColor(col).strokeOpacity(1).strokeWidth(unit * 0.04)
@@ -361,9 +381,10 @@ export async function addToSelectedMap(map, onProgress = () => {}) {
   // how many image pixels make one map square: the image's own width / map width
   const imgPx = img.image.width / map.width;
   const unit = imgPx * sx;
+  const taken = takenByMarker(await OBR.scene.items.getItems((it) => it.metadata?.[`${PLUGIN}/map`] === map.id));
   const removed = await removeMapItems(map.id);
   onProgress(removed ? `Replacing ${removed} old items…` : "Adding walls, doors and lights…", 0.5);
-  await OBR.scene.items.addItems(buildSceneItems(map, { origin, unit, torch: await importTorch() }));
+  await OBR.scene.items.addItems(buildSceneItems(map, { origin, unit, taken, torch: await importTorch() }));
   onProgress("Done. Walls, doors, lights, markers and hazards are on the map.", 1);
 }
 

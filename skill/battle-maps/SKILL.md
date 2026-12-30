@@ -1,6 +1,6 @@
 ---
-name: battle-maps
-description: Make full-colour D&D battle maps (battlemap/1 JSON) and matching enemy/NPC tokens that match the encounter locations and stat blocks in Matt's GM guides, for his Battle Maps and Battle Tokens Owlbear Rodeo extensions, optionally using his Forgotten Adventures assets by name. Use when writing or revising a session/encounter guide with a fightable or explorable location, or whenever Matt asks for a battle map or tokens.
+name: "battle-maps"
+description: Make full-colour D&D battle maps (battlemap/1 JSON) and matching enemy/NPC tokens, with loot placed on both, that match the encounter locations, stat blocks and treasure in Matt's GM guides, for his Battle Maps and Battle Tokens Owlbear Rodeo extensions, optionally using his Forgotten Adventures assets by name. Use when writing or revising a session/encounter guide with a fightable or explorable location, or whenever Matt asks for a battle map, tokens or loot placement.
 ---
 
 # Battle maps for Matt's guides
@@ -30,7 +30,8 @@ lava cavern, arena). Start from the closest one.
 ## Workflow
 
 1. **Pull the location from the guide.** List its areas, exits, terrain, cover, hazards
-   (with DCs), light sources, and every creature in the encounter with where it starts.
+   (with DCs), light sources, every creature in the encounter with where it starts, and all
+   treasure with who carries it or where it's kept.
 2. **Key it.** Use the guide's location keys verbatim (`A1`, `N2`… or whatever the guide uses)
    as `areas`; if the guide has none yet, add them to both. Every key in the guide's location
    section appears once on the map, and every map key appears in the guide. Keys live in the
@@ -55,7 +56,9 @@ lava cavern, arena). Start from the closest one.
    guide's changes; the extension fills the full sheet. Format: the Tokens section of
    `references/format.md`. A monster from Matt's own books works the same way with `"book": "fightclub"`:
    see "Matt's compendium" below.
-5. **Check**: `node battlemap.mjs check map.json` (add `--assets` when using his
+   Then **loot**: put it on the tokens that carry it and in containers on the map (see "Loot" below).
+5. **Check**: `node battlemap.mjs check map.json` (it also lists every piece of loot: compare it
+   with the guide) (add `--assets` when using his
    FA pictures). Fix every warning (most often: a door not on a wall, something outside the
    map, or an asset name that isn't in his list).
 6. **Look at it.** Render the GM version small and read the image:
@@ -64,7 +67,8 @@ lava cavern, arena). Start from the closest one.
    way the guide says; keys and markers are where the guide puts them; no two labels overlap; paths reach the map
    edge; the scale feels right. Fix and re-render until it's right.
    Then `node battlemap.mjs tokens map.json --out tokens.png`: every marker with creatures has
-   a token, counts match the guide, every sheet has its scores and actions, and each token
+   a token, counts match the guide, every sheet has its scores and actions, every piece of loot
+   in the guide is on exactly one token or loot marker, and each token
    looks like the guide's description.
 7. **Deliver** the file named `<slug>.battlemap.json` plus the GM preview PNG. If Matt wants to
    skip the extension, also make `node battlemap.mjs uvtt map.json` (a `.dd2vtt` he can load
@@ -76,6 +80,67 @@ lava cavern, arena). Start from the closest one.
    all torches** in Battle Maps; after that, new maps arrive lit. Tokens come in with the map;
    in Owlbear he opens Battle Tokens → Place at markers (first time per token, Owlbear asks for
    an upload folder and he picks the uploaded pictures once).
+
+## Loot
+
+Every piece of treasure in the guide goes in one place: carried by a creature, or kept somewhere on
+the map. Never both, or the party finds it twice. In Owlbear, Battle Maps' **Loot in this scene** list
+shows both kinds to the GM only, and Matt ticks off what the party takes.
+
+**Where the loot comes from**
+- The guide's treasure wins. Place it exactly as written.
+- If the guide has none and the location would plausibly have some, add a small amount that fits the
+  party's level and the place, put it in the guide too, and tell Matt it's a suggestion.
+- Pick magic items by rarity from `compendium-index.md` when it's available, otherwise from the SRD,
+  and copy the name exactly. Don't write out item rules from memory.
+- Harvested monster parts aren't loot: the players track those. Arcite counts only if the guide says so.
+
+**On tokens**: `lists.inventory`, entries of `{ "name", "description" }`.
+
+```json
+"inventory": [
+  { "name": "Key to the hidden cell", "description": "Opens the secret door in A1." },
+  { "name": "Cloak of Protection", "description": "Uncommon, attunement.", "inUse": true },
+  { "name": "35 gp", "description": "Belt pouch." }
+]
+```
+
+- The name must make sense alone (Battle Cards' Gear line shows only names): `35 gp`, not `Belt pouch`.
+- Every copy of a token carries the same inventory. With `count` 4, `4 sp` means 4 sp each. Give keys,
+  letters and magic items to a named creature, or split off a separate token (`cultist-keyholder`,
+  `count` 1) with its own marker.
+- Intelligent creatures carry coins, keys, orders and gear they'd use. Beasts, oozes and mindless
+  undead don't: put their treasure in the lair, on a past victim or in a nest.
+- If a creature carries a magic weapon, armor or potion it would use in the fight, set `inUse` and make
+  sure its AC and attacks include it.
+
+**On the map**: an object that holds it, plus a hidden GM marker with `loot`, centred on that object.
+
+```json
+"objects": [{ "type": "chest", "x": 6.5, "y": 3.5 }],
+"markers": [{ "label": "Strongbox", "x": 6.5, "y": 3.5,
+  "loot": ["85 gp", "Potion of Healing", { "name": "Ledger", "note": "Hidden compartment, DC 14 Investigation" }] }]
+```
+
+- One entry per thing the party could take separately. Coins of one kind are one entry.
+- `label` names the container or spot, short: `Strongbox`, `Loose flagstone`. Without one it's called
+  after the object under it. The contents never go in the label. Loot markers turn yellow and small on
+  their own, players don't see them, and they can't also have a `token`.
+- Put search, lock and trap DCs in the `note` of the item, or in the label if they cover the whole
+  container (`Strongbox (lock DC 15)`). A trapped container also gets its own hazard.
+- Match the spot to the place: chest or strongbox in a private room, behind a secret door or at the
+  far end from the entrance; coins in a desk or till; scrolls on a bookshelf or altar; weapons on a
+  `weapon_rack`; supplies in crates, barrels and sacks; valuables in a coffin; a hoard under or behind
+  the monster that guards it. Leave a clear square to reach it.
+- The best item goes where the party has to earn it, not beside the entrance.
+- Players see the objects on the map from the start. For hidden loot, use an ordinary object that fits
+  the room, or no object, and let only the marker show it. The map image doesn't change after looting,
+  so use a closed container, not loose coins or items, unless the party is meant to see the hoard.
+- FA pictures to search for: `chest`, `strongbox`, `sack`, `treasure pile`, `coin pile`, `gem`,
+  `scroll`, `potion`. Containers keep `"type": "chest"`, `"crate"` and so on as the stand-in.
+
+**In the guide**: a short Treasure list under the location, one line per spot or creature: where it
+is, what it holds, any DC. Same items and same wording as the map and tokens.
 
 ## Matt's Forgotten Adventures assets
 
@@ -102,7 +167,8 @@ There is no rules text in it.
 - In the guide, name the monster and its book with the index's CR, AC and HP. Don't write out
   abilities from memory: 5.5e versions differ from older ones. Say "full stat block on its Battle Card".
 - If a guide has to rework one (a variant, a phase change), ask Matt to paste that stat block:
-  Battle Cards → Library → Make a guide index for Claude → pick it → Copy.
+  Battle Cards → Library → Make a guide index for Claude → pick it → Copy. Or he can attach the
+  compendium file to the chat: search it for just the monsters and items needed.
 - Never put the index or any stat block from his books in his public repo.
 - No index around? Use SRD monsters as usual and mention once that the index would widen the choice.
 

@@ -217,6 +217,15 @@ function normalizeOne(list, el, warn, where) {
     }
     case "markers": {
       el.label = el.label ? String(el.label) : "";
+      if (el.loot != null) {
+        el.loot = (Array.isArray(el.loot) ? el.loot : [el.loot]).map(lootEntry).filter(Boolean);
+        if (!el.loot.length) delete el.loot;
+        else {
+          if (!el.color) el.color = "yellow";
+          if (el.size == null) el.size = 0.8;
+          if (el.token) { warn(`${where}: a marker with loot can't also place a token; put carried loot in the token's inventory`); delete el.token; }
+        }
+      }
       el.x = num(el.x, 0); el.y = num(el.y, 0);
       if (!MARKER_COLORS[el.color] && !/^#[0-9a-f]{3,8}$/i.test(el.color || "")) el.color = "red";
       el.size = Math.max(0.5, num(el.size, 1));
@@ -231,6 +240,19 @@ function normalizeOne(list, el, warn, where) {
     }
   }
   return null;
+}
+
+// Loot on a marker: strings ("85 gp", "Potion of Healing | behind the loose brick") or { name, note }
+export function lootEntry(x) {
+  if (typeof x === "string") { const [name, ...note] = x.split("|"); x = { name, note: note.join("|") }; }
+  const name = String(x?.name ?? "").trim(), note = String(x?.note ?? x?.description ?? "").trim();
+  return name ? { name, ...(note ? { note } : {}) } : null;
+}
+// What a marker holds. Labels like "Loot: 85 gp, Potion of Healing" (before markers had a loot list) count too.
+export function markerLoot(m) {
+  if (m.loot?.length) return m.loot;
+  const t = /^loot:\s*(.+)$/i.exec(m.label || "");
+  return t && !m.token && !/see guide/i.test(t[1]) ? t[1].split(/,\s+/).map(lootEntry).filter(Boolean) : [];
 }
 
 export function markerColor(c) {

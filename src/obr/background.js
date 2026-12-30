@@ -4,7 +4,9 @@
 
 import OBR, { buildEffect } from "@owlbear-rodeo/sdk";
 import { animSksl } from "../anim.js";
-import { ANIM_KEY as ANIM, ROOM_ANIM_TOGGLE as ROOM_TOGGLE } from "./constants.js";
+import { ANIM_KEY as ANIM, ROOM_ANIM_TOGGLE as ROOM_TOGGLE, PLUGIN, LOOT_KEY, LOOT_WIN } from "./constants.js";
+import { INVENTORY } from "./loot.js";
+import { UNIT_KEY, DDB_LINK } from "../cards/model.js";
 const effects = new Map(); // parent id -> { id, key }
 let enabled = true;
 let unsubscribeItems = null;
@@ -75,7 +77,21 @@ async function readToggle() {
   enabled = (meta || {})[ROOM_TOGGLE] !== false;
 }
 
+// Right-click a loot marker, or a creature carrying something (not the party), then Loot
+async function lootMenu() {
+  const has = (key) => ({ key: ["metadata", key], value: undefined, operator: "!=" }), icon = new URL("loot.svg", location.href).href;
+  await OBR.contextMenu.create({
+    id: `${PLUGIN}/loot-menu`,
+    icons: [
+      { icon, label: "Loot", filter: { roles: ["GM"], every: [has(LOOT_KEY)], max: 1 } },
+      { icon, label: "Loot", filter: { roles: ["GM"], every: [{ key: "type", value: "IMAGE" }, has(INVENTORY), { key: ["metadata", DDB_LINK], value: undefined }, { key: ["metadata", UNIT_KEY, "side"], value: "party", operator: "!=" }], max: 1 } },
+    ],
+    onClick: (c, anchorElementId) => OBR.popover.open({ id: LOOT_WIN, url: new URL(`loot.html?id=${encodeURIComponent(c.items[0].id)}`, location.href).href, width: 300, height: 220, anchorElementId }),
+  });
+}
+
 OBR.onReady(async () => {
+  lootMenu().catch((e) => console.error("[battle-maps] loot menu", e));
   await readToggle();
   OBR.room.onMetadataChange(async (meta) => {
     const next = (meta || {})[ROOM_TOGGLE] !== false;
