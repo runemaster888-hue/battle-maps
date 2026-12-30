@@ -39,11 +39,15 @@ function finger(bones, talon) {
   return P(t.d, 'fill="url(#horn)" stroke="#2a1510" stroke-width="1.3" stroke-linejoin="round"') + P(line(t.c.slice(0, -3).map((q) => [q[0] - 0.8, q[1]])), 'fill="none" stroke="#fffbe8" stroke-opacity=".75" stroke-width=".9" stroke-linecap="round"')
     + P(f.d, 'fill="url(#steel)" stroke="#170507" stroke-width="1.6" stroke-linejoin="round"') + P(bands, 'fill="none" stroke="#1c0509" stroke-opacity=".75" stroke-width="1.1"') + P(line(f.c.slice(1, -1).map((q) => [q[0] - q[2] * 0.35, q[1] - q[2] * 0.2])), 'fill="none" stroke="#ffb27a" stroke-opacity=".38" stroke-width="1.5" stroke-linecap="round"');
 }
-// It reaches in from the right: three fingers over that side, the thumb round the other
-const CLAW = finger([[72, 115, 6], [89, 105, 6], [96.5, 89, 6.9], [96, 73, 4.9], [97, 59, 6.3], [91.5, 48, 4.3]], [[93, 50.5, 4.2], [86, 42, 3.5], [79, 40.5, 2.2], [71.5, 44.5, 0.2]])
-  + finger([[66, 116, 6], [79, 110, 5.6], [87, 99, 6.9], [85.5, 87, 4.6]], [[86, 89.5, 4.3], [82, 79, 3.6], [75, 73.5, 2.3], [65.5, 74, 0.2]])
-  + finger([[55, 117, 5.5], [64, 112, 5.4], [69, 103, 6.3], [67.5, 96, 4.2]], [[68, 98, 3.8], [65.5, 90, 3.1], [61, 86, 1.9], [54.5, 86, 0.2]])
-  + finger([[47, 117, 7], [29, 111, 6.4], [14.5, 101, 8.2], [9.5, 88, 5.6], [9, 79, 5.2]], [[8.8, 83, 5], [9.8, 70, 4.4], [16.5, 60, 3], [29, 55.5, 0.2]]);
+// The hand is behind the gem, so there are two layers: the palm and the backs of the fingers, in
+// the stone's shadow, and the fingertips that fold over its edge, each with a shadow on the stone.
+const behind = (pts) => { const { d } = limb(pts); return P(d, 'fill="url(#steel)" stroke="#170507" stroke-width="1.6" stroke-linejoin="round"') + P(d, 'fill="#120306" fill-opacity=".42"'); };
+const HAND = behind([[52, 90, 17], [52, 104, 16], [55, 118, 13], [57, 131, 14]]) + behind([[46, 104, 9], [27, 99, 9], [12, 87, 7.5], [7, 72, 6]]) + behind([[58, 108, 7], [74, 101, 6.2], [89, 90, 6.8], [93.5, 78, 5.2]]) + behind([[80, 60, 6], [92, 48, 6], [97, 37, 5.4]]) + behind([[62, 20, 6], [65, 4, 5.4]]);
+const tip = (joint, talon) => `<path d="${limb(talon).d}" fill="#000" fill-opacity=".38" transform="translate(1.6 3)"/><path d="${limb(joint).d}" fill="#000" fill-opacity=".3" transform="translate(1.2 2.4)"/>${finger(joint, talon)}`;
+const CLAW = tip([[66.5, 1.4, 2.6], [66, 3.6, 5.5], [64.5, 9, 5.8], [62.5, 14.5, 4.2]], [[63, 13, 3.9], [61, 20, 3.2], [57.5, 25.5, 1.9], [52, 29, 0.2]])
+  + tip([[99.6, 35.6, 2.8], [97.6, 36, 5.6], [91.5, 38, 6], [86, 40, 4.4]], [[87.5, 39.5, 4.1], [81, 41, 3.4], [75.5, 44, 2], [70.5, 49, 0.2]])
+  + tip([[95.5, 79, 2.8], [93.4, 78, 5.8], [87, 75.5, 6.2], [80.5, 74, 4.6]], [[82, 74.3, 4.2], [75.5, 73, 3.4], [69.5, 73.8, 2], [63.5, 77.5, 0.2]])
+  + tip([[3.6, 74, 3.2], [6, 73, 6.6], [12.8, 69.5, 7.2], [19.8, 66, 5.4]], [[18.2, 66.8, 5], [25.5, 63, 4.1], [31.5, 62.3, 2.4], [37.5, 65.5, 0.2]]);
 
 export const SKINS = {
   steel: {
@@ -61,7 +65,7 @@ export const SKINS = {
   dragon: {
     name: "Dragon",
     defs: tile("dragon", 66, 49) + grad("horn", [[0, "#7d5a34"], [0.4, "#dcc593"], [1, "#fff6da"]], 'x1="1" y1="1" x2="0" y2="0"') + grad("gold", [[0, "#ffe3a0"], [0.5, "#d98a24"], [1, "#6a300d"]]),
-    rim: poly(GEM), inner: poly(TABLE), back: P("M36 130Q32 112 46 92H88Q94 108 84 130Z", 'fill="url(#steel)" stroke="#170507" stroke-width="1.6"'),
+    rim: poly(GEM), inner: poly(TABLE), back: HAND,
     front: facets, // one colour of gem each, by place in the party
     over: P(poly([TABLE[11], TABLE[0], [44, 15], [29, 42], [19.8, 40]]), 'fill="#fff" fill-opacity=".16"') + CLAW,
     n: 92, cond: [89, 20], grow: 1.055,
