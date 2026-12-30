@@ -14,7 +14,7 @@ FINGERS = [
   dict(b=[(60, 78, -27, 9.5), (80, 86, -28, 7.6), (94.5, 84, -15, 6.9), (94, 81, 1, 6.2), (87, 77.6, 10, 5.0)], t=[(86.4, 77.4, 10.5), (78.6, 74.6, 15.2), (72, 75.6, 14.6), (67.6, 80.6, 11)], r=4.2),
   dict(b=[(44, 86, -26, 11), (22, 93, -26, 9.2), (9.6, 81, -14, 8.0), (9.4, 75, 2, 7.2), (16.4, 70, 10.5, 5.9)], t=[(17, 69.6, 11), (25.4, 65, 16), (32.6, 65, 15.4), (37.4, 70.5, 11)], r=4.9),
 ]
-ARM = [(52, 78, -29, 19), (54, 100, -27, 15), (57, 120, -22, 13.5), (59, 145, -18, 15)]
+PALM = [(52, 64, -29, 17), (52, 72, -29, 17), (52, 79, -29, 15)]  # all hidden by the gem: no arm shows
 CURL = v(52, 54, -6)  # fingers bend round this
 def spline(P, n):
     P = [P[0], *P, P[-1]]; out = []
@@ -28,7 +28,7 @@ for i, f in enumerate(FINGERS):
     for k, q in enumerate(fine): u = (k % 5) / 5; rad.append(q[3] * (1 - 0.15 * np.sin(np.pi * u)))  # waisted between knuckles
     CHAINS.append((pts, rad, 0, i)); tl = spline(f["t"], 5)
     CHAINS.append((tl, [max(0.12, f["r"] * (1 - k / (len(tl) - 1)) ** 0.8) for k in range(len(tl))], 1, i))
-arm = spline(ARM, 4); CHAINS.append(([q[:3] for q in arm], [q[3] for q in arm], 2, 9))
+arm = spline(PALM, 4); CHAINS.append(([q[:3] for q in arm], [q[3] for q in arm], 2, 9))
 def smin(a, b, k): h = np.clip(.5 + .5 * (b - a) / k, 0, 1); return b * (1 - h) + a * h - k * h * (1 - h)
 def chain(p, pts, rad):  # distance, length along, axis point, radius there
     best = np.full(len(p), 1e9, F); s = np.zeros(len(p), F); ax = np.zeros_like(p); rr = np.zeros(len(p), F); run = 0.
@@ -94,7 +94,7 @@ def outline(a, w):  # a thin dark line like the rest of the art
     o = np.zeros_like(a); o[..., 3] = g; o[..., :3] = C("14040a") * g[..., None]; return a + o * (1 - a[..., 3:])
 GEM = [(x, 8 + (y - 4) * .957) for x, y in [(37, 4), (67, 4), (85, 15), (94, 36), (92, 61), (81, 83), (65, 97), (39, 97), (23, 83), (12, 61), (10, 36), (19, 15)]]
 def save(a, name): a = np.clip(a, 0, 1); rgb = np.where(a[..., 3:] > 0, a[..., :3] / np.maximum(a[..., 3:], 1e-4), 0); Image.fromarray((np.dstack([rgb, a[..., 3]]) * 255 + .5).astype("uint8"), "RGBA").save(OUT + name, quality=88, alpha_quality=92, method=6)
-b, f = outline(down(rgba), 5), outline(down(front), 5); b[122 * S:] = 0  # the arm ends behind the name plate
+b, f = outline(down(rgba), 5), outline(down(front), 5)
 g = Image.new("L", (104 * S, 136 * S)); ImageDraw.Draw(g).polygon([(x * S, y * S) for x, y in GEM], 255); inside = np.asarray(g, F) / 255
 m = Image.fromarray((f[..., 3] * 255).astype("uint8")); s1 = np.asarray(m.filter(ImageFilter.GaussianBlur(5)), F) / 255; s2 = np.asarray(m.filter(ImageFilter.GaussianBlur(2.4)), F) / 255
 shade = np.clip(.55 * np.roll(s1, (13, 7), (0, 1)) + .4 * np.roll(s2, (5, 3), (0, 1)), 0, .75) * inside
