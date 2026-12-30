@@ -11,7 +11,7 @@ export const light = (shape, id) => {
   return `<g class="flow">${L.map(([w, c, o, d]) => shape.replace("{}", `fill="none" stroke="${c}" stroke-width="${w}" stroke-opacity="${o}" stroke-linejoin="round" pathLength="100"${d ? ` stroke-dasharray="${d} ${50 - d}" style="--o:${d}px"` : ""}`)).join("")}</g>`;
 };
 const cut = (s, n) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s);
-export function shield(u, { turn, gm, theme }) {
+export function shield(u, { turn, gm, theme, i = 0 }) {
   const id = `s${u.id.replace(/[^a-z0-9]/gi, "")}`, f = u.maxHp ? Math.max(0, Math.min(1, u.hp / u.maxHp)) : 0, down = !u.hp, col = down || bloodied(u) ? "var(--bad)" : "var(--good)";
   const fx = [...u.conds.map((c) => c.n + (c.r ? ` (${c.r} rounds)` : "")), u.conc && `Concentrating: ${u.conc}`].filter(Boolean), glow = u.conds.length ? motifFor(u.conds[0].n)[1] : "";
   const label = `${u.name}: AC ${u.ac}, ${u.hp} of ${u.maxHp} HP${u.temp ? `, ${u.temp} temporary` : ""}${fx.length ? `. ${fx.join(", ")}` : ""}`;
@@ -19,8 +19,8 @@ export function shield(u, { turn, gm, theme }) {
   return `<button class="shield ${down ? "down" : ""} ${turn ? "turn" : ""}" data-id="${esc(u.id)}" title="${esc(label)}" aria-label="${esc(label)}" ${gm ? "" : 'tabindex="-1"'}><svg viewBox="0 0 104 136" aria-hidden="true">
    <defs><clipPath id="${id}a"><path d="${k.inner}"/></clipPath><clipPath id="${id}h"><rect x="0" y="${(8 + 96 * (1 - f)).toFixed(1)}" width="104" height="110"/></clipPath></defs>
    ${glow ? rim(`fill="none" stroke="${glow}" stroke-width="8" stroke-linejoin="round" opacity=".9"`) : ""}
-   ${k.back}${turn ? light(`<path d="${k.rim}" transform="translate(52 56) scale(1.075) translate(-52 -56)" {}/>`, theme) : ""}
-   ${rim('fill="url(#steel)" stroke="#15181d" stroke-width="1.5"')}${k === skin("steel") ? "" : rim('fill="url(#shade)"')}${k.front}
+   ${k.back}${turn ? light(`<path d="${k.rim}" transform="translate(52 56) scale(${k.grow || 1.075}) translate(-52 -56)" {}/>`, theme) : ""}
+   ${rim('fill="url(#steel)" stroke="#15181d" stroke-width="1.5"')}${k === skin("steel") ? "" : rim('fill="url(#shade)"')}${typeof k.front === "function" ? k.front(i) : k.front}
    <path d="${k.inner}" fill="var(--ground)" stroke="#0d0f13" stroke-width="7.5"/>
    ${u.img ? `<image href="${esc(u.img)}" x="15" y="13" width="74" height="86" preserveAspectRatio="xMidYMid slice" clip-path="url(#${id}a)"/>` : ""}
    <path d="${k.inner}" fill="none" stroke="${col}" stroke-width="5" clip-path="url(#${id}h)"/>

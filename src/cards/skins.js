@@ -9,6 +9,39 @@ const LEAF = "M0 0C3 -7 12 -9 19 -3C14 5 5 6 0 0Z", leaf = (x, y, r, s, c) => `<
 const bell = (x, y, r) => `<g transform="translate(${x} ${y}) rotate(${r})">${P("M0 0C-4 2 -4 8 -5.5 11Q-3 9.5 -1.7 11.5Q0 9.5 1.7 11.5Q3 9.5 5.5 11C4 8 4 2 0 0Z", 'fill="url(#bell)" stroke="#4c1f45" stroke-width=".7"')}</g>`;
 const rivets = (l, r) => l.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="url(#rivet)" stroke="#15181d" stroke-width=".6"/>`).join("");
 
+// ---- the dragon's hoard: a cut gem per party member, held in a claw
+const GEM = [[37, 4], [67, 4], [85, 15], [94, 36], [92, 61], [81, 83], [65, 97], [39, 97], [23, 83], [12, 61], [10, 36], [19, 15]].map(([x, y]) => [x, 8 + (y - 4) * 0.957]), poly = (l) => `M${l.map((q) => q.map((v) => +v.toFixed(1)).join(" ")).join("L")}Z`;
+const TABLE = GEM.map(([x, y]) => [52 + (x - 52) * 0.745, 52.5 + (y - 52.5) * 0.745]);
+const GEMS = [[38, 98, 224], [22, 158, 92], [142, 70, 214], [232, 150, 24], [214, 30, 66], [24, 172, 190], [232, 92, 160], [170, 190, 214]];
+// Every facet is lit by the way it faces, light from the top left, with a few that catch it
+function facets(i) {
+  const base = GEMS[i % GEMS.length], n = GEM.length, mix = (k) => `rgb(${base.map((v) => Math.round(k > 0 ? v + (255 - v) * k : v * (1 + k))).join()})`;
+  const face = (l, extra) => { const x = l.reduce((a, q) => a + q[0], 0) / l.length - 52, y = l.reduce((a, q) => a + q[1], 0) / l.length - 52.5, d = Math.hypot(x, y) || 1; return `<path d="${poly(l)}" fill="${mix(Math.max(-0.68, Math.min(0.8, (-0.55 * x - 0.83 * y) / d * 0.5 + extra)))}" stroke="#fff" stroke-opacity=".22" stroke-width=".5" stroke-linejoin="round"/>`; };
+  let out = "";
+  GEM.forEach((a, k) => {
+    const b = GEM[(k + 1) % n], c = TABLE[k], d = TABLE[(k + 1) % n], m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], q = [(c[0] + d[0]) / 2, (c[1] + d[1]) / 2], e = [(m[0] + q[0]) / 2, (m[1] + q[1]) / 2];
+    out += face([a, m, e], 0.16) + face([m, b, e], -0.12) + face([a, e, c], -0.2) + face([b, d, e], 0.1) + face([c, e, d], k % 3 === 1 ? 0.42 : 0.02);
+  });
+  return out;
+}
+// A finger or talon: a smooth tube through [x, y, half-width] points
+function limb(pts) {
+  const P4 = [pts[0], ...pts, pts[pts.length - 1]], c = [];
+  for (let i = 1; i < P4.length - 2; i++) for (let t = 0; t < 1; t += 0.125) c.push([0, 1, 2].map((k) => { const [a, b, d, e] = [P4[i - 1][k], P4[i][k], P4[i + 1][k], P4[i + 2][k]]; return 0.5 * (2 * b + (d - a) * t + (2 * a - 5 * b + 4 * d - e) * t * t + (3 * b - a - 3 * d + e) * t ** 3); }));
+  c.push(pts[pts.length - 1]);
+  const side = (s) => c.map((q, i) => { const a = c[Math.max(0, i - 1)], b = c[Math.min(c.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, w = Math.max(0, q[2]); return [q[0] - s * (b[1] - a[1]) / l * w, q[1] + s * (b[0] - a[0]) / l * w]; });
+  return { d: poly([...side(1), ...side(-1).reverse()]), l: side(1), r: side(-1), c };
+}
+function finger(bones, talon) {
+  const f = limb(bones), t = limb(talon), line = (l) => `M${l.map((q) => `${q[0].toFixed(1)} ${q[1].toFixed(1)}`).join("L")}`;
+  // broad belly scales across the finger
+  let bands = ""; for (let i = 3; i < f.c.length - 1; i += 3) { const a = f.l[i], b = f.r[i], m = f.c[Math.min(f.c.length - 1, i + 2)]; bands += `M${a[0].toFixed(1)} ${a[1].toFixed(1)}Q${m[0].toFixed(1)} ${m[1].toFixed(1)} ${b[0].toFixed(1)} ${b[1].toFixed(1)}`; }
+  return P(t.d, 'fill="url(#horn)" stroke="#2a1510" stroke-width="1.3" stroke-linejoin="round"') + P(line(t.c.slice(0, -3).map((q) => [q[0] - 0.8, q[1]])), 'fill="none" stroke="#fffbe8" stroke-opacity=".75" stroke-width=".9" stroke-linecap="round"')
+    + P(f.d, 'fill="url(#steel)" stroke="#170507" stroke-width="1.6" stroke-linejoin="round"') + P(bands, 'fill="none" stroke="#1c0509" stroke-opacity=".75" stroke-width="1.1"') + P(line(f.c.slice(1, -1).map((q) => [q[0] - q[2] * 0.35, q[1] - q[2] * 0.2])), 'fill="none" stroke="#ffb27a" stroke-opacity=".38" stroke-width="1.5" stroke-linecap="round"');
+}
+const CLAW = both(finger([[45, 114, 6], [29, 109, 5.2], [15, 98, 7.2], [9.5, 87, 4.7], [7.3, 76, 6.3], [9.3, 64, 4.1]], [[9.2, 67, 4], [10.5, 55, 3.6], [16.5, 45, 2.4], [26.5, 40, 0.2]]))
+  + both(finger([[47, 114, 5.5], [37, 109, 5], [30.5, 101, 6.4], [28.8, 93, 4.2]], [[29, 95, 3.9], [27.6, 86, 3.2], [29, 78, 2], [33.5, 71, 0.2]]));
+
 export const SKINS = {
   steel: {
     name: "Steel",
@@ -25,12 +58,11 @@ export const SKINS = {
   dragon: {
     name: "Dragon",
     defs: tile("dragon", 66, 49) + grad("horn", [[0, "#7d5a34"], [0.4, "#dcc593"], [1, "#fff6da"]], 'x1="1" y1="1" x2="0" y2="0"') + grad("gold", [[0, "#ffe3a0"], [0.5, "#d98a24"], [1, "#6a300d"]]),
-    rim: "M11 22Q30 15 44 21L52 12L60 21Q74 15 93 22V58C93 85 73 99 52 110C31 99 11 85 11 58Z", inner: "M21 30Q36 25 52 30Q68 25 83 30V58C83 78 67 89 52 98C37 89 21 78 21 58Z",
-    back: both(P("M34 24C20 25 3 20 4 1C10 11 20 13 33 14Z", 'fill="url(#horn)" stroke="#2a1510" stroke-width="1.3" stroke-linejoin="round"') + P("M9 13Q13 12 14 9M15 18Q19 16 19 12M22 21Q25 18 25 14", 'fill="none" stroke="#5a3a20" stroke-opacity=".7" stroke-width="1.1"')),
-    front: both(P("M9 70C19 67 28 73 31 84C24 80 17 81 13 80Z", 'fill="url(#horn)" stroke="#2a1510" stroke-width="1.2" stroke-linejoin="round"') + P("M17 87C26 84 35 89 39 99C32 96 26 97 23 95Z", 'fill="url(#horn)" stroke="#2a1510" stroke-width="1.2" stroke-linejoin="round"')),
-    over: P("M52 15L58 24L52 34L46 24Z", 'fill="url(#gold)" stroke="#1f0a08" stroke-width="1.4" stroke-linejoin="round"') + P("M52 19V29", 'stroke="#1a0705" stroke-width="2" stroke-linecap="round"'),
-    n: 93, cond: [89, 40],
-    ac: { x: 16, y: 50, svg: P("M2 32Q16 26 30 32C31 46 27 56 16 64C5 56 1 46 2 32Z", 'fill="url(#gold)" stroke="#1f0a08" stroke-width="1.5"') + P("M5 35Q16 30 27 35C27.5 46 24 54 16 60C8 54 4.5 46 5 35Z", 'fill="#1f0d0f"') },
+    rim: poly(GEM), inner: poly(TABLE), back: P("M32 130Q34 112 28 98H76Q70 112 72 130Z", 'fill="url(#steel)" stroke="#170507" stroke-width="1.6"'),
+    front: facets, // one colour of gem each, by place in the party
+    over: P(poly([TABLE[11], TABLE[0], [44, 15], [29, 42], [19.8, 40]]), 'fill="#fff" fill-opacity=".16"') + CLAW,
+    n: 92, cond: [89, 20], grow: 1.055,
+    ac: { x: 16, y: 21, svg: `<g transform="translate(0 -29)">${P("M2 32Q16 26 30 32C31 46 27 56 16 64C5 56 1 46 2 32Z", 'fill="url(#gold)" stroke="#1f0a08" stroke-width="1.5"')}${P("M5 35Q16 30 27 35C27.5 46 24 54 16 60C8 54 4.5 46 5 35Z", 'fill="#1f0d0f"')}</g>` },
     plate: P("M2 122L10 111H94L102 122L94 133H10Z", 'fill="#2a1114" stroke="url(#gold)" stroke-width="2" stroke-linejoin="round"'),
     flag: "M4 2H76V60Q66 60 63 75Q53 65 40 82Q27 65 17 75Q14 60 4 60Z", fin: "M10 6H70V54Q61 56 58 65Q49 58 40 70Q31 58 22 65Q19 56 10 54Z", flagOver: `${P("M0 0C8 2 13 8 13 17C8 11 4 10 1 11Z", 'fill="url(#horn)" stroke="#2a1510" stroke-width="1.1" stroke-linejoin="round"')}<g transform="translate(80 0) scale(-1 1)">${P("M0 0C8 2 13 8 13 17C8 11 4 10 1 11Z", 'fill="url(#horn)" stroke="#2a1510" stroke-width="1.1" stroke-linejoin="round"')}</g>`,
     line: ["#ff3d00", "#ff7a1a", "#ff5a10", "#ff8a30", [255, 140, 50], [255, 240, 190]], turn: "#ff9238",

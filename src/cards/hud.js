@@ -29,7 +29,7 @@ function draw() {
   }
   $("hud").innerHTML = mode === "boss"
     ? st.bosses.map((u) => `<div class="bossbar"><b>${esc(u.name)}</b><span>${S.bossNums === false ? "" : role === "GM" || S.enemyHp === "numbers" ? `${u.hp} / ${u.maxHp}` : !u.hp ? "Down" : bloodied(u) ? "Bloodied" : ""}</span>${bar(u)}<small>${esc(tags(u))}</small></div>`).join("")
-    : shieldDefs(S.myTheme) + st.party.map((u) => shield(u, { turn: battle.on && battle.turn === u.id, gm: role === "GM", theme: S.myTheme })).join("");
+    : shieldDefs(S.myTheme) + st.party.map((u, i) => shield(u, { i, turn: battle.on && battle.turn === u.id, gm: role === "GM", theme: S.myTheme })).join("");
   $("hud").className = mode === "party" && (S.mySide === "TOP" || S.mySide === "BOTTOM") ? "flat" : "";
 }
 document.addEventListener("click", (e) => { const b = e.target.closest(".shield"); if (b && role === "GM") showCard(b.dataset.id); });
