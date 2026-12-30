@@ -16,7 +16,7 @@ async function store(mode, fn) {
   try { return await new Promise((res, rej) => { const t = db.transaction(STORE, mode), q = fn(t.objectStore(STORE)); t.oncomplete = () => res(q?.result); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error); }); }
   finally { db.close(); }
 }
-export const listBooks = () => (typeof indexedDB === "undefined" ? Promise.resolve([]) : store("readonly", (s) => s.getAll()).catch(() => []));
+export const listBooks = () => (typeof indexedDB === "undefined" ? Promise.resolve([]) : store("readonly", (s) => s.getAll()).then((l) => l.map(tidyBook)).catch(() => []));
 export const removeBook = (key) => store("readwrite", (s) => s.delete(key));
 
 const SIZE = { T: "tiny", S: "small", M: "medium", L: "large", H: "huge", G: "gargantuan" };
@@ -28,6 +28,17 @@ const nice = (s) => String(s).replace(/(^|[\s(,])([a-z])/g, (m, a, b) => a + b.t
 // "Source:	Monster Manual (2025) p. 12, …" at the end of a text
 const sourceOf = (s) => untag((/(?:^|\n)\s*Source:\s*([^\n]+)/i.exec(s) || [])[1] || "").replace(/,?\s*p\.?\s*\d.*$/i, "").trim();
 const unsource = (s) => s.replace(/\n*\s*(?:^|\n)\s*Source:[\s\S]*$/i, "").trim();
+// Book names as shown and filtered by: one spelling each
+const bookLabel = (s) => String(s || "").replace(/\s*\(third party\)/i, "").replace(/[,;\s]+$/, "").replace(/^Arcane Unleashed$/, "Arcana Unleashed");
+const TYPES = ["aberration", "beast", "celestial", "construct", "dragon", "elemental", "fey", "fiend", "giant", "humanoid", "monstrosity", "ooze", "plant", "undead"];
+// Files list "Small or Medium" creatures as Small, but give them Medium's d8 hit dice (truly Small ones have d6).
+// Types can be untidy too: "or small undead", "plants", "swarm of tiny fey".
+function tidyMonster(m) {
+  const type = String(m.type || "").replace(/\s+/g, " ").replace(/[,(].*$/, "").trim(), known = /^(?:or |swarm )|s$/.test(type) && TYPES.find((t) => new RegExp(`\\b${t}s?\\b`).test(type));
+  return { ...m, type: known || type, size: m.size === "small" && /^\d+d8\b/i.test(m.hitDice || "") ? "medium" : m.size, bookName: bookLabel(m.bookName) };
+}
+// Applied on every read, so files loaded before an update benefit without loading them again
+const tidyBook = (b) => ({ ...b, monsters: (b.monsters || []).map(tidyMonster), spells: (b.spells || []).map((s) => ({ ...s, bookName: bookLabel(s.bookName) })), items: (b.items || []).map((i) => ({ ...i, src: bookLabel(i.src) })) });
 const DROP = /^(?:proficiency bonus|treasure|size)$/i;
 
 export function parseFightClub(xml, fileName = "Imported") {
@@ -97,10 +108,16 @@ export function parseFightClub(xml, fileName = "Imported") {
       components: one(s, "components"), duration: dur.replace(/^concentration,?\s*(up to\s*)?/i, ""), concentration: /concentration/i.test(dur), ritual: /^y/i.test(one(s, "ritual")), save: "", attack: false, damage: "", damageTypes: "", desc, higher, ...(old ? { old } : {}),
     });
   }
-  // items: just enough to find them by name and rarity
-  for (const i of top("item")) { const raw = one(i, "name"), name = untag(raw); if (name) items.push({ name, detail: untag(one(i, "detail")), magic: /^y/i.test(one(i, "magic")), src: sourceOf(txt(i)), ...(mixed && !newRules(raw) ? { old: true } : {}) }); }
+  const dmgType = { S: "slashing", P: "piercing", B: "bludgeoning", A: "acid", C: "cold", F: "fire", FC: "force", L: "lightning", N: "necrotic", PS: "poison", PY: "psychic", R: "radiant", T: "thunder" };
+  const itemKind = (t) => (/^(?:M|R|A)$/.test(t) ? "weapon" : /^(?:LA|MA|HA|S)$/.test(t) ? "armor" : "gear");
+  const itemText = (i) => {
+    const d1 = one(i, "dmg1"), d2 = one(i, "dmg2"), ac = one(i, "ac"), dt = dmgType[one(i, "dmgtype").toUpperCase()] || "";
+    const head = [d1 && `${d1}${d2 && d2 !== d1 ? ` (${d2} two-handed)` : ""} ${dt}`.trim() + " damage.", one(i, "range") && `Range ${one(i, "range")}.`, ac && `AC ${ac}.`].filter(Boolean).join(" ");
+    return [head, unsource(txt(i))].filter(Boolean).join(" ");
+  };
+  for (const i of top("item")) { const raw = one(i, "name"), name = untag(raw); if (name) items.push({ name, detail: untag(one(i, "detail")), magic: /^y/i.test(one(i, "magic")), kind: itemKind(one(i, "type").toUpperCase()), desc: itemText(i), src: sourceOf(txt(i)), ...(mixed && !newRules(raw) ? { old: true } : {}) }); }
   if (!monsters.length && !spells.length && !items.length) throw new Error(`${fileName} has no monsters, spells or items in it.`);
-  return { monsters, spells, items };
+  return tidyBook({ monsters, spells, items });
 }
 export async function importFile(file) {
   const name = file.name.replace(/\.xml$/i, ""), b = parseFightClub(await file.text(), name);

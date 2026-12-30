@@ -62,6 +62,8 @@ button.linkish { background: none; border: none; padding: 0; color: var(--accent
 .rules-bar .rules-book { flex: 0 1 260px; min-width: 180px; }
 .rules-bar .rules-q { flex: 1 1 200px; }
 .rules-bar select { width: auto; }
+.rules-bar .rules-src { flex: 0 1 220px; min-width: 150px; }
+.rr-src { display: block; opacity: .75; }
 .rules-main { display: grid; grid-template-columns: minmax(220px, 34%) 1fr; gap: 10px; height: min(62vh, 620px); }
 .rules-list { overflow-y: auto; display: flex; flex-direction: column; gap: 2px; padding-right: 4px; }
 .rules-row { display: flex; gap: 6px; align-items: flex-start; text-align: left; padding: 5px 7px; border-radius: 6px; background: transparent; border: 1px solid transparent; cursor: pointer; flex-direction: row; white-space: normal; }

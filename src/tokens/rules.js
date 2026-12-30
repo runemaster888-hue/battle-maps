@@ -300,10 +300,17 @@ export function findMonster(monsters, name) {
 
 // Monsters from the Fight Club files the GM loaded in Battle Cards (kept in this browser)
 export const LOADED = { key: "fightclub", name: "Your Fight Club files", short: "Your files" };
+// An item in the shape the gear picker uses. Files loaded before 1.4.0 kept no item text (desc is undefined).
+export function loadedItem(i) {
+  const d = String(i.detail || ""), rarity = (/\b(artifact|legendary|very rare|uncommon|common|rare)\b/i.exec(d) || [])[1]?.toLowerCase() || "";
+  const magic = i.magic || (!!rarity && rarity !== "common");
+  return { name: i.name, bookName: i.src || "", kind: magic ? "magic" : i.kind || "gear", rarity: magic ? rarity : "", attune: magic && /attunement/i.test(d), desc: i.desc || "", noText: i.desc === undefined };
+}
 export async function loadLoaded() {
   const books = await listBooks();
   const byAge = (old) => books.flatMap((b) => b.monsters.filter((m) => !!m.old === old));
-  return { monsters: [...byAge(false), ...byAge(true)], spells: books.flatMap((b) => b.spells) };
+  const items = books.flatMap((b) => b.items || []).map(loadedItem);
+  return { monsters: [...byAge(false), ...byAge(true)], spells: books.flatMap((b) => b.spells), items, files: books.length };
 }
 
 async function monstersOf(book, base) {

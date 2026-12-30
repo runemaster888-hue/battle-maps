@@ -126,7 +126,9 @@ picture** frames your own art instead (drag to move, scroll to zoom).
   and CR, read the stat block, then **New token** makes a token with the full Forge sheet and a
   matching look; **Monster…** on the sheet fills an existing token instead. **+ From rules** on
   each sheet list adds traits, actions, reactions, legendary actions, spells (filter by level and
-  class) or gear (weapons, armour, magic items) from the same books. Claude can also name an
+  class) or gear (weapons, armour, magic items) from the same books. **Your Fight Club files**
+  (loaded in Battle Cards) are in the book list too, for monsters, spells and gear, with a second
+  menu to narrow them to one of your books. Claude can also name an
   SRD monster on a token (`"monster": "Cultist Fanatic"`) and the sheet is filled on import.
 - **From Claude:** maps Claude writes include their tokens, with stats from the guide's stat
   blocks, and each enemy marker names its token and how many. Importing the map adds them to

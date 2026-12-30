@@ -53,8 +53,8 @@ function modal(titleText, body, buttons, cls = "") {
 // Which books offer a kind of content
 function booksFor(kind) {
   const included = BUNDLED.map((b) => ({ ...b, live: false }));
-  if (kind === "items") return { included, online: [] };
   included.push({ ...LOADED, live: false });
+  if (kind === "items") return { included, online: [] };
   return { included, online: (kind === "spells" ? LIVE_SPELLS : LIVE).map((b) => ({ ...b, live: true })) };
 }
 function bookSelect(kind, value, onChange) {
@@ -63,6 +63,18 @@ function bookSelect(kind, value, onChange) {
   s.append(h("optgroup", { label: "Included" }, included.map((b) => h("option", { value: b.key, selected: b.key === value }, b.name))));
   if (online.length) s.append(h("optgroup", { label: "Online, from Open5e" }, online.map((b) => h("option", { value: b.key, selected: b.key === value }, `${b.name} (${b.publisher})`))));
   return s;
+}
+const isLocal = (key) => key === LOADED.key || BUNDLED.some((b) => b.key === key);
+const loadError = (key, e) => `${e.message || e}${isLocal(key) ? "" : " Open5e may be busy or unreachable; the included SRD books still work."}`;
+const NO_FILES = "No Fight Club files loaded in this browser yet. Load one in Battle Cards: Library, then “Your Fight Club files”.";
+// "Your Fight Club files" can hold many books at once: a second menu narrows to one of them.
+// Hidden when there's only one book to choose.
+function sourceFilter(sel, list, value) {
+  const names = [...new Set(list.map((x) => x.bookName).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  sel.innerHTML = "";
+  sel.append(h("option", { value: "" }, "All my books"), ...names.map((n) => h("option", { value: n, selected: n === value }, n)));
+  sel.style.display = names.length > 1 ? "" : "none";
+  return names.length > 1 && names.includes(value) ? value : "";
 }
 const bookInfo = (key) => [...BUNDLED, LOADED, ...LIVE, ...LIVE_SPELLS].find((b) => b.key === key);
 
@@ -121,8 +133,9 @@ export function statBlock(m) {
 export function monsterBrowser({ onNew, onFill, drawThumb, fill = false } = {}) {
   let book = getPref(BOOK_KEY, "srd-2024");
   if (!bookInfo(book) || LIVE_SPELLS.some((b) => b.key === book && !LIVE.some((x) => x.key === book))) book = "srd-2024";
-  let data = null, chosen = null, typeVal = "", crVal = "", gen = 0;
+  let data = null, chosen = null, typeVal = "", crVal = "", srcVal = "", gen = 0;
   const search = h("input", { placeholder: "Search monsters (name, type)…", class: "rules-q" });
+  const srcSel = h("select", { class: "rules-src", title: "Which of your books", style: "display:none" });
   const typeSel = h("select", {});
   const crSel = h("select", {}, CR_RANGES.map(([v, l]) => h("option", { value: v }, l)));
   const list = h("div", { class: "rules-list" });
@@ -140,6 +153,7 @@ export function monsterBrowser({ onNew, onFill, drawThumb, fill = false } = {}) 
     const q = search.value.trim().toLowerCase();
     const [lo, hi] = crVal ? crVal.split("-").map(Number) : [null, null];
     return (data?.monsters || []).filter((m) => {
+      if (srcVal && m.bookName !== srcVal) return false;
       if (typeVal && m.type !== typeVal) return false;
       if (lo != null) { const c = crNumber(m.cr); if (c == null || c < lo || c > hi + 0.99) return false; }
       if (!q) return true;
@@ -162,9 +176,10 @@ export function monsterBrowser({ onNew, onFill, drawThumb, fill = false } = {}) 
     const shown = all.slice(0, 300);
     for (const m of shown) {
       list.append(h("button", { class: "rules-row", "data-key": m.key, onclick: () => showPreview(m) },
-        h("span", { class: "rr-name" }, m.name), h("small", {}, `CR ${m.cr} · ${title(m.size)} ${m.type}`)));
+        h("span", { class: "rr-name" }, m.name), h("small", {}, `${m.cr === "" ? "No CR" : `CR ${m.cr}`} · ${title(m.size)} ${m.type}`,
+          book === LOADED.key && m.bookName && !srcVal ? h("span", { class: "rr-src" }, m.bookName) : null)));
     }
-    if (!all.length) list.append(h("p", { class: "help" }, "No monsters match."));
+    if (!all.length) list.append(h("p", { class: "help" }, data?.files === 0 ? NO_FILES : "No monsters match."));
     else if (all.length > shown.length) list.append(h("p", { class: "help" }, `${all.length - shown.length} more; narrow the search.`));
   };
   const open = async () => {
@@ -176,23 +191,26 @@ export function monsterBrowser({ onNew, onFill, drawThumb, fill = false } = {}) 
     preview.innerHTML = "";
     preview.append(h("p", { class: "help" }, "Pick a monster to see its stat block."));
     const info = bookInfo(book);
-    const msg = h("p", { class: "help" }, `Loading ${info?.name || book}${BUNDLED.some((b) => b.key === book) ? "" : " from Open5e"}…`);
+    const msg = h("p", { class: "help" }, `Loading ${info?.name || book}${isLocal(book) ? "" : " from Open5e"}…`);
     list.append(msg);
     ui?.setButtons(buttons());
     try {
       data = await loadBook(book, "monsters", (n, total) => { if (g === gen) msg.textContent = `Loading ${info?.name} from Open5e… ${n}/${total}`; });
       if (g !== gen) return;
+      srcVal = sourceFilter(srcSel, book === LOADED.key ? data.monsters : [], srcVal);
       fillTypes();
+      if (!typeSel.value) typeVal = "";
       fillList();
     } catch (e) {
       if (g !== gen) return;
       data = null;
       list.innerHTML = "";
-      list.append(h("p", { class: "help error" }, `${e.message || e} ${BUNDLED.some((b) => b.key === book) ? "" : "Open5e may be busy or unreachable; the included SRD books still work."}`));
+      list.append(h("p", { class: "help error" }, loadError(book, e)));
     }
   };
   let tm = 0;
   search.addEventListener("input", () => { clearTimeout(tm); tm = setTimeout(fillList, 150); });
+  srcSel.addEventListener("change", () => { srcVal = srcSel.value; fillList(); });
   typeSel.addEventListener("change", () => { typeVal = typeSel.value; fillList(); });
   crSel.addEventListener("change", () => { crVal = crSel.value; fillList(); });
 
@@ -203,7 +221,7 @@ export function monsterBrowser({ onNew, onFill, drawThumb, fill = false } = {}) 
     onNew ? ["New token", () => { onNew(chosen); }, fill ? "" : "primary", !chosen] : null,
   ].filter(Boolean);
   const body = h("div", { class: "rules" },
-    h("div", { class: "rules-bar" }, bookSel, search, typeSel, crSel),
+    h("div", { class: "rules-bar" }, bookSel, srcSel, search, typeSel, crSel),
     h("div", { class: "rules-main" }, list, preview),
     creditBox);
   const ui = modal(fill ? "Fill sheet from a monster" : "Token from a monster", body, buttons(), "wide");
@@ -215,13 +233,13 @@ export function monsterBrowser({ onNew, onFill, drawThumb, fill = false } = {}) 
 
 function entriesFrom(data, list) {
   if (list === "spells") {
-    return (data.spells || []).map((sp) => ({ key: sp.key, name: sp.name, sub: `${sp.level === 0 ? "Cantrip" : `Level ${sp.level}`} ${sp.school}${sp.classes ? ` · ${sp.classes}` : ""}`,
+    return (data.spells || []).map((sp) => ({ key: sp.key, books: [sp.bookName], name: sp.name, sub: `${sp.level === 0 ? "Cantrip" : `Level ${sp.level}`} ${sp.school}${sp.classes ? ` · ${sp.classes}` : ""}`,
       level: sp.level, classes: sp.classes || "", text: sp.desc, entry: () => spellEntry(sp), search: `${sp.name} ${sp.school} ${sp.classes || ""}`.toLowerCase() }));
   }
   if (list === "inventory") {
-    return (data.items || []).map((it, i) => ({ key: `i${i}`, name: it.name, kind: it.kind,
-      sub: it.kind === "magic" ? `${title(it.rarity)} magic item${it.attune ? ", attunement" : ""}` : title(it.kind),
-      text: it.desc, entry: () => ({ name: it.name, description: `${it.kind === "magic" ? `${title(it.rarity)}${it.attune ? " (requires attunement)" : ""}. ` : ""}${chips(it.desc, { bare: true })}` }),
+    return (data.items || []).map((it, i) => ({ key: `i${i}`, name: it.name, kind: it.kind, books: [it.bookName], noText: it.noText,
+      sub: it.kind === "magic" ? `${title(it.rarity)} magic item${it.attune ? ", attunement" : ""}`.trim() : title(it.kind),
+      text: it.desc, entry: () => ({ name: it.name, description: `${it.kind === "magic" ? `${title(it.rarity || "magic item")}${it.attune ? " (requires attunement)" : ""}. ` : ""}${chips(it.desc, { bare: true })}`.trim() }),
       search: `${it.name} ${it.kind} ${it.rarity || ""}`.toLowerCase() }));
   }
   // monster lists, de-duplicated (same name and text), plus species traits and feats for Traits
@@ -230,8 +248,8 @@ function entriesFrom(data, list) {
   for (const m of data.monsters || []) {
     for (const [name, desc] of m[key] || []) {
       const id = squash(name) + "|" + squash(desc);
-      if (seen.has(id)) { seen.get(id).from.push(m.name); continue; }
-      seen.set(id, { key: id, name, text: desc, from: [m.name] });
+      if (seen.has(id)) { const e = seen.get(id); e.from.push(m.name); if (!e.books.includes(m.bookName)) e.books.push(m.bookName); continue; }
+      seen.set(id, { key: id, name, text: desc, from: [m.name], books: [m.bookName] });
     }
   }
   const out = [...seen.values()].map((e) => ({ ...e, sub: `from ${e.from[0]}${e.from.length > 1 ? ` +${e.from.length - 1} more` : ""}`,
@@ -255,6 +273,8 @@ export function entryBrowser({ list, onAdd }) {
   let entries = [], gen = 0, focus = null;
   const picked = new Map();
   const search = h("input", { placeholder: `Search ${LIST_NAMES[list]}…`, class: "rules-q" });
+  const srcSel = h("select", { class: "rules-src", title: "Which of your books", style: "display:none" });
+  let srcVal = "", noFiles = false;
   const extra = h("select", {});
   const extra2 = h("select", {});
   const listBox = h("div", { class: "rules-list" });
@@ -278,6 +298,7 @@ export function entryBrowser({ list, onAdd }) {
   const matches = () => {
     const words = search.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
     return entries.filter((e) => {
+      if (srcVal && !e.books?.includes(srcVal)) return false;
       if (list === "spells" && extra.value !== "" && e.level !== +extra.value) return false;
       if (list === "spells" && extra2.value && !e.classes.split(/,\s*/).includes(extra2.value)) return false;
       if (list === "inventory" && extra.value && e.kind !== extra.value) return false;
@@ -289,6 +310,7 @@ export function entryBrowser({ list, onAdd }) {
     preview.innerHTML = "";
     const en = e.entry();
     preview.append(h("h3", {}, en.name), h("div", { class: "sb-sub" }, e.sub), h("p", { class: "rules-desc" }, en.description),
+      e.noText ? h("p", { class: "help" }, "To see this item’s text, load your file again in Battle Cards (Library). The older copy kept only names.") : null,
       h("p", { class: "help" }, "Dice in [brackets] roll in Forge. Edit the numbers after adding if your creature's bonuses differ."));
     for (const r of listBox.querySelectorAll(".rules-row")) r.classList.toggle("focus", r.dataset.key === e.key);
   };
@@ -304,10 +326,10 @@ export function entryBrowser({ list, onAdd }) {
     for (const e of all.slice(0, 300)) {
       const row = h("div", { class: "rules-row" + (picked.has(e.key) ? " on" : ""), "data-key": e.key },
         h("input", { type: "checkbox", checked: picked.has(e.key), onclick: (ev) => { ev.stopPropagation(); toggle(e, row); } }),
-        h("div", { class: "rr-text", onclick: () => showPreview(e), ondblclick: () => toggle(e, row) }, h("span", { class: "rr-name" }, e.name), h("small", {}, e.sub)));
+        h("div", { class: "rr-text", onclick: () => showPreview(e), ondblclick: () => toggle(e, row) }, h("span", { class: "rr-name" }, e.name), h("small", {}, e.sub, book === LOADED.key && !srcVal && e.books?.[0] && (list === "spells" || list === "inventory") ? h("span", { class: "rr-src" }, e.books[0]) : null)));
       listBox.append(row);
     }
-    if (!all.length) listBox.append(h("p", { class: "help" }, "Nothing matches."));
+    if (!all.length) listBox.append(h("p", { class: "help" }, noFiles ? NO_FILES : "Nothing matches."));
     else if (all.length > 300) listBox.append(h("p", { class: "help" }, `${all.length - 300} more; narrow the search.`));
   };
   const open = async () => {
@@ -324,18 +346,21 @@ export function entryBrowser({ list, onAdd }) {
       const data = await loadBook(book, kind, (n, total) => { if (g === gen) msg.textContent = `Loading ${info?.name} from Open5e… ${n}/${total}`; });
       if (g !== gen) return;
       entries = entriesFrom(data, list);
+      noFiles = data.files === 0;
+      srcVal = sourceFilter(srcSel, book === LOADED.key ? entries.flatMap((e) => (e.books || []).map((bookName) => ({ bookName }))) : [], srcVal);
       setupFilters();
       fillList();
     } catch (e) {
       if (g !== gen) return;
       entries = [];
       listBox.innerHTML = "";
-      listBox.append(h("p", { class: "help error" }, `${e.message || e} Open5e may be busy or unreachable; the included SRD books still work.`));
+      listBox.append(h("p", { class: "help error" }, loadError(book, e)));
     }
   };
   const bookSel = bookSelect(kind, book, (v) => { book = v; setPref(prefKey, v); open(); });
   let tm = 0;
   search.addEventListener("input", () => { clearTimeout(tm); tm = setTimeout(fillList, 150); });
+  srcSel.addEventListener("change", () => { srcVal = srcSel.value; fillList(); });
   extra.addEventListener("change", fillList);
   extra2.addEventListener("change", fillList);
   const buttons = () => [
@@ -343,7 +368,7 @@ export function entryBrowser({ list, onAdd }) {
     [picked.size ? `Add ${picked.size}` : "Add", () => { onAdd([...picked.values()].map((e) => e.entry())); }, "primary", !picked.size],
   ];
   const ui = modal(`Add ${LIST_NAMES[list]} from the rules`, h("div", { class: "rules" },
-    h("div", { class: "rules-bar" }, bookSel, search, extra, extra2),
+    h("div", { class: "rules-bar" }, bookSel, srcSel, search, extra, extra2),
     h("div", { class: "rules-main" }, listBox, preview),
     creditBox), buttons(), "wide");
   open();
