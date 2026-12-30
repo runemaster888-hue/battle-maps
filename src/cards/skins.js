@@ -39,8 +39,11 @@ function finger(bones, talon) {
   return P(t.d, 'fill="url(#horn)" stroke="#2a1510" stroke-width="1.3" stroke-linejoin="round"') + P(line(t.c.slice(0, -3).map((q) => [q[0] - 0.8, q[1]])), 'fill="none" stroke="#fffbe8" stroke-opacity=".75" stroke-width=".9" stroke-linecap="round"')
     + P(f.d, 'fill="url(#steel)" stroke="#170507" stroke-width="1.6" stroke-linejoin="round"') + P(bands, 'fill="none" stroke="#1c0509" stroke-opacity=".75" stroke-width="1.1"') + P(line(f.c.slice(1, -1).map((q) => [q[0] - q[2] * 0.35, q[1] - q[2] * 0.2])), 'fill="none" stroke="#ffb27a" stroke-opacity=".38" stroke-width="1.5" stroke-linecap="round"');
 }
-const CLAW = both(finger([[45, 114, 6], [29, 109, 5.2], [15, 98, 7.2], [9.5, 87, 4.7], [7.3, 76, 6.3], [9.3, 64, 4.1]], [[9.2, 67, 4], [10.5, 55, 3.6], [16.5, 45, 2.4], [26.5, 40, 0.2]]))
-  + both(finger([[47, 114, 5.5], [37, 109, 5], [30.5, 101, 6.4], [28.8, 93, 4.2]], [[29, 95, 3.9], [27.6, 86, 3.2], [29, 78, 2], [33.5, 71, 0.2]]));
+// It reaches in from the right: three fingers over that side, the thumb round the other
+const CLAW = finger([[72, 115, 6], [89, 105, 6], [96.5, 89, 6.9], [96, 73, 4.9], [97, 59, 6.3], [91.5, 48, 4.3]], [[93, 50.5, 4.2], [86, 42, 3.5], [79, 40.5, 2.2], [71.5, 44.5, 0.2]])
+  + finger([[66, 116, 6], [79, 110, 5.6], [87, 99, 6.9], [85.5, 87, 4.6]], [[86, 89.5, 4.3], [82, 79, 3.6], [75, 73.5, 2.3], [65.5, 74, 0.2]])
+  + finger([[55, 117, 5.5], [64, 112, 5.4], [69, 103, 6.3], [67.5, 96, 4.2]], [[68, 98, 3.8], [65.5, 90, 3.1], [61, 86, 1.9], [54.5, 86, 0.2]])
+  + finger([[47, 117, 7], [29, 111, 6.4], [14.5, 101, 8.2], [9.5, 88, 5.6], [9, 79, 5.2]], [[8.8, 83, 5], [9.8, 70, 4.4], [16.5, 60, 3], [29, 55.5, 0.2]]);
 
 export const SKINS = {
   steel: {
@@ -58,7 +61,7 @@ export const SKINS = {
   dragon: {
     name: "Dragon",
     defs: tile("dragon", 66, 49) + grad("horn", [[0, "#7d5a34"], [0.4, "#dcc593"], [1, "#fff6da"]], 'x1="1" y1="1" x2="0" y2="0"') + grad("gold", [[0, "#ffe3a0"], [0.5, "#d98a24"], [1, "#6a300d"]]),
-    rim: poly(GEM), inner: poly(TABLE), back: P("M32 130Q34 112 28 98H76Q70 112 72 130Z", 'fill="url(#steel)" stroke="#170507" stroke-width="1.6"'),
+    rim: poly(GEM), inner: poly(TABLE), back: P("M36 130Q32 112 46 92H88Q94 108 84 130Z", 'fill="url(#steel)" stroke="#170507" stroke-width="1.6"'),
     front: facets, // one colour of gem each, by place in the party
     over: P(poly([TABLE[11], TABLE[0], [44, 15], [29, 42], [19.8, 40]]), 'fill="#fff" fill-opacity=".16"') + CLAW,
     n: 92, cond: [89, 20], grow: 1.055,
