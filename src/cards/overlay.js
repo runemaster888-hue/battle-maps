@@ -6,6 +6,7 @@ import { bloodied, PLUGIN } from "./model.js";
 import { activeIds } from "./turns.js";
 import { skin, skinId } from "./skins.js";
 import { sksl, deathSksl, turnSksl } from "./fx.js";
+import { box } from "./area.js";
 
 const drawn = new Map(); // token id -> { sig, ids, hp }
 const still = () => { try { return matchMedia("(prefers-reduced-motion: reduce)").matches; } catch { return false; } };
@@ -13,11 +14,6 @@ let queue = Promise.resolve();
 export const refresh = (role) => { queue = queue.then(() => pass(role)).catch((e) => console.warn("[battle-cards] overlay", e)); return queue; };
 export const reset = () => drawn.clear();
 
-function box(item, dpi) {
-  const k = dpi / item.grid.dpi, w = item.image.width * k * Math.abs(item.scale.x), h = item.image.height * k * Math.abs(item.scale.y);
-  const dx = (item.image.width / 2 - item.grid.offset.x) * k * item.scale.x, dy = (item.image.height / 2 - item.grid.offset.y) * k * item.scale.y, r = ((item.rotation || 0) * Math.PI) / 180;
-  return { w, h, x: item.position.x + dx * Math.cos(r) - dy * Math.sin(r), y: item.position.y + dx * Math.sin(r) + dy * Math.cos(r) };
-}
 async function pass(role) {
   if (!(await OBR.scene.isReady())) return drawn.clear();
   const [items, s, battle, dpi, mine] = await Promise.all([OBR.scene.items.getItems(isUnit), getSettings(), getBattle(), OBR.scene.grid.getDpi(), getMine(role)]), theme = skinId(mine.myTheme);

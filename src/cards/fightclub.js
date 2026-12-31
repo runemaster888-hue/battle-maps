@@ -17,6 +17,7 @@ async function store(mode, fn) {
   finally { db.close(); }
 }
 export const listBooks = () => (typeof indexedDB === "undefined" ? Promise.resolve([]) : store("readonly", (s) => s.getAll()).then((l) => l.map(tidyBook)).catch(() => []));
+export const putBook = (book) => { if (!book?.key || !Array.isArray(book.monsters)) throw new Error("Not a compendium."); return store("readwrite", (s) => s.put(book)); };
 export const removeBook = (key) => store("readwrite", (s) => s.delete(key));
 
 const SIZE = { T: "tiny", S: "small", M: "medium", L: "large", H: "huge", G: "gargantuan" };

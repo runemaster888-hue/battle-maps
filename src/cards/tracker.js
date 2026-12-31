@@ -1,4 +1,4 @@
-import { OBR, act, undo, nextTurn, showCard, unitsFrom, isToken, getSettings, setSettings, getMine, setMine, getBattle, getLog, canUndo, CHANNEL, answerFor, closeWin, tell, turnOpts } from "./obr.js";
+import { OBR, act, undo, nextTurn, showCard, unitsFrom, isToken, getSettings, setSettings, getMine, setMine, getBattle, getLog, canUndo, CHANNEL, answerFor, closeWin, tell, turnOpts, getSession, clearSession } from "./obr.js";
 import { order, initBonus, hurt, heal, giveTemp, bloodied, signed, DDB_LINK, BATTLE_KEY } from "./model.js";
 import { slots, activeIds, isDown, setInit, makeGroup, groupAlike, takeOut, baseName } from "./turns.js";
 import { notesHtml, noteActions } from "./notes.js";
@@ -9,8 +9,14 @@ import { ROLL_SIZES } from "./rolls.js";
 import * as pop from "./pop.js";
 import { listParties, saveParty, loadParty, deleteParty, partyFile, importParty } from "./party.js";
 import { followTheme } from "./theme.js";
+import { sheetHtml, deathHtml, lineActions } from "./lines.js";
+import { SPELL_KEY, AREA_KEY, isArea, roundsLeft } from "./area.js";
+import { areasReady, look, removeAreas } from "./place.js";
+import { sessionText } from "./logfile.js";
+import { PARTS, makeBackup, openBackup, loadBackup } from "./backup.js";
 import { $, esc, typeOptions, keepFocus, toast } from "./ui.js";
 
+let raw = [], backup = null, busy = ""; // backup: a file opened and waiting for the go-ahead
 let units = [], battle = { on: false, round: 1, turn: null }, role = "PLAYER", me = "", ready = false, S = null, tab = "fight", open = null, typing = null, armed = null, picking = null, gname = "", books = [], parties = null, pname = "Party", srd = null, diceOk = null;
 const dice = new Dice(OBR), amts = {}, types = {}, spread = new Set(); // by row: amounts typed, damage types, groups unfolded
 let acting = new Set(), sel = new Set(), mine = null; // sel: tokens selected on the map; mine: this person's own screen settings
@@ -47,11 +53,17 @@ function paint() {
    ${list.map((x) => (x.grp ? groupRow(x.grp, x.units, gm, x) : row(x.units[0], gm))).join("") || `<p class="empty">${gm ? "Nobody is in the fight yet. Right-click tokens and choose Add to battle, or add them here." : "No fight right now."}</p>`}
    ${loose.length ? `<h3>Groups</h3>${loose.map((g) => groupRow(g, units.filter((u) => u.in && u.grp === g && !u.party), gm, null)).join("")}` : ""}
    ${held.size ? `<h3>In reserve</h3>${[...held].map(([k, l]) => `<div class="book"><span><b>${esc(l[0].grp || l[0].name)}${l.length > 1 ? ` ×${l.length}` : ""}</b><small>Hidden and out of the turn order</small></span><span class="row"><button data-a="unhold" data-k="${esc(k)}">Cancel</button><button class="go" data-a="bringin" data-k="${esc(k)}">Bring in</button></span></div>`).join("")}` : ""}
+   ${gm ? areaList() : ""}
    ${gm ? `<div class="chips tools">${others.length ? `<button data-a="addall">Add ${others.length} other${others.length > 1 ? "s" : ""}</button>` : ""}${units.filter((u) => !u.party && u.sheet).length > 1 ? `<button data-a="gstart" aria-pressed="${!!picking}">Group enemies</button>` : ""}<button data-a="group" ${units.length ? "" : "disabled"}>Group save</button>${list.length ? `<button data-a="end">End battle</button>` : ""}</div>
    <h3>Log</h3><ol class="log">${getLog().slice(0, 12).map((l) => `<li>${esc(l)}</li>`).join("") || "<li>Rolls and damage show up here.</li>"}</ol>` : ""}`;
   const t = typing && $(`i-${dom(typing)}`); if (t && document.activeElement !== t && !t.dataset.on) { t.dataset.on = 1; t.focus(); if (typed[typing] == null) t.select(); else t.setSelectionRange(t.value.length, t.value.length); }
   if (tab === "party") paintParty();
   if (tab === "library") paintLibrary();
+}
+// Spell areas on the map, with what's left of them
+function areaList() {
+  const l = raw.filter((i) => isArea(i) && !i.metadata[AREA_KEY]?.pending); if (!l.length) return "";
+  return `<h3>Areas on the map</h3>${l.map((i) => { const n = S.areaRounds ? roundsLeft(i, battle) : null, a = i.metadata[AREA_KEY] || {}, by = units.find((u) => u.id === a.by); return `<div class="book"><span><b>${esc(i.name)}</b><small>${[by && esc(by.name), n != null && `${n} round${n === 1 ? "" : "s"} left`, a.conc && "concentration"].filter(Boolean).join(" · ") || "Until you remove it"}</small></span><span class="row"><button data-a="areasave" data-id="${esc(i.id)}">Save</button><button data-a="areagone" data-id="${esc(i.id)}">Remove</button></span></div>`; }).join("")}`;
 }
 // Heroes type theirs in; for monsters a click rolls and a right-click types
 function initBox(k, u, v, gm, name) {
@@ -70,6 +82,7 @@ function row(u, gm, inGroup = false) {
     ${barFor(u) ? `<i class="hpbar ${bloodied(u) ? "low" : ""}"><u style="width:${pct}%"></u></i>` : ""}
     ${gm ? controls(k) : ""}
     ${gm && u.chk ? `<div class="note wide"><span>Concentration: DC ${u.chk} Con save</span><button data-a="card" data-id="${k}">Resolve</button></div>` : ""}
+    ${gm ? sheetHtml(u, S) + deathHtml(u, S) : ""}
     ${gm && open === k ? `<div class="quick"><button data-a="temp" data-k="${k}">Temp HP</button><button data-a="find" data-id="${k}">Find on map</button><button data-a="leave" data-k="${k}">Remove</button>${inGroup ? `<button data-a="ungroup1" data-id="${k}">Leave group</button>` : `<button data-a="turn" data-id="${k}">${turn ? "Restart turn" : "Take turn now"}</button>${u.party ? "" : `<button data-a="hold" data-k="${k}">Hold in reserve</button>`}`}</div>` : ""}
   </article>`;
 }
@@ -130,22 +143,48 @@ function paintSettings() {
    <h3>Tokens</h3>${pick("bars", "HP bars on tokens", yn)}${pick("barsPlayers", "Bars players can see", [["party", "Party only"], ["all", "Everyone’s"], ["none", "None"]])}${pick("anim", "Moving effects for conditions", yn)}${pick("death", "Death effect at 0 HP", yn)}
    <h3>Boss bars</h3>${pick("bossNums", "Show", [[true, "Bar and HP numbers"], [false, "Bar only"]])}<p class="soft">Boss bars show for any creature marked Boss on its card once the battle starts.</p>
    <h3>Players</h3>${pick("playerTracker", "Players see the turn order", yn)}${pick("enemyHp", "Enemy health they see", [["words", "Words, like Bloodied"], ["numbers", "Numbers"], ["none", "Nothing"]])}
-   <h3>Card</h3>${pick("follow", "Card follows the turn", yn)}`;
+   <h3>Card</h3>${pick("follow", "Card follows the turn", yn)}
+   <h3>Spell areas</h3><div class="note"><span>${areasReady() ? "Spell Effects is connected." : "Spell Effects isn’t answering in this room. It draws the areas."}</span><button data-a="look">Check</button></div>
+   ${pick("areas", "Place spell areas from cards", yn)}${S.areas ? pick("areaArt", "Animated art when there is some", yn) : ""}${pick("areaRule", "Caught in an area", [["half", "Half a square or more"], ["touch", "Any part touched"]])}${pick("areaInst", "One-time spells clear afterwards", yn)}${pick("areaConc", "Areas end with concentration", yn)}${pick("areaRounds", "Areas end when their rounds are up", yn)}
+   <h3>Conditions</h3>${pick("condRolls", "Conditions change rolls", yn)}${pick("condImm", "Respect condition immunities", yn)}${pick("deathSaves", "Track death saves", yn)}
+   <h3>D&amp;D Beyond</h3><p class="soft">Needs the D&amp;D Beyond bridge running on this computer.</p>${pick("ddbSaves", "Fill in players’ saves", yn)}${pick("ddbChecks", "Settle concentration and death saves", yn)}${pick("ddbHp", "Point out HP that differs", [["cards", "In the tracker and cards"], ["all", "On party shields too"], ["none", "No"]])}
+   <h3>Session log</h3>${pick("logOn", "Keep a log of the session", yn)}${S.logOn ? pick("logDdb", "Include D&amp;D Beyond rolls", yn) : ""}${logHtml()}
+   <h3>Backup</h3>${backupHtml()}`;
 }
+function logHtml() {
+  const l = getSession(); if (!l.length) return `<p class="soft">Nothing logged yet.</p>`;
+  return `<p class="soft">${l.length} lines since ${when(l[0][0])}.</p><div class="chips"><button class="go" data-a="logsave">Save as file</button><button data-a="logclear">Start a new log</button></div>`;
+}
+function backupHtml() {
+  if (busy) return `<p class="soft">${esc(busy)}</p>`;
+  if (!backup) return `<p class="soft">Maps, tokens, map pictures, Fight Club files, saved parties and screen settings in one file. Save it on one computer, load it on the other.</p><div class="chips"><button class="go" data-a="bsave">Save everything</button><label class="file">Load everything<input id="bfile" type="file" accept=".gz,.json,application/gzip,application/json"></label></div>`;
+  return `<p class="soft">Backup from ${when(backup.at)}. Newer maps, tokens and parties replace older ones here. Nothing is deleted.</p>${PARTS.map(([k, name]) => `<label class="set"><span>${name}${k === "prefs" ? "" : ` (${backup.n[k]})`}</span><input type="checkbox" data-part="${k}" ${backup.n[k] ? "" : "disabled"} ${backup.want.has(k) ? "checked" : ""}></label>`).join("")}<div class="chips" style="margin-top:8px"><button data-a="bcancel">Cancel</button><button class="go" data-a="bload" ${backup.want.size ? "" : "disabled"}>Load</button></div>`;
+}
+const saveFile = (blob, name) => { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
 
 const loadParties = async () => { parties = await listParties(); draw(); };
 const bring = async (d, restore) => { const p = parties[d.i], r = await loadParty(p, { restore }); toast(restore ? `${p.name} restored${r.added ? `, ${r.added} added` : ""}.` : r.added ? `${r.added} added${r.here ? `, ${r.here} already here` : ""}.` : "Everyone is already here."); };
 const F = {
+  ...lineActions(() => units, dice, () => S),
+  look() { look(); setTimeout(draw, 400); }, areasave: (d) => tell({ type: "area-save", id: d.id }), areagone: (d) => removeAreas([d.id]),
+  logsave() { saveFile(new Blob([sessionText(getSession())], { type: "text/markdown" }), `session-log-${new Date().toLocaleDateString("en-CA")}.md`); },
+  logclear() { if (sure !== "log") { sure = "log"; return toast("Tap again to clear the log and start a new one."); } sure = ""; clearSession(); draw(); },
+  async bsave() { busy = "Packing everything up…"; draw(); try { const b = await makeBackup(); saveFile(b.blob, b.name); toast(`Saved ${b.name}. Load it on your other computer from this same page.`); } finally { busy = ""; draw(); } },
+  bcancel() { backup = null; draw(); },
+  async bload() {
+    const b = backup; backup = null; busy = "Loading…"; draw();
+    try { const r = await loadBackup(b, b.want); forget(); tell({ type: "books" }); tell({ type: "mine" }); toast(`Loaded ${r.said.join(", ") || "nothing new"}.${r.miss.length ? ` Couldn’t fit ${r.miss.join(" or ")} in this browser.` : ""}`); } finally { busy = ""; draw(); }
+  },
   async psave() { const r = await saveParty(pname); toast(r.shared ? `Saved ${r.count}. Your other computer will have it in this room too.` : `Saved ${r.count} in this browser. It’s too big to share with your other computer, so use Save as file.`); await loadParties(); },
   pload: (d) => bring(d, false), prestore: (d) => bring(d, true), pdel: async (d) => { const p = parties[d.i]; if (sure !== p.name) { sure = p.name; return toast(`Tap Delete again to remove ${p.name}.`); } sure = ""; await deleteParty(p.name); await loadParties(); },
-  pfile(d) { const p = parties[d.i], a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([partyFile(p)], { type: "application/json" })); a.download = `${p.name.replace(/[^\w -]+/g, "") || "party"}.party.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); },
+  pfile(d) { const p = parties[d.i]; saveFile(new Blob([partyFile(p)], { type: "application/json" }), `${p.name.replace(/[^\w -]+/g, "") || "party"}.party.json`); },
   skin(d) { mine.myTheme = d.v; setMine(role, { myTheme: d.v }); draw(); },
   fit: () => tell({ type: "fit" }), shut: () => closeWin("tracker"),
   none() {}, undo, next: () => nextTurn(), turn: (d) => nextTurn(d.id), card: (d) => showCard(d.id),
   ...noteActions(() => battle, () => units, dice),
   toggle(d) { open = open === d.k ? null : d.k; keepTab(); draw(); },
   spread(d) { spread.has(d.k) ? spread.delete(d.k) : spread.add(d.k); keepTab(); draw(); },
-  tab(d) { tab = d.v; keepTab(); draw(); if (tab === "settings" && role === "GM") F.dicecheck(); if (tab === "library") loadLib(); if (tab === "party") loadParties(); },
+  tab(d) { tab = d.v; keepTab(); draw(); if (tab === "settings" && role === "GM") { F.dicecheck(); look(); } if (tab === "library") loadLib(); if (tab === "party") loadParties(); },
   dmg: (d) => hp(d.k, (u, n) => hurt(u, [[n, types[d.k] || "untyped"]]), true), heal: (d) => hp(d.k, heal), temp: (d) => hp(d.k, giveTemp),
   leave: (d) => act((us, b) => takeOut(us, b, rowUnits(d.k, us).map((u) => u.id), turnOpts(S))),
   addparty: () => act((us) => { const l = us.filter((u) => u.party && u.sheet && !u.in); for (const u of l) u.in = true; return { log: [`${l.map((u) => u.name).join(", ")} join${l.length > 1 ? "" : "s"} the battle.`] }; }),
@@ -207,6 +246,8 @@ document.addEventListener("change", async (e) => {
   if (t.dataset.init) { const n = parseInt(t.value, 10); const k = t.dataset.init; typing = null; delete typed[k]; await act((us) => { const u = rowUnits(k, us).find((x) => x.in); if (u) setInit(us, u, Number.isFinite(n) && n > 0 ? n : null, S.groupInit && k.startsWith("g:")); }); draw(); }
   if (t.dataset.m) { const v = t.value === "true" ? true : t.value === "false" ? false : t.value; mine[t.dataset.m] = v; setMine(role, { [t.dataset.m]: v }); draw(); }
   if (t.dataset.s) { const v = t.value === "true" ? true : t.value === "false" ? false : t.value; S[t.dataset.s] = v; await setSettings({ [t.dataset.s]: v }); }
+  if (t.dataset.part && backup) { backup.want[t.checked ? "add" : "delete"](t.dataset.part); draw(); }
+  if (t.id === "bfile" && t.files[0]) { const f = t.files[0]; busy = "Reading the backup…"; draw(); try { const b = await openBackup(f); backup = { ...b, want: new Set(PARTS.map((p) => p[0]).filter((k) => b.n[k])) }; } catch (x) { toast(x.message); } busy = ""; draw(); }
   if (t.id === "pfile" && t.files[0]) { try { const p = await importParty(await t.files[0].text()); toast(`${p.name} is ready to load.`); } catch (x) { toast(x.message); } await loadParties(); }
   if (t.id === "file") {
     for (const f of [...t.files]) { toast(`Reading ${f.name}…`); try { const r = await importFile(f); toast(`${r.name}: ${r.monsters} monsters, ${r.spells} spells and ${r.items} items loaded.`); OBR.broadcast.sendMessage(CHANNEL, { type: "books" }, { destination: "LOCAL" }); } catch (x) { toast(x.message); break; } }
@@ -217,10 +258,10 @@ document.addEventListener("change", async (e) => {
 OBR.onReady(async () => {
   role = await OBR.player.getRole(); me = OBR.player.id; S = await getSettings(); mine = await getMine(role); sel = new Set((await OBR.player.getSelection().catch(() => [])) || []);
   followTheme(); answerFor("tracker");
-  pop.setup({ units: () => units, dice });
-  const read = async () => { ready = await OBR.scene.isReady(); if (ready) { units = unitsFrom(await OBR.scene.items.getItems(isToken)); battle = await getBattle(); } draw(); if (pop.isOpen()) pop.draw(); };
+  pop.setup({ units: () => units, items: () => raw, gm: () => role === "GM", dice, redraw: () => { if (tab === "settings") draw(); } });
+  const read = async () => { ready = await OBR.scene.isReady(); if (ready) { raw = await OBR.scene.items.getItems(); units = unitsFrom(raw.filter(isToken)); battle = await getBattle(); } draw(); if (pop.isOpen()) pop.refresh(); };
   OBR.scene.onReadyChange(read);
-  OBR.scene.items.onChange((items) => { units = unitsFrom(items); draw(); if (pop.isOpen()) pop.draw(); });
+  OBR.scene.items.onChange((items) => { raw = items; units = unitsFrom(items); draw(); if (pop.isOpen()) pop.refresh(); });
   OBR.scene.onMetadataChange((m) => { battle = m[BATTLE_KEY] || { on: false, round: 1, turn: null }; draw(); });
   OBR.room.onMetadataChange(async () => { S = await getSettings(); draw(); });
   OBR.player.onChange(async (p) => {
@@ -229,7 +270,7 @@ OBR.onReady(async () => {
     sel = new Set(now); draw();
     if (now.length && tab === "fight") document.querySelector("#fight .sel")?.scrollIntoView({ block: "nearest" });
   });
-  OBR.broadcast.onMessage(CHANNEL, async ({ data }) => { if (data?.type === "mine") { mine = await getMine(role); if (tab === "settings") draw(); } if (data?.type === "log" || data?.type === "undo") draw(); if (data?.type === "group-save" && role === "GM") { tell({ type: "save-open" }); if (tab !== "fight") F.tab({ v: "fight" }); pop.openGroup(data.ids); } });
+  OBR.broadcast.onMessage(CHANNEL, async ({ data }) => { if (data?.type === "mine") { mine = await getMine(role); if (tab === "settings") draw(); } if (data?.type === "log" || data?.type === "undo") draw(); if (data?.type === "group-save" && role === "GM") { tell({ type: "save-open" }); if (tab !== "fight") F.tab({ v: "fight" }); pop.openGroup(data.ids, data.sv || null); } });
   let was = null; try { was = JSON.parse(sessionStorage.getItem(KEEP)); } catch { /* fresh */ }
   if (was && role !== "GM") tab = was.tab;
   if (was && role === "GM") { open = was.open; for (const k of was.spread || []) spread.add(k); F.tab({ v: was.tab }); }

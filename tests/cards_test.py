@@ -16,7 +16,7 @@ with sync_playwright() as p:
     hp = lambda i: it(i).get(F + 'Z005')
     own = lambda i: it(i).get(U, {})
     ok('Nobody is in the fight' in T.locator('#fight').inner_text(), 'tracker opens empty')
-    ok(g.evaluate("Object.keys(window.__menus).length") == 4, 'right-click menu entries added')
+    ok(g.evaluate("Object.keys(window.__menus).length") == 5, 'right-click menu entries added')
     ini = lambda i, v: (T.locator(f'#i-{i}').click(button='right'), w(120), T.locator(f'input#i-{i}').fill(str(v)), T.locator(f'input#i-{i}').press('Enter'), w(150))
     T.locator('[data-a=addparty]').click(); w(); ok(T.locator('.u').count() == 2 and T.locator('[data-a=addparty]').count() == 0, 'one button adds the party')
     T.locator('[data-a=addall]').click(); w()
@@ -92,8 +92,8 @@ with sync_playwright() as p:
     C.locator('#next').click(); w(500); ok('Tamsin' in C.locator('h1').inner_text(), 'card follows the turn'); C.locator('#next').click(); w(500); ok('Lich' in C.locator('h1').inner_text(), 'then the lich')
     # spell with upcast: concentration, conditions with a timer
     C.locator('.it.sp', has_text='Fireball').locator('[data-a=spell]').click(); w(); ok('8d6 fire' in C.locator('.sum').inner_text(), 'spell window has text and dice'); C.locator('[data-p=level][data-v="5"]').click(); ok('10d6 fire' in C.locator('.sum').inner_text(), 'casting at level 5 adds dice'); g.screenshot(path=f'{OUT}/4-spell.png'); C.locator('[data-p=close]').click()
-    C.locator('#cond').fill('poisoned'); C.locator('#condr').fill('1'); C.locator('[data-a=addcond]').click(); w(); ok(own('lich')['conds'] == [{'n': 'Poisoned', 'r': 1}], 'adds a timed condition', own('lich'))
-    lab = g.evaluate("window.__local.filter(i => i.type === 'LABEL').map(i => i.text.plainText)"); ok('Poisoned 1' in lab, 'condition shows on the token', lab)
+    C.locator('#cond').fill('prone'); C.locator('#condr').fill('1'); C.locator('[data-a=addcond]').click(); w(); ok(own('lich')['conds'] == [{'n': 'Prone', 'r': 1}], 'adds a timed condition', own('lich'))
+    lab = g.evaluate("window.__local.filter(i => i.type === 'LABEL').map(i => i.text.plainText)"); ok('Prone 1' in lab, 'condition shows on the token', lab)
     C.locator('#next').click(); w(400); ok('conds' not in own('lich'), 'condition ends after its turn', own('lich'))
     ok(g.evaluate("window.__local.filter(i => i.type === 'EFFECT' && i.sksl.includes('0.935')).length") == 1, 'one turn ring on the map'); n = g.evaluate('window.__local.length'); ok(n < 30, 'no piled-up bars', n)
     # player spell on enemies + legendary resistance

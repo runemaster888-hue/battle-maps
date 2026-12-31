@@ -15,7 +15,7 @@ const keep = (l) => { try { localStorage.setItem(LOCAL, JSON.stringify(l)); retu
 // What a token needs to come back exactly: its art, size, owner and sheet. Fight-only state stays behind.
 export function snapshot(item) {
   const metadata = JSON.parse(JSON.stringify(item.metadata)), own = metadata[UNIT_KEY];
-  if (own) { delete own.in; delete own.chk; delete own.conc; delete own.grp; delete own.res; own.conds = (own.conds || []).filter((c) => !c.src); if (!own.conds.length) delete own.conds; }
+  if (own) { delete own.in; delete own.chk; delete own.conc; delete own.grp; delete own.res; delete own.ds; own.conds = (own.conds || []).filter((c) => !c.src); if (!own.conds.length) delete own.conds; }
   delete metadata[K.init];
   const { type, name, layer, scale, rotation, visible, locked, image, grid, text, textItemType, createdUserId, description } = item;
   return { was: item.id, type, name, layer, scale, rotation, visible, locked, image, grid, text, textItemType, createdUserId, ...(description ? { description } : {}), metadata };
@@ -58,10 +58,10 @@ export async function loadParty(p, { restore = false } = {}) {
   return { added: add.length, here: back.size };
 }
 export const partyFile = (p) => JSON.stringify({ format: "battle-cards-party/1", ...p });
-export async function importParty(text) {
+export async function importParty(text, keepDate = false) {
   let p; try { p = JSON.parse(text); } catch { throw new Error("That isn’t a saved party file."); }
   if (p?.format !== "battle-cards-party/1" || !Array.isArray(p.tokens) || !p.tokens.every((t) => t?.type === "IMAGE" && t.image?.url && t.metadata)) throw new Error("That isn’t a saved party file.");
-  const clean = { name: String(p.name || "Party").slice(0, 40), at: Date.now(), tokens: p.tokens };
+  const clean = { name: String(p.name || "Party").slice(0, 40), at: (keepDate && +p.at) || Date.now(), tokens: p.tokens };
   await store([clean, ...(await listParties()).filter((x) => x.name !== clean.name)]);
   return clean;
 }

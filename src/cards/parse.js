@@ -134,8 +134,10 @@ export function parseSpellcasting(entry) {
 export function parseSpell(sp, caster) {
   const text = plain(sp.desc), higher = plain(sp.higher);
   const a = { name: sp.name, base: sp.name, spell: sp, text, higher, dmg: [], conds: [], conc: !!sp.concentration, uses: null };
-  a.dmg = damageOf(text);
-  if (!a.dmg.length && sp.damage) a.dmg = [{ f: formula(sp.damage), t: String(sp.damageTypes || "untyped").split(",")[0].trim().toLowerCase() || "untyped" }];
+  // "webs exposed to fire burn away, dealing 2d4 Fire damage" isn't what the spell itself does
+  const ASIDE = /[^.]*\b(?:exposed to fire|burns? away)\b[^.]*\d+d\d+[^.]*\./gi, own = text.replace(ASIDE, "");
+  a.dmg = damageOf(own);
+  if (!a.dmg.length && sp.damage && own === text) a.dmg = [{ f: formula(sp.damage), t: String(sp.damageTypes || "untyped").split(",")[0].trim().toLowerCase() || "untyped" }];
   const saveName = Object.keys(LONG).find((k) => String(sp.save || "").toLowerCase().startsWith(k.slice(0, 3))) || (new RegExp(`(${AB}) (?:saving throw|save)`, "i").exec(text) || [])[1];
   if (sp.attack || /(?:melee|ranged) spell attack/i.test(text)) { a.kind = "attack"; a.hit = caster.hit; }
   else if (saveName) { a.kind = "save"; a.ab = LONG[saveName.toLowerCase()]; a.dc = caster.dc; a.half = /half as much/i.test(text); a.conds = conditionsIn(text); }

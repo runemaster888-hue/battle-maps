@@ -15,6 +15,9 @@ export const TAKEN_KEY = "io.github.runemaster888-hue.battle-maps/taken"; // Bat
 export const DDB_LINK = "rodeo.ddb-forge-bridge/link";
 export const K = { hp: `${FORGE_NS}Z005`, maxHp: `${FORGE_NS}Z006`, temp: `${FORGE_NS}Z042`, init: `${FORGE_NS}init`, name: FORGE_NAME };
 
+// Switches the pure rules below need to know about; obr.js keeps them in step with the settings
+export const RULES = { deathSaves: true, areas: true };
+
 export const mod = (n) => Math.floor(((n ?? 10) - 10) / 2);
 export const signed = (n) => (n < 0 ? `−${-n}` : `+${n}`);
 const num = (v, d = 0) => (Number.isFinite(+v) && v !== "" && v != null ? +v : d);
@@ -23,16 +26,21 @@ const crNum = (cr) => { const m = /^(\d+)\/(\d+)$/.exec(String(cr ?? "")); retur
 export const hasSheet = (meta) => !!meta && (num(meta[K.maxHp]) > 0 || num(meta[K.hp]) > 0);
 export const isParty = (meta) => (meta?.[UNIT_KEY]?.side ? meta[UNIT_KEY].side === "party" : !!meta?.[DDB_LINK]?.ddbId);
 
+// HP on the D&D Beyond sheet the last time the bridge looked
+const sheetHp = (link) => (link?.ddbId && Number.isFinite(link.last?.hp) ? { hp: link.last.hp, temp: num(link.last.tempHp) } : null);
+export const offSheet = (u) => !!u.sheetHp && (u.sheetHp.hp !== u.hp || u.sheetHp.temp !== u.temp);
+
 export function readUnit(item) {
   const m = item.metadata || {}, own = m[UNIT_KEY] || {}, sheet = fromForge(m);
   const s = sheet.stats, maxHp = num(m[K.maxHp], num(m[K.hp]));
   const u = {
     id: item.id, name: String(item.text?.plainText || m[K.name] || item.name || "Unnamed").trim(), img: item.image?.url || "", visible: item.visible !== false, owner: item.createdUserId,
-    sheet: hasSheet(m), party: isParty(m), ddb: !!m[DDB_LINK]?.ddbId,
+    sheet: hasSheet(m), party: isParty(m), ddb: !!m[DDB_LINK]?.ddbId, ddbId: m[DDB_LINK]?.ddbId ?? null, sheetHp: sheetHp(m[DDB_LINK]),
     hp: num(m[K.hp], maxHp), maxHp, temp: num(m[K.temp]), init: num(m[K.init]) || null, ac: num(s.ac, 10),
     stats: s, info: sheet.info, lists: sheet.lists,
     in: !!own.in, used: { ...own.used }, conds: (own.conds || []).map((c) => ({ ...c })), conc: own.conc || null, chk: own.chk || 0, taken: m[TAKEN_KEY] || [], lair: !!own.lair, boss: !!own.boss, side: own.side || null, initBonus: own.initBonus ?? null, laMax: own.laMax || 0, grp: own.grp || "", res: !!own.res,
   };
+  u.ds = u.hp <= 0 && own.ds ? { s: num(own.ds.s), f: num(own.ds.f) } : null; // death saves only mean something at 0
   u.prof = num(s.prof, 2);
   u.level = num(s.level) || Math.max(1, Math.round(crNum(s.cr)));
   return u;
@@ -46,6 +54,7 @@ export function writeUnit(u) {
   if (u.conds.length) own.conds = u.conds.map((c) => ({ ...c })); // a copy: act() compares before and after
   for (const k of ["conc", "chk", "lair", "boss", "side", "laMax", "grp", "res"]) if (u[k]) own[k] = u[k];
   if (u.initBonus != null) own.initBonus = u.initBonus;
+  if (u.ds && u.hp <= 0 && (u.ds.s || u.ds.f)) own.ds = { ...u.ds };
   return { [K.hp]: u.hp, [K.temp]: u.temp, [K.init]: u.init || 0, [UNIT_KEY]: own };
 }
 
@@ -144,19 +153,32 @@ export function adjust(u, parts) {
 export const bloodied = (u) => u.maxHp > 0 && u.hp > 0 && u.hp <= u.maxHp / 2;
 
 // parts: [[amount, type]]. Returns log lines.
-export function hurt(u, parts) {
+export function hurt(u, parts, { crit = false } = {}) {
+  const out = u.hp <= 0;
   const raw = parts.reduce((s, p) => s + Math.max(0, p[0]), 0), n = adjust(u, parts), soak = Math.min(u.temp, n), was = bloodied(u);
   u.temp -= soak;
   u.hp = Math.max(0, u.hp - (n - soak));
   const log = [`${u.name} takes ${n} damage${n !== raw ? ` (${raw} before resistances)` : ""}.`];
-  if (!u.hp) { log.push(`${u.name} is at 0 HP.`); u.chk = 0; }
+  if (out && u.party && n > 0 && RULES.deathSaves) log.push(...failDeath(u, crit ? 2 : 1));
+  else if (!u.hp) { log.push(`${u.name} is at 0 HP.`); u.chk = 0; u.ds = null; }
   else {
     if (!was && bloodied(u)) log.push(`${u.name} is Bloodied.`);
     if (u.conc && n > 0) u.chk = Math.max(u.chk, Math.min(30, Math.max(10, Math.floor(n / 2))));
   }
   return log;
 }
-export function heal(u, n) { const b = u.hp; u.hp = Math.min(u.maxHp || Infinity, u.hp + Math.max(0, n)); return [`${u.name} regains ${u.hp - b} HP.`]; }
+export function heal(u, n) { const b = u.hp; u.hp = Math.min(u.maxHp || Infinity, u.hp + Math.max(0, n)); if (u.hp) u.ds = null; return [`${u.name} regains ${u.hp - b} HP.`]; }
+// Death saves: three of either settles it
+function failDeath(u, n) { u.ds = { s: u.ds?.s || 0, f: Math.min(3, (u.ds?.f || 0) + n) }; return [u.ds.f >= 3 ? `${u.name} has failed three death saves.` : `${u.name} fails ${n > 1 ? "two death saves" : "a death save"} (${u.ds.f} of 3).`]; }
+export const dsDone = (ds) => (ds?.f >= 3 ? "Dead" : ds?.s >= 3 ? "Stable" : "");
+export function deathSave(u, total, nat) {
+  if (u.hp > 0 || dsDone(u.ds)) return [];
+  if (nat === 20) { u.hp = 1; u.ds = null; return [`${u.name} rolls a 20 on the death save and is back up with 1 HP.`]; }
+  if (nat === 1) return failDeath(u, 2);
+  if (total < 10) return failDeath(u, 1);
+  u.ds = { f: u.ds?.f || 0, s: Math.min(3, (u.ds?.s || 0) + 1) };
+  return [u.ds.s >= 3 ? `${u.name} is stable.` : `${u.name} makes a death save (${u.ds.s} of 3).`];
+}
 export function giveTemp(u, n) { u.temp = Math.max(u.temp, n); return [`${u.name} has ${u.temp} temporary HP.`]; }
 export function addCond(u, n, { r = null, src = null, sv = null } = {}) {
   const c = u.conds.find((x) => x.n === n);

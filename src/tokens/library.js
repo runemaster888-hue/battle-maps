@@ -265,3 +265,19 @@ export function mergeSnapshot(snap) {
   if (changed || added || removed) writeLibrary(lib);
   return { changed: changed + relinked, added, removed };
 }
+// Pictures the GM put on tokens, for a backup file (too big for scenes, which only name them)
+export function exportPictures() {
+  const out = {};
+  for (const [id, e] of Object.entries(read())) if (e.token.image?.data) out[id] = { pic: hashText(e.token.image.data), data: e.token.image.data };
+  return out;
+}
+export function importPictures(pics) {
+  const lib = read(); let n = 0;
+  for (const [id, p] of Object.entries(pics || {})) {
+    const e = lib[id];
+    if (!e || e.token.image?.data || e.pic !== p?.pic || !/^data:image\//.test(p.data || "")) continue;
+    e.token = { ...e.token, image: { ...e.token.image, data: p.data } }; delete e.pic; e.thumb = null; n++;
+  }
+  if (n) writeLibrary(lib);
+  return n;
+}

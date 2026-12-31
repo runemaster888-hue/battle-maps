@@ -1,18 +1,21 @@
 // Reading and writing the fight in Owlbear. Every change goes through act(), which writes only
 // what changed and remembers the old values for Undo.
 import OBR from "@owlbear-rodeo/sdk";
-import { PLUGIN, UNIT_KEY, BATTLE_KEY, SETTINGS_KEY, K, hasSheet, readUnit, writeUnit } from "./model.js";
+import { PLUGIN, UNIT_KEY, BATTLE_KEY, SETTINGS_KEY, K, RULES, hasSheet, readUnit, writeUnit } from "./model.js";
 import { advance } from "./turns.js";
 
 export { OBR };
 export const CHANNEL = `${PLUGIN}/local`;
-export const DEFAULTS = { dice: "auto", priv: true, popup: true, bars: true, barsPlayers: "party", playerTracker: true, enemyHp: "words", follow: true, anim: true, death: true, groupInit: true, reminders: true, bossNums: true };
+export const DEFAULTS = { dice: "auto", priv: true, popup: true, bars: true, barsPlayers: "party", playerTracker: true, enemyHp: "words", follow: true, anim: true, death: true, groupInit: true, reminders: true, bossNums: true,
+  areas: true, areaRule: "half", areaArt: true, areaInst: true, areaConc: true, areaRounds: true, // spell areas on the map
+  ddbSaves: true, ddbChecks: true, ddbHp: "cards", condRolls: true, condImm: true, deathSaves: true, logOn: true, logDdb: true };
 
 export const isToken = (i) => i.type === "IMAGE" && (i.layer === "CHARACTER" || i.layer === "MOUNT");
 export const isUnit = (i) => isToken(i) && (hasSheet(i.metadata) || !!i.metadata?.[UNIT_KEY]?.in);
 export const unitsFrom = (items) => items.filter(isUnit).map(readUnit);
 
-export async function getSettings() { return { ...DEFAULTS, ...((await OBR.room.getMetadata())[SETTINGS_KEY] || {}) }; }
+let cfg = DEFAULTS;
+export async function getSettings() { cfg = { ...DEFAULTS, ...((await OBR.room.getMetadata())[SETTINGS_KEY] || {}) }; RULES.deathSaves = cfg.deathSaves; RULES.areas = cfg.areas; return cfg; }
 // What shows on this screen is each person's own choice, kept in their browser. The GM's screen
 // (usually the big one) starts with everything on, players' with nothing.
 export async function getMine(role) {
@@ -32,7 +35,12 @@ const save = (name, v) => { try { localStorage.setItem(box(name), JSON.stringify
 export const getLog = () => load("log");
 export const canUndo = () => load("undo").length > 0;
 export const tell = (data) => OBR.broadcast.sendMessage(CHANNEL, data, { destination: "LOCAL" }).catch(() => {});
-export function say(lines) { if (!lines?.length) return; save("log", [...[...lines].reverse(), ...getLog()].slice(0, 60)); tell({ type: "log" }); }
+// The whole session with times, for writing it up afterwards. The Log on screen is just the last few lines.
+const SESSION_MAX = 5000;
+export const getSession = () => load("session");
+export const clearSession = () => save("session", []);
+export function note(lines, at = Date.now()) { if (cfg.logOn && lines?.length) save("session", [...getSession(), ...lines.map((l) => [at, l])].slice(-SESSION_MAX)); }
+export function say(lines) { if (!lines?.length) return; note(lines); save("log", [...[...lines].reverse(), ...getLog()].slice(0, 60)); tell({ type: "log" }); }
 
 let queue = Promise.resolve();
 // fn(units, battle) changes the units in place and may return { log, battle }
@@ -65,7 +73,7 @@ export function undo() {
       for (const d of drafts) for (const [k, v] of last.items[d.id]) if (k === "@visible") d.visible = v; else if (v === null) delete d.metadata[k]; else d.metadata[k] = v;
     });
     if (last.battle) await OBR.scene.setMetadata({ [BATTLE_KEY]: last.battle });
-    save("undo", rest); say(["Undid the last change."]); tell({ type: "undo" });
+    save("undo", rest); say(["Undid the last change."]); tell({ type: "undo" }); tell({ type: "undone" });
   });
   queue = job.catch(() => {});
   return job;

@@ -7,17 +7,19 @@ import { library, search, sheetFor, forget } from "./library.js";
 import { Dice } from "./dice.js";
 import * as pop from "./pop.js";
 import { followTheme } from "./theme.js";
+import { checkEdge, saveEdge, immuneTo, edgeText } from "./edge.js";
+import { sheetHtml, deathHtml, lineActions } from "./lines.js";
 import { $, esc, rich, typeOptions, keepFocus, toast } from "./ui.js";
 
-let id = new URLSearchParams(location.search).get("id"), units = [], u = null, card = null, battle = {}, S = null, role = "PLAYER", lib = null, amt = "", type = "untyped", picking = false, q = "", compact = false, condN = "", condR = "";
+let id = new URLSearchParams(location.search).get("id"), raw = [], units = [], u = null, card = null, battle = {}, S = null, role = "PLAYER", lib = null, amt = "", type = "untyped", picking = false, q = "", compact = false, condN = "", condR = "";
 const dice = new Dice(OBR), cap = (s) => String(s || "").replace(/^\w/, (c) => c.toUpperCase());
 
 async function read(items) {
-  items ??= await OBR.scene.items.getItems(isToken);
-  units = unitsFrom(items);
+  items ??= await OBR.scene.items.getItems();
+  raw = items; units = unitsFrom(items.filter(isToken));
   const it = items.find((i) => i.id === id);
   u = it ? readUnit(it) : null; card = u && buildCard(u);
-  draw(); if (pop.isOpen()) pop.draw();
+  draw(); if (pop.isOpen()) pop.refresh();
 }
 function draw() { keepFocus(paint); }
 const pips = (key, max, name) => {
@@ -35,7 +37,7 @@ function paint() {
    <div class="hp"><strong>${u.hp}</strong> <span class="soft">of ${u.maxHp} HP</span>${u.temp ? ` <b class="temp">+${u.temp} temp</b>` : ""}<i class="hpbar ${bloodied(u) ? "low" : ""}"><u style="width:${pct}%"></u></i>
     <div class="row"><input id="amt" inputmode="numeric" placeholder="0" aria-label="Amount" value="${esc(amt)}"><select id="type" aria-label="Damage type">${typeOptions(type)}</select></div>
     <div class="three"><button class="bad" data-a="dmg">Damage</button><button class="ok" data-a="heal">Heal</button><button data-a="temp">Temp HP</button></div>
-    ${u.chk ? `<div class="note hot"><span>${esc(u.conc)}: DC ${u.chk} Con save</span>${u.party ? `<span class="row"><button data-a="held">Held</button><button data-a="lost">Lost it</button></span>` : `<button data-a="conc">Roll ${signed(saveBonus(u, "con"))}</button>`}</div>` : u.conc ? `<div class="note"><span>Concentrating on ${esc(u.conc)}</span><button data-a="drop">End</button></div>` : ""}</div>
+    ${sheetHtml(u, S)}${deathHtml(u, S)}${u.chk ? `<div class="note hot"><span>${esc(u.conc)}: DC ${u.chk} Con save</span>${u.party ? `<span class="row"><button data-a="held">Held</button><button data-a="lost">Lost it</button></span>` : `<button data-a="conc">Roll ${signed(saveBonus(u, "con"))}</button>`}</div>` : u.conc ? `<div class="note"><span>Concentrating on ${esc(u.conc)}</span><button data-a="drop">End</button></div>` : ""}</div>
    <div class="stats">${ABIL.map((a) => `<div><small>${cap(a)} ${s[a] ?? 10}</small><button data-a="check" data-k="${a}" aria-label="Roll a ${cap(a)} check">${signed(mod(s[a]))}</button><button data-a="save" data-k="${a}">Save ${signed(saveBonus(u, a))}</button></div>`).join("")}</div>
    <h3>Conditions</h3><div class="conds">${CONDITIONS.map((n) => `<button data-a="flip" data-n="${n}" aria-pressed="${u.conds.some((c) => c.n === n)}">${n}</button>`).join("")}</div>${u.conds.length ? `<p class="soft hint">Active. Tap to remove.</p>` : ""}<div class="chips on">${u.conds.map((c, i) => `<button data-a="uncond" data-i="${i}" aria-label="Remove ${esc(c.n)}">${esc(c.n)}${c.r ? ` · ${c.r} rd` : ""} ×</button>`).join("")}</div>
    <div class="row fx"><input id="cond" list="conds" placeholder="Other effect" aria-label="Condition or effect" value="${esc(condN)}"><input id="condr" inputmode="numeric" placeholder="Rounds" aria-label="Rounds, blank for no limit" value="${esc(condR)}"><button data-a="addcond">Add</button></div>
@@ -47,7 +49,8 @@ function paint() {
 // Attacks get a button for each roll. Damage stays available when the uses are spent, since the attack paid for it.
 function rollBtns(a, at, why, dmgOnly = false) {
   const btn = (part, label, tip, off, cls = "") => `<button data-a="quick" data-part="${part}" ${at} class="${cls}" title="${tip} Right-click to choose targets." ${off ? "disabled" : ""}>${label}</button>`;
-  if (a.kind !== "attack") return btn("all", a.dmg.length ? "Damage" : "Use", a.dmg.length ? "Rolls the damage and shows the save DC." : "Shows the save DC.", why);
+  const put = a.kind !== "attack" && pop.areaOf(a) ? `<button data-a="aim" ${at} title="Put its area on the map and pick whoever is inside." ${why ? "disabled" : ""}>Place</button>` : "";
+  if (a.kind !== "attack") return put + btn("all", a.dmg.length ? "Damage" : "Use", a.dmg.length ? "Rolls the damage and shows the save DC." : "Shows the save DC.", why);
   const crit = pop.critDue(id, a);
   return (dmgOnly ? "" : btn("hit", "Attack", "Shift-click for advantage, Alt-click for disadvantage.", why)) + (a.dmg.length ? btn("dmg", crit ? "Crit damage" : "Damage", crit ? "Alt-click for normal damage." : "Shift-click for critical damage.", false, crit ? "critdue" : "") : "");
 }
@@ -60,7 +63,7 @@ const findSpell = (n) => { const x = lib?.spells.get(slug(n)); return x || null;
 function spells() {
   if (!card.spells.length) return "";
   const c = card.caster;
-  return `<section><div class="sh"><h2>Spells</h2><span class="soft">DC ${c.dc}, ${signed(c.hit)} to hit</span></div>${card.spells.map((s, i) => { const sp = findSpell(s.name), n = s.uses && left(u, s.uses.key, s.uses.max); return `<div class="it sp"><b>${esc(sp?.name || s.name)} <small>${[sp ? (sp.level ? `Level ${s.level || sp.level}` : "Cantrip") : "", s.uses?.slot ? "slot" : s.uses ? "" : s.group].filter(Boolean).join(" · ")}</small></b><span class="row">${s.uses ? pips(s.uses.key, s.uses.max, s.name) : ""}<button data-a="spell" data-i="${i}">${n === 0 ? "View" : "Open"}</button></span></div>`; }).join("")}</section>`;
+  return `<section><div class="sh"><h2>Spells</h2><span class="soft">DC ${c.dc}, ${signed(c.hit)} to hit</span></div>${card.spells.map((s, i) => { const sp = findSpell(s.name), n = s.uses && left(u, s.uses.key, s.uses.max); return `<div class="it sp"><b>${esc(sp?.name || s.name)} <small>${[sp ? (sp.level ? `Level ${s.level || sp.level}` : "Cantrip") : "", s.uses?.slot ? "slot" : s.uses ? "" : s.group].filter(Boolean).join(" · ")}</small></b><span class="row">${s.uses ? pips(s.uses.key, s.uses.max, s.name) : ""}${sp && n !== 0 && pop.areaOf(pop.spellAbility(sp, card.caster)) ? `<button data-a="spell" data-aim="1" data-i="${i}" title="Put its area on the map and pick whoever is inside.">Place</button>` : ""}<button data-a="spell" data-i="${i}">${n === 0 ? "View" : "Open"}</button></span></div>`; }).join("")}</section>`;
 }
 function paintPicker() {
   $("left").innerHTML = `<div class="head">${u.img ? `<img src="${esc(u.img)}" alt="">` : ""}<div><h1>${esc(u.name)}</h1><p class="soft">${u.sheet ? "Pick a different stat block. HP resets to full." : "This token has no stats yet. Pick a monster to give it some."}</p></div></div>${u.sheet ? `<div class="chips"><button data-a="unpick">Keep the current one</button></div>` : ""}`;
@@ -72,25 +75,33 @@ const mine = (us) => us.find((x) => x.id === id);
 const hp = (fn) => { const n = parseInt(amt, 10); if (!(n > 0)) return toast("Type an amount first."); amt = ""; return act((us) => ({ log: fn(mine(us), n) })); };
 const ab = (d) => card.sections[d.s].items[d.i];
 let told = false; // the panel already showed the last roll
-const d20 = async (label, bonus) => { const s = await getSettings(), r = await dice.roll([{ id: "x", label, f: signed(bonus).replace("−", "-"), adv: 0 }], { mode: s.dice, target: s.priv ? "self" : "everyone", popup: s.popup, hidden: !u.visible, show: { who: u.name, img: u.img, what: label } }); told = r.shown; if (r.note) toast(r.note); return r.r.x; };
+const d20 = async (label, bonus, edge = { m: 0, why: "" }) => { const s = await getSettings(), on = s.condRolls && !edge.fail ? edge : { m: 0, why: "" }, r = await dice.roll([{ id: "x", label, f: signed(bonus).replace("−", "-"), adv: on.m }], { mode: s.dice, target: s.priv ? "self" : "everyone", popup: s.popup, hidden: !u.visible, show: { who: u.name, img: u.img, what: label, foot: edge.fail && s.condRolls ? `Fails without a roll: ${edge.why}.` : edgeText(on) } }); told = r.shown; if (r.note) toast(r.note); return r.r.x; };
 const log1 = (line) => { if (!told) toast(line); return act(() => ({ log: [line] })); };
+// Adding something it's immune to takes a second tap
+let insist = { n: "", t: 0 };
+const barred = (n) => {
+  if (!S.condImm || !immuneTo(u, n) || u.conds.some((c) => c.n === n)) return false;
+  if (insist.n === `${id}:${n}` && Date.now() - insist.t < 6000) { insist = { n: "", t: 0 }; return false; }
+  insist = { n: `${id}:${n}`, t: Date.now() }; toast(`${u.name} can’t be ${n}. Tap again to add it anyway.`); return true;
+};
 const F = {
+  ...lineActions(() => units, dice, () => S), aim: (d) => pop.openAbility(id, ab(d), { aim: true }),
   ...noteActions(() => battle, () => units, dice),
   undo, next: () => nextTurn(), close: () => closeWin("card"),
   async size() { compact = !compact; try { localStorage.setItem(`${PLUGIN}:compact`, compact ? "1" : "0"); } catch { /* fine */ } draw(); tell({ type: "arrange" }); },
   dmg: () => hp((x, n) => hurt(x, [[n, type]])), heal: () => hp(heal), temp: () => hp(giveTemp),
-  async check(d) { const r = await d20(`${cap(d.k)} check`, mod(u.stats[d.k])); return log1(`${u.name} ${cap(d.k)} check: ${r.text} = ${r.total}.`); },
-  async save(d) { const r = await d20(`${cap(d.k)} save`, saveBonus(u, d.k)); return log1(`${u.name} ${cap(d.k)} save: ${r.text} = ${r.total}.`); },
+  async check(d) { const r = await d20(`${cap(d.k)} check`, mod(u.stats[d.k]), checkEdge(u)); return log1(`${u.name} ${cap(d.k)} check: ${r.text} = ${r.total}.`); },
+  async save(d) { const r = await d20(`${cap(d.k)} save`, saveBonus(u, d.k), saveEdge(u, d.k)); return log1(`${u.name} ${cap(d.k)} save: ${r.text} = ${r.total}.`); },
   async conc() { const dc = u.chk, r = await d20("Concentration", saveBonus(u, "con")); return act((us) => { const x = mine(us), ok = r.total >= dc, l = [`${x.name} concentration: ${r.text} = ${r.total} against DC ${dc}, ${ok ? "holds" : "fails"}.`]; x.chk = 0; if (!ok) l.push(...endConc(x, us)); toast(l[0]); return { log: l }; }); },
   held: () => act((us) => { mine(us).chk = 0; }), lost: () => F.drop(), drop: () => act((us) => ({ log: endConc(mine(us), us) })),
   uncond: (d) => act((us) => { const c = mine(us).conds.splice(d.i, 1)[0]; return { log: c ? [`${u.name} is no longer ${c.n}.`] : [] }; }),
-  flip: (d) => act((us) => { const x = mine(us), has = x.conds.some((c) => c.n === d.n); if (has) x.conds = x.conds.filter((c) => c.n !== d.n); else addCond(x, d.n); return { log: [`${x.name} is ${has ? "no longer " : ""}${d.n}.`] }; }),
-  addcond() { const n = condN.trim(), r = parseInt(condR, 10) || null; if (!n) return toast("Type a condition or effect first."); condN = condR = ""; const nice = CONDITIONS.find((c) => c.toLowerCase() === n.toLowerCase()) || n.slice(0, 40); return act((us) => { addCond(mine(us), nice, { r }); return { log: [`${u.name}: ${nice}${r ? ` for ${r} rounds` : ""}.`] }; }); },
+  flip: (d) => barred(d.n) || act((us) => { const x = mine(us), has = x.conds.some((c) => c.n === d.n); if (has) x.conds = x.conds.filter((c) => c.n !== d.n); else addCond(x, d.n); return { log: [`${x.name} is ${has ? "no longer " : ""}${d.n}.`] }; }),
+  addcond() { const n = condN.trim(), r = parseInt(condR, 10) || null; if (!n) return toast("Type a condition or effect first."); condN = condR = ""; const nice = CONDITIONS.find((c) => c.toLowerCase() === n.toLowerCase()) || n.slice(0, 40); if (barred(nice)) { condN = nice; condR = r ? String(r) : ""; return draw(); } return act((us) => { addCond(mine(us), nice, { r }); return { log: [`${u.name}: ${nice}${r ? ` for ${r} rounds` : ""}.`] }; }); },
   pip: (d) => act((us) => { const x = mine(us), m = +d.m, i = +d.i, n = Math.max(0, m - (x.used[d.k] || 0)); x.used[d.k] = i < n ? m - i : m - i - 1; }),
   rc: (d) => act((us) => { const x = mine(us), a = ab(d), r = 1 + Math.floor(Math.random() * 6), ok = r >= a.uses.from; if (ok) delete x.used[useKey(a)]; const l = `${x.name}: ${a.base} recharge roll ${r}, ${ok ? "ready" : "not yet"}.`; toast(l); return { log: [l] }; }),
   open: (d) => pop.openAbility(id, ab(d)), quick: (d, e) => pop.quick(id, ab(d), { part: d.part, ...(d.part === "dmg" ? { crit: e?.shiftKey ? true : e?.altKey ? false : null } : { adv: e?.shiftKey ? 1 : e?.altKey ? -1 : 0 }) }), use: (d) => pop.openAbility(id, { ...ab(d), conds: [] }),
   selfheal: (d) => pop.openAbility(id, ab(d)),
-  spell(d) { const s = card.spells[d.i], sp = findSpell(s.name); const a = sp ? pop.spellAbility(sp, card.caster) : { name: s.name, base: s.name, kind: "use", dmg: [], conds: [], text: s.text || "", missing: !s.text }; a.uses = s.uses || null; return pop.openAbility(id, a, { level: s.level || sp?.level }); },
+  spell(d) { const s = card.spells[d.i], sp = findSpell(s.name); const a = sp ? pop.spellAbility(sp, card.caster) : { name: s.name, base: s.name, kind: "use", dmg: [], conds: [], text: s.text || "", missing: !s.text }; a.uses = s.uses || null; return pop.openAbility(id, a, { level: s.level || sp?.level, aim: !!d.aim }); },
   lcast(d) { const l = ab(d), sp = findSpell(l.casts), lv = +(/level (\d) version/i.exec(l.text) || [])[1] || sp.level; const a = pop.spellAbility(sp, card.caster); return pop.openAbility(id, { ...a, name: `${l.base}: ${sp.name}`, la: l.la, perRound: l.perRound, key: l.key }, { level: lv }); },
   lair: () => act((us) => { const x = mine(us); x.lair = !x.lair; }),
   boss: () => act((us) => { const x = mine(us); x.boss = !x.boss; }),
@@ -122,7 +133,7 @@ OBR.onReady(async () => {
   $("conds").innerHTML = CONDITIONS.map((c) => `<option value="${c}">`).join("");
   role = await OBR.player.getRole(); S = await getSettings(); battle = await getBattle();
   followTheme(); answerFor("card");
-  pop.setup({ units: () => units, dice, redraw: () => draw() });
+  pop.setup({ units: () => units, items: () => raw, gm: () => role === "GM", dice, redraw: () => draw() });
   const go = (to) => { if (to === id) return; id = to; tell({ type: "card-id", id }); picking = false; amt = ""; $("card").scrollTop = 0; read(); };
   OBR.broadcast.onMessage(CHANNEL, async ({ data }) => {
     if (data?.type === "show") { go(data.id); }
@@ -130,9 +141,9 @@ OBR.onReady(async () => {
     if (data?.type === "undo") draw();
     if (data?.type === "books") { forget(); lib = await library(); draw(); }
   });
-  OBR.scene.items.onChange((items) => read(items.filter(isToken)));
+  OBR.scene.items.onChange((items) => read(items));
   OBR.scene.onMetadataChange((m) => { const was = battle?.turn; battle = m[BATTLE_KEY] || {}; if (battle.turn !== was) pop.forgetCrits(); draw(); });
-  OBR.room.onMetadataChange(async () => { S = await getSettings(); });
+  OBR.room.onMetadataChange(async () => { S = await getSettings(); draw(); });
   tell({ type: "hello", win: "card" });
   await read();
   try { const w = JSON.parse(sessionStorage.getItem(KEEP)); if (w?.id === id) $("card").scrollTop = w.y; } catch { /* fresh */ }

@@ -219,6 +219,9 @@ npx esbuild tools/cli.mjs --bundle --platform=node --format=esm --external:@napi
 
 The format is documented in `skill/battle-maps/references/format.md`.
 
+Everything at once: **Battle Cards → Settings → Backup** saves maps, tokens, map pictures, Fight
+Club files, parties and screen settings as one file, and loads it on the other computer.
+
 Maps and tokens are stored in the browser's local storage, per browser. Tokens are shared
 between the GM's computers through Owlbear scenes (`src/tokens/sync.js`, merge rules in
 `src/tokens/library.js`; `python3 tests/sync_test.py` runs two fake computers). Maps aren't:
@@ -235,5 +238,8 @@ use **Save file** / **Download JSON** to move one.
 - Themes (steel, dragon, grimoire, elderwood, castle, sci-fi): `skins.js` has each one's party frame, turn flag, badge and turn light; `public/cards/themes.css` has colours, lettering and panels; `python3 tools/make_card_themes.py` draws the materials and `python3 tools/make_dragon_claw.py` renders the Dragon claw (about 2 minutes). To add one, add an entry to both and its drawings. Fonts are bundled, open licences in `public/cards/fonts/LICENSES.txt`.
 - `rolls.js` describes every roll for the roll panel (`roll.html`), which `layout.js` puts wherever it covers least; private rolls and hidden creatures stay on the roller's computer. Attack and Damage on a card are separate rolls without a target (`quick` in `pop.js`; a natural 20 is kept until its damage is rolled), right-click picks targets. `node tests/conds.mjs` guards against conditions being lost.
 - `windows.js` (background page) opens and moves every window using `layout.js`, which keeps them inside a frame clear of Owlbear's bars; `fit.html` lets each computer adjust that frame. `party.js` saves the party to the browser and, packed, to room metadata. Panels are riveted steel (`cards.css`), other colours come from Owlbear's theme (`theme.js`), shields and the blue turn light are in `shield.js`. What shows on screen (shields, Up next bar, sides, sizes) is each person's own choice in their browser (`getMine`/`setMine`), on for the GM and off for players at first. On-screen pages must not set `color-scheme`, or browsers paint them solid.
+- **Spell areas:** `area.js` (pure) reads areas out of rules text and works out who stands in one; `place.js` asks the Spell Effects extension to aim it (broadcasts `com.runemaster888-hue.spell-effects/hello`, `cast`, answered on `here`, `placed`, all LOCAL). `tend.js` runs in the GM's background page and removes areas when concentration or their rounds end. What an area belongs to is under `…battle-cards/area` on the shape; rounds are Spell Effects' own.
+- **D&D Beyond rolls:** the bridge sends them on `rodeo.ddb-forge-bridge/gm-rolls` (LOCAL). `ddb.js` offers saves to the roll window first, then settles concentration, repeat saves and death saves.
+- `edge.js` is what conditions do to a d20; `lines.js` the sheet-HP flag and death save dots; `logfile.js` the session log; `backup.js` the backup file. Switches the pure rules need are in `RULES` (`model.js`), set by `getSettings`.
 - `public/content/init-2024.json` (initiative bonuses) comes from SRD 5.2.1, CC-BY-4.0.
-- Test: `node build.mjs`, copy `tests/cards-host.html` to `docs/cards/host.html`, run `node tests/make_cards_items.mjs docs/cards/test-items.json`, serve the folder that holds `battle-maps/` (a link to `docs/`) on port 8765, then `python3 tests/cards_test.py`.
+- Test: `node build.mjs`, copy `tests/cards-host.html` to `docs/cards/host.html`, run `node tests/make_cards_items.mjs docs/cards/test-items.json`, serve the folder that holds `battle-maps/` (a link to `docs/`) on port 8765, then `python3 tests/cards_test.py`. For `python3 tests/features_test.py` (areas, D&D Beyond rolls, conditions, death saves, log, backup) also link spell-effects' `dist/` there as `spell-effects`. `node tests/area.mjs` and `node tests/edge.mjs` check the rules alone.

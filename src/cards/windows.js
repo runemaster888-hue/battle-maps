@@ -12,7 +12,7 @@ const since = {}; // when each window was opened: a page still loading can't ans
 export const setCard = (id) => { card = id; };
 let rolled = null; // the roll on show
 let saving = null; // tokens waiting for the tracker to open its group save
-export const hello = (win) => { if (win === "card" && card) tell({ type: "show", id: card }); if (win === "roll" && rolled) tell({ type: "roll-show", roll: rolled }); if (win === "tracker" && saving) tell({ type: "group-save", ids: saving }); };
+export const hello = (win) => { if (win === "card" && card) tell({ type: "show", id: card }); if (win === "roll" && rolled) tell({ type: "roll-show", roll: rolled }); if (win === "tracker" && saving) tell({ type: "group-save", ...saving }); };
 export const saveOpened = () => { saving = null; };
 export const setRole = (r) => { role = r; };
 
@@ -67,7 +67,15 @@ export const popRoll = (roll) => queue(async () => {
 });
 const tracker = async () => { open.tracker = "new"; const { L } = await places(); delete open.tracker; await show("tracker", L.tracker, "tracker.html"); await pass(); };
 export const toggleTracker = () => queue(async () => { if (open.tracker && (await alive("tracker"))) { await hide("tracker"); await pass(); } else await tracker(); });
-export const groupSave = (ids) => queue(async () => { saving = ids; if (open.tracker && (await alive("tracker"))) await tell({ type: "group-save", ids }); else await tracker(); });
+export const groupSave = (ids, sv = null) => queue(async () => { saving = { ids, sv }; if (open.tracker && (await alive("tracker"))) await tell({ type: "group-save", ids, sv }); else await tracker(); });
+// While an area is being aimed, the tracker and card shrink so the map can be clicked
+const SMALL = { card: 132, tracker: 88 };
+let small = false;
+export const placing = (on) => queue(async () => {
+  if (small === on) return;
+  small = on;
+  for (const win of ["card", "tracker"]) if (open[win]) { const [, , w, h] = open[win].split(",").map(Number); await OBR.popover.setHeight(ID(win), on ? Math.min(h, SMALL[win]) : h); if (win === "card") await OBR.popover.setWidth(ID(win), on ? Math.min(w, 430) : w); }
+});
 export const closeWindow = (win) => queue(async () => { await hide(win); await pass(); });
 // Drag-to-fit: a see-through sheet over the whole window, so it's the one thing that covers the bars
 export const openFit = () => queue(async () => { const [vw, vh] = await Promise.all([OBR.viewport.getWidth(), OBR.viewport.getHeight()]); await hide("fit"); await show("fit", { x: 0, y: 0, w: vw, h: vh }, "fit.html"); });
