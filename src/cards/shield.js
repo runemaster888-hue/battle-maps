@@ -12,7 +12,7 @@ export const light = (shape, id) => {
 };
 const cut = (s, n) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s);
 // Death saves over the picture: made on the left, failed on the right
-const saveDots = (ds) => { const dot = (x, y, on, col) => `<circle cx="${x}" cy="${y}" r="6" fill="${on ? col : "#0d0f13"}" fill-opacity="${on ? 1 : 0.75}" stroke="${col}" stroke-width="2"/>`; return `<g class="dsaves">${[0, 1, 2].map((n) => dot(31, 36 + n * 17, n < (ds?.s || 0), "#4fc985") + dot(73, 36 + n * 17, n < (ds?.f || 0), "#ff5a44")).join("")}</g>`; };
+const saveDots = (ds) => { const dot = (x, y, on, col) => `<circle cx="${x}" cy="${y}" r="6" fill="${on ? col : "#0d0f13"}" fill-opacity="${on ? 1 : 0.75}" stroke="${col}" stroke-width="2"/>`; return `<g class="dsaves">${[0, 1, 2].map((n) => dot(33, 39 + n * 16, n < (ds?.s || 0), "#4fc985") + dot(71, 39 + n * 16, n < (ds?.f || 0), "#ff5a44")).join("")}</g>`; };
 export function shield(u, { turn, gm, theme, i = 0, saves = false, sheet = false }) {
   const id = `s${u.id.replace(/[^a-z0-9]/gi, "")}`, f = u.maxHp ? Math.max(0, Math.min(1, u.hp / u.maxHp)) : 0, down = !u.hp, col = down || bloodied(u) ? "var(--bad)" : "var(--good)";
   const fx = [...u.conds.map((c) => c.n + (c.r ? ` (${c.r} rounds)` : "")), u.conc && `Concentrating: ${u.conc}`].filter(Boolean), glow = u.conds.length ? motifFor(u.conds[0].n)[1] : "";

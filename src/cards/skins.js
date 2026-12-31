@@ -7,7 +7,6 @@ const grad = (id, stops, at = 'x1="0" y1="0" x2="1" y2="1"') => `<linearGradient
 const ring = (cx, cy, r, wob, n) => { let d = ""; for (let i = 0; i <= 72; i++) { const a = (i / 72) * 2 * Math.PI, k = r + wob * Math.sin(a * n) + wob * 0.6 * Math.sin(a * (n * 2 + 3) + 1); d += `${i ? "L" : "M"}${(cx + k * Math.cos(a)).toFixed(1)} ${(cy + k * Math.sin(a)).toFixed(1)}`; } return `${d}Z`; };
 const LEAF = "M0 0C3 -7 12 -9 19 -3C14 5 5 6 0 0Z", leaf = (x, y, r, s, c) => `<g transform="translate(${x} ${y}) rotate(${r}) scale(${s})">${P(LEAF, `fill="url(#${c})" stroke="#17240d" stroke-width=".9"`)}${P("M1 0Q9 -3 17 -3", 'fill="none" stroke="#17240d" stroke-opacity=".6" stroke-width=".7"')}</g>`;
 const bell = (x, y, r) => `<g transform="translate(${x} ${y}) rotate(${r})">${P("M0 0C-4 2 -4 8 -5.5 11Q-3 9.5 -1.7 11.5Q0 9.5 1.7 11.5Q3 9.5 5.5 11C4 8 4 2 0 0Z", 'fill="url(#bell)" stroke="#4c1f45" stroke-width=".7"')}</g>`;
-const rivets = (l, r) => l.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="url(#rivet)" stroke="#15181d" stroke-width=".6"/>`).join("");
 
 // ---- the dragon's hoard: a cut gem per party member, held in a claw
 const GEM = [[37, 4], [67, 4], [85, 15], [94, 36], [92, 61], [81, 83], [65, 97], [39, 97], [23, 83], [12, 61], [10, 36], [19, 15]].map(([x, y]) => [x, 8 + (y - 4) * 1.108]), poly = (l) => `M${l.map((q) => q.map((v) => +v.toFixed(1)).join(" ")).join("L")}Z`;
@@ -26,18 +25,20 @@ function facets(i) {
 }
 // The claw is a 3D render in two layers (tools/make_dragon_claw.py): the hand behind the gem, and
 // the fingertips that fold over its edge, with their shadow on the stone.
-const claw = (layer) => `<image class="claw" href="themes/claw-${layer}.webp" width="104" height="136"/>`;
+const claw = (layer) => `<image class="art" href="themes/claw-${layer}.webp" width="104" height="136"/>`;
+
+const forged = (name, w, h) => `<image class="art" href="themes/steel-${name}.webp" width="${w}" height="${h}"/>`;
 
 export const SKINS = {
-  steel: {
+  steel: { // forged pieces from tools/make_steel.py
     name: "Steel",
-    defs: `<linearGradient id="steel" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--st1)"/><stop offset=".45" stop-color="var(--st2)"/><stop offset=".55" stop-color="var(--st3)"/><stop offset="1" stop-color="var(--st2)"/></linearGradient><radialGradient id="rivet" cx=".35" cy=".3"><stop offset="0" stop-color="#f4f6fa"/><stop offset=".45" stop-color="#9aa3b1"/><stop offset="1" stop-color="#3a404b"/></radialGradient>`,
-    rim: "M10 12Q52 -1 94 12V56C94 84 72 99 52 110C32 99 10 84 10 56Z", inner: "M20 20Q52 10 84 20V56C84 77 67 89 52 98C37 89 20 77 20 56Z", back: "",
-    front: `${P("M10 12Q52 -1 94 12V56C94 84 72 99 52 110C32 99 10 84 10 56Z", 'fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="1" transform="translate(1.6 1.6) scale(.969)"')}${rivets([[15.5, 16], [52, 9.5], [88.5, 16], [15, 55], [89, 55], [29, 92], [75, 92]], 2.7)}`, over: "",
-    n: 93, cond: [88, 24],
-    ac: { x: 17, y: 24, svg: `${P("M2 5Q17 0 32 5V19C32 28 25 33 17 37C9 33 2 28 2 19Z", 'fill="url(#steel)" stroke="#15181d" stroke-width="1.5"')}${P("M5 8Q17 4 29 8V19C29 26 23 30 17 33.5C11 30 5 26 5 19Z", 'fill="var(--ground)"')}` },
-    plate: `<rect x="5" y="111" width="94" height="22" rx="4" fill="url(#steel)" stroke="#15181d" stroke-width="1.5"/><circle cx="11" cy="122" r="2" fill="url(#rivet)"/><circle cx="93" cy="122" r="2" fill="url(#rivet)"/>`,
-    flag: "M4 2H76V68L40 80L4 68Z", fin: "M10 6H70V63.5L40 73.5L10 63.5Z", flagOver: rivets([[7.2, 6], [72.8, 6], [7.2, 64], [72.8, 64]], 2),
+    defs: `<linearGradient id="steel" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#59616c"/><stop offset="1" stop-color="#24282e"/></linearGradient><linearGradient id="curve" x1="0" y1=".1" x2="1" y2=".3"><stop offset="0" stop-color="#fff" stop-opacity=".05"/><stop offset=".16" stop-color="#fff" stop-opacity=".26"/><stop offset=".36" stop-color="#fff" stop-opacity="0"/><stop offset=".62" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".48"/></linearGradient>`,
+    rim: "M10 12Q52 -1 94 12V56C94 84 72 99 52 110C32 99 10 84 10 56Z", inner: "M22 22Q52 13 82 22V56C82 75.5 66 87 52 95.5C38 87 22 75.5 22 56Z", back: "",
+    front: forged("shield", 104, 136), over: P("M22 22Q52 13 82 22V56C82 75.5 66 87 52 95.5C38 87 22 75.5 22 56Z", 'fill="url(#curve)"'),
+    n: 91, cond: [88, 24],
+    ac: { x: 17, y: 25, ink: "#fff3dc", svg: forged("fittings", 104, 136) },
+    plate: "", ink: "#fff3dc", edge: "#0b0c0e",
+    flag: "M3 12H77V69L40 83L3 69Z", fin: "M9.5 18.5H70.5V65L40 76.3L9.5 65Z", pic: [8, 16, 64, 62], flagOver: forged("flag", 80, 84),
     line: ["#1a6bff", "#3a93ff", "#2f7dff", "#4d9aff", [110, 185, 255], [230, 245, 255]], turn: "#5aa9ff",
     fx: { halo: "0.10,0.42,1.0", lo: "0.22,0.58,1.0", hi: "0.88,0.97,1.0", spark: "0.8,0.94,1.0", more: "" },
   },

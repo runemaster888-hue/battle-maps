@@ -1,4 +1,4 @@
-/* The themes besides steel. Each sets its colours and materials; the rules under them are shared.
+/* The themes. Steel takes its text and accent colours from Owlbear. Each sets its colours and materials; the rules under them are shared.
    --tex the frame, --page the inside, --tl… corner pieces, --stud what replaces rivets */
 @font-face{font-family:Metamorphous;font-weight:400;font-display:swap;src:url(fonts/metamorphous-latin-400-normal.woff2) format("woff2")}
 @font-face{font-family:"IM Fell DW Pica";font-weight:400;font-display:swap;src:url(fonts/im-fell-dw-pica-latin-400-normal.woff2) format("woff2")}
@@ -40,16 +40,19 @@
 --tex:url(themes/scifi.webp);--texs:160px;--page:url(themes/scifi-in.webp);--pages:40px;--veil:#0b161de0;--rim-ink:#dffcff;--cs:62px;--cs2:44px;
 --stud:url(themes/scifi-stud.svg);--tl:url(themes/scifi-tl.svg);--tr:url(themes/scifi-tr.svg);--bl:url(themes/scifi-bl.svg);--br:url(themes/scifi-br.svg)}
 
+:root[data-theme=steel]{--edge:#0c0e11;--hi:#aab4c0;--veil:#0f1217b8;--rim-ink:#f7efe0;--cs:60px;--cs2:42px;--brass:#a9803f;
+--tex:url(themes/steel.webp);--texs:210px;--page:url(themes/steel-mail.webp);--pages:24px;--stud:url(themes/steel-stud.webp);--tl:url(themes/steel-tl.webp);--tr:url(themes/steel-tr.webp);--bl:url(themes/steel-bl.webp);--br:url(themes/steel-br.webp)}
+
 /* frames */
 :root[data-theme] body.win{padding:19px;background:var(--tex) 0 0/var(--texs)}
 :root[data-theme] body.page{background:var(--tex) 0 0/var(--texs)}
 :root[data-theme] body.win::after{inset:0;background:var(--tl) 0 0/var(--cs) no-repeat,var(--tr) 100% 0/var(--cs) no-repeat,var(--bl) 0 100%/var(--cs) no-repeat,var(--br) 100% 100%/var(--cs) no-repeat}
 :root[data-theme] .plate{background:var(--page) 0 0/var(--pages)}
-:root[data-theme] :is(dialog,.bossbar,.fitbox){border:11px solid #0000;background:var(--tl) 0 0/var(--cs2) no-repeat border-box,var(--tr) 100% 0/var(--cs2) no-repeat border-box,var(--bl) 0 100%/var(--cs2) no-repeat border-box,var(--br) 100% 100%/var(--cs2) no-repeat border-box,var(--page) 0 0/var(--pages) padding-box,var(--tex) 0 0/var(--texs) border-box}
+:root[data-theme] :is(dialog,.bossbar,.fitbox){border:11px solid #0000;background:var(--tl) 0 0/var(--cs2) no-repeat border-box,var(--tr) 100% 0/var(--cs2) no-repeat border-box,var(--bl) 0 100%/var(--cs2) no-repeat border-box,var(--br) 100% 100%/var(--cs2) no-repeat border-box,var(--page) 0 0/var(--pages) padding-box,linear-gradient(var(--paper),var(--paper)) padding-box,var(--tex) 0 0/var(--texs) border-box}
 :root[data-theme] :is(dialog,.bossbar,.fitbox)::after{display:none}
 :root[data-theme] :is(dialog,.fitbox){padding:16px;box-shadow:0 8px 30px #000c,inset 0 0 0 1px var(--edge);--soft:var(--row-soft)}
 :root[data-theme] .bossbar{padding:0 16px;gap:2px 12px;box-shadow:inset 0 0 0 1px var(--edge)}:root[data-theme] .bossbar .hpbar{height:13px}
-:root[data-theme] #roll{padding:calc(6px*var(--k)) calc(8px*var(--k));gap:calc(5px*var(--k));border:calc(8px*var(--k)) solid #0000;background:var(--tl) 0 0/calc(34px*var(--k)) no-repeat border-box,var(--tr) 100% 0/calc(34px*var(--k)) no-repeat border-box,var(--bl) 0 100%/calc(34px*var(--k)) no-repeat border-box,var(--br) 100% 100%/calc(34px*var(--k)) no-repeat border-box,var(--page) 0 0/var(--pages) padding-box,var(--tex) 0 0/calc(var(--texs)*.8*var(--k)) border-box;box-shadow:inset 0 0 0 1px var(--edge)}
+:root[data-theme] #roll{padding:calc(6px*var(--k)) calc(8px*var(--k));gap:calc(5px*var(--k));border:calc(8px*var(--k)) solid #0000;background:var(--tl) 0 0/calc(34px*var(--k)) no-repeat border-box,var(--tr) 100% 0/calc(34px*var(--k)) no-repeat border-box,var(--bl) 0 100%/calc(34px*var(--k)) no-repeat border-box,var(--br) 100% 100%/calc(34px*var(--k)) no-repeat border-box,var(--page) 0 0/var(--pages) padding-box,linear-gradient(var(--paper),var(--paper)) padding-box,var(--tex) 0 0/calc(var(--texs)*.8*var(--k)) border-box;box-shadow:inset 0 0 0 1px var(--edge)}
 :root[data-theme] #roll header{height:calc(40px*var(--k))}:root[data-theme] #roll header button{margin-top:calc(2px*var(--k))}:root[data-theme] #roll .big div{border-color:var(--edge)}
 /* bands: window tops and section headings are the frame's material */
 :root[data-theme] :is(#tabs,#bar){background:linear-gradient(var(--veil),var(--veil)),var(--tex) 0 0/var(--texs)}:root[data-theme] #where{color:var(--rim-ink);text-shadow:0 1px 2px #000}
@@ -60,6 +63,20 @@
 :root[data-theme] .round{background:linear-gradient(var(--veil),var(--veil)),var(--tex) 0 0/calc(var(--texs)*.7*var(--k));color:var(--rim-ink);text-shadow:0 1px 2px #000}
 :root[data-theme] .e{background:linear-gradient(var(--veil),var(--veil)),var(--tex) 0 0/var(--texs);color:var(--rim-ink)}
 /* each theme's own touches; :where keeps them weaker than the rules for special buttons */
+/* steel: bolted brackets, few big rivets, enamelled buttons, and a beam with chains for the turn order */
+:root[data-theme=steel] body.win{box-shadow:inset 0 0 0 1px #07080a,inset 0 2px 0 0 #dfe6ee66,inset 2px 0 0 0 #dfe6ee2e,inset 0 -3px 4px #0009}
+:root[data-theme=steel] body.win::after{background:var(--tl) 0 0/var(--cs) no-repeat,var(--tr) 100% 0/var(--cs) no-repeat,var(--bl) 0 100%/var(--cs) no-repeat,var(--br) 100% 100%/var(--cs) no-repeat,url(themes/steel-rivet-h.webp) 0 2px/150px 14px space no-repeat,url(themes/steel-rivet-h.webp) 0 calc(100% - 2px)/150px 14px space no-repeat,url(themes/steel-rivet-v.webp) 2px 0/14px 150px no-repeat space,url(themes/steel-rivet-v.webp) calc(100% - 2px) 0/14px 150px no-repeat space}
+:root[data-theme=steel] .plate{background:var(--page) 0 0/var(--pages),color-mix(in srgb,var(--paper) 93%,#000);border-color:#07080a;box-shadow:inset 0 3px 9px #000a,0 1px 0 #dfe6ee55}
+:root[data-theme=steel] .comp{background:var(--page) 0 0/var(--pages),color-mix(in srgb,var(--paper) 93%,#000)}
+:root[data-theme=steel] .sh{border-color:#07080a;box-shadow:inset 0 0 0 1.5px var(--brass),inset 0 2px 5px 1px #000a,0 1px 0 #ffffff1c}
+:root[data-theme=steel] :is(#tabs,#bar){border-bottom:2px solid var(--brass);box-shadow:0 1px 0 #07080a}
+:where(:root[data-theme=steel]) button,:where(:root[data-theme=steel]) :where(.file){border-color:#07080a;box-shadow:inset 0 1px 0 #ffffff59,inset 1px 0 0 #ffffff1f,inset 0 -3px 4px -1px #0007,0 1px 0 #ffffff14,0 2px 3px #0009}
+:where(:root[data-theme=steel]) :is(.go,.bad,.ok,button[aria-pressed=true]){--en:var(--pri);border:2px solid #0000;background:radial-gradient(90% 60% at 32% 0,#ffffff70,#fff0 70%) padding-box,linear-gradient(180deg,color-mix(in srgb,var(--en) 88%,#fff),var(--en) 42%,color-mix(in srgb,var(--en) 74%,#000)) padding-box,linear-gradient(150deg,#eef3f8,#8f99a5 28%,#4a525c 60%,#8c96a2) border-box;box-shadow:0 0 0 1px #07080a,inset 0 0 0 1px #0007,inset 0 -5px 7px -4px #0008,0 2px 4px #000a}
+:where(:root[data-theme=steel]) button.bad{--en:var(--bad)}:where(:root[data-theme=steel]) button.ok{--en:var(--good)}
+:root[data-theme=steel] .seg button{border-width:2px}:root[data-theme=steel] .u{border-color:#07080a;box-shadow:inset 0 1px 0 #ffffff40,inset 0 -2px 4px #0004,0 1px 2px #0007}:root[data-theme=steel] .u.turn{border-color:var(--turn);box-shadow:inset 0 0 0 1px var(--turn),0 0 10px color-mix(in srgb,var(--turn) 55%,#0000)}
+:root[data-theme=steel] .rail{border:0;border-radius:0;background:url(themes/steel-beam.webp) 50% 0/calc(96px*var(--k)) calc(15px*var(--k)) repeat-x;box-shadow:0 3px 5px #000a}
+:root[data-theme=steel] .rail::before,:root[data-theme=steel] .rail::after{content:"";position:absolute;top:calc(-1px*var(--k));width:calc(12px*var(--k));height:calc(17px*var(--k));background:url(themes/steel-cap.webp) 0 0/100% 100%}:root[data-theme=steel] .rail::before{left:0}:root[data-theme=steel] .rail::after{right:0}
+:root[data-theme=steel] .round{border:0;border-radius:0;box-shadow:none;background:url(themes/steel-round.webp) 0 0/100% 100%;padding-top:calc(14px*var(--k));text-shadow:0 1px 0 #ffffff30,0 -1px 1px #000}:root[data-theme=steel] .shield text{text-shadow:none}:root[data-theme=steel] .round b{font-size:calc(25px*var(--k))}
 :where(:root[data-theme=dragon]) button{border-radius:3px 10px 3px 10px}
 :root[data-theme=dragon] .rail{background:url(themes/dragon-ridge.svg) 0 100%/calc(18px*var(--k)) calc(10px*var(--k)) round no-repeat,var(--tex) 0 0/calc(76px*var(--k))}
 :root[data-theme=dragon] h1{font-size:23px}:root[data-theme=dragon] h2{font-size:18px}:root[data-theme=dragon] h3{font-size:15px}:root[data-theme=dragon] .bar2 b{font-size:17px}:root[data-theme=dragon] .bossbar b{font-size:19px}:root[data-theme=dragon] #roll header b{font-size:calc(16px*var(--k))}
