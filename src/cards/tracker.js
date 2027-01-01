@@ -15,6 +15,7 @@ import { areasReady, look, removeAreas } from "./place.js";
 import { sessionText } from "./logfile.js";
 import { PARTS, makeBackup, openBackup, loadBackup } from "./backup.js";
 import { $, esc, typeOptions, keepFocus, toast } from "./ui.js";
+import { localPics } from "./localpics.js";
 
 let raw = [], backup = null, busy = ""; // backup: a file opened and waiting for the go-ahead
 let units = [], battle = { on: false, round: 1, turn: null }, role = "PLAYER", me = "", ready = false, S = null, tab = "fight", open = null, typing = null, armed = null, picking = null, gname = "", books = [], parties = null, pname = "Party", srd = null, diceOk = null;
@@ -256,6 +257,7 @@ document.addEventListener("change", async (e) => {
 });
 
 OBR.onReady(async () => {
+  localPics();
   role = await OBR.player.getRole(); me = OBR.player.id; S = await getSettings(); mine = await getMine(role); sel = new Set((await OBR.player.getSelection().catch(() => [])) || []);
   followTheme(); answerFor("tracker");
   pop.setup({ units: () => units, items: () => raw, gm: () => role === "GM", dice, redraw: () => { if (tab === "settings") draw(); } });

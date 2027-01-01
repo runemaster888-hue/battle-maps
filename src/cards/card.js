@@ -10,6 +10,7 @@ import { followTheme } from "./theme.js";
 import { checkEdge, saveEdge, immuneTo, edgeText } from "./edge.js";
 import { sheetHtml, deathHtml, lineActions } from "./lines.js";
 import { $, esc, rich, typeOptions, keepFocus, toast } from "./ui.js";
+import { localPics } from "./localpics.js";
 
 let id = new URLSearchParams(location.search).get("id"), raw = [], units = [], u = null, card = null, battle = {}, S = null, role = "PLAYER", lib = null, amt = "", type = "untyped", picking = false, q = "", compact = false, condN = "", condR = "";
 const dice = new Dice(OBR), cap = (s) => String(s || "").replace(/^\w/, (c) => c.toUpperCase());
@@ -129,6 +130,7 @@ document.addEventListener("keydown", (e) => { if (e.key === "Enter") { if (e.tar
 const KEEP = "battle-cards:card-view";
 $("card").addEventListener("scroll", () => { try { sessionStorage.setItem(KEEP, JSON.stringify({ id, y: $("card").scrollTop })); } catch { /* starts at the top */ } }, { passive: true });
 OBR.onReady(async () => {
+  localPics();
   try { compact = localStorage.getItem(`${PLUGIN}:compact`) === "1"; } catch { /* default */ }
   $("conds").innerHTML = CONDITIONS.map((c) => `<option value="${c}">`).join("");
   role = await OBR.player.getRole(); S = await getSettings(); battle = await getBattle();

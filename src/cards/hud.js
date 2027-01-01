@@ -7,6 +7,7 @@ import { $, esc } from "./ui.js";
 import { shield, light, shieldDefs } from "./shield.js";
 import { skin } from "./skins.js";
 import { followTheme } from "./theme.js";
+import { localPics } from "./localpics.js";
 
 const mode = new URLSearchParams(location.search).get("mode") || "boss";
 let units = [], S = null, role = "PLAYER", battle = {};
@@ -34,6 +35,7 @@ function draw() {
 }
 document.addEventListener("click", (e) => { const b = e.target.closest(".shield"); if (b && role === "GM") showCard(b.dataset.id); });
 OBR.onReady(async () => {
+  localPics();
   followTheme();
   role = await OBR.player.getRole(); battle = await getBattle(); units = unitsFrom(await OBR.scene.items.getItems(isToken)); await load();
   OBR.scene.items.onChange((i) => { units = unitsFrom(i); draw(); });

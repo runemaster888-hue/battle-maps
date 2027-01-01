@@ -1,5 +1,6 @@
 // Runs in everyone's browser: right-click menu, bars on tokens, and the card following the turn.
-import { OBR, act, getBattle, getSettings, CHANNEL } from "./obr.js";
+import { OBR, act, getBattle, getSettings, getMine, tell, CHANNEL } from "./obr.js";
+import { skinId } from "./skins.js";
 import { startWindows, setRole, arrange, openCard, toggleTracker, closeWindow, openFit, setCard, hello, groupSave, saveOpened, popRoll, placing } from "./windows.js";
 import { PLUGIN, K, UNIT_KEY, BATTLE_KEY, order } from "./model.js";
 import { ROLLS, cleanRoll } from "./rolls.js";
@@ -63,6 +64,7 @@ OBR.onReady(async () => {
   OBR.scene.onReadyChange((r) => { reset(); if (r) draw(); else { closeWindow("card"); arrange(); } });
   // Our windows ask for things here, since only this page is always running
   OBR.broadcast.onMessage(CHANNEL, ({ data }) => {
+    if (data?.type === "theme?" || data?.type === "mine") getMine(role).then((m) => tell({ type: "theme", id: skinId(m.myTheme) })); // for Owlbot, which dresses to match
     if (data?.type === "open-card") openCard(data.id);
     if (data?.type === "close") { closeWindow(data.win); if (data.win === "card") callOff(); }
     if (data?.type === "placing") placing(!!data.on);
